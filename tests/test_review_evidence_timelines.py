@@ -187,7 +187,7 @@ class TimelineApprovalTests(unittest.TestCase):
         self.records(45);ai = team_ai.ReviewAI(self.s, ai_fixture.FakeRunner())
         preview = ai.preview(self.review['id'])
         data = team_ai.ai_input(self.s.team_reviews.get(self.review['id']))
-        self.assertEqual(preview['batch_inputs'], team_ai.batches(data))
+        self.assertEqual(preview['batch_inputs'], team_ai.batches(data, self.s.settings))
         from app.work_items import canonical, WorkItemConflict
         self.assertEqual(preview['characters'], sum(len(canonical(p)) for p in preview['batch_inputs']))
         folder = self.s.team_reviews.directory(self.review['id']);rows = json.loads((folder/'evidence.json').read_text())

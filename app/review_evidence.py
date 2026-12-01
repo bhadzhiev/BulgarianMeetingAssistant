@@ -173,7 +173,9 @@ def _payload(data: dict, rows: list[dict], context: list[dict]) -> dict:
                 timelines=[dict(g, work_ids=sorted(g['work_ids'])) for g in groups.values()])
 
 
-def timeline_batches(data: dict, soft_limit: int = 40) -> list[dict]:
+def timeline_batches(data: dict, soft_limit: int = 40, max_chars: int | None = None) -> list[dict]:
+    """Batches of whole work timelines. max_chars is the room in the model context (default MAX_BATCH_CHARS)."""
+    MAX_BATCH_CHARS = min(max_chars, globals()['MAX_BATCH_CHARS']) if max_chars else globals()['MAX_BATCH_CHARS']
     # Unlinked private context applies to all work; it is repeated, exactly as shown in the preview.
     context, groups = [], {}
     for row in data['records']:

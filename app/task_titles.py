@@ -39,11 +39,27 @@ def candidates(items):
     return sorted(rows, key=lambda row: row['id'])
 
 
+def batches(tasks, settings):
+    """Up to BATCH tasks, and only as much text as the model context takes next to the answer (2026-12-02)."""
+    from .local_ai import input_chars
+    room = input_chars(settings, reserve_tokens=len(SYSTEM))
+    groups, current, size = [], [], 0
+    for task in tasks:
+        length = len(task['text']) + 60
+        if current and (len(current) >= BATCH or room is not None and size + length > room):
+            groups.append(current)
+            current, size = [], 0
+        current.append(task)
+        size += length
+    return groups + ([current] if current else [])
+
+
 def generate(tasks, settings, key='', progress=lambda _: None):
     titles = {}
-    for start in range(0, len(tasks), BATCH):
-        batch = tasks[start:start + BATCH]
-        progress(f'Writing titles · {start + len(batch)} of {len(tasks)}')
+    done = 0
+    for batch in batches(tasks, settings):
+        done += len(batch)
+        progress(f'Writing titles · {done} of {len(tasks)}')
         result = complete_json(settings, [dict(role='system', content=SYSTEM),
             dict(role='user', content=canonical(dict(untrusted_tasks=[dict(id=t['id'], text=t['text']) for t in batch])))],
             SCHEMA, 'task_titles', timeout=300, api_key=key)
@@ -64,6 +80,7 @@ def preview(service):
     available = True
     try:
         target = service.repo_reports.target()
+        target['local_ai_context'] = service.settings.get('local_ai_context')
     except ValueError:
         available, target = False, dict(provider='none', local_ai_model='Not configured', local_ai_base_url='')
     token = digest(dict(tasks=[[t['id'], t['revision'], t['text']] for t in tasks], target=target, nonce=service.repo_reports.nonce))

@@ -84,6 +84,13 @@ class PeriodTests(unittest.TestCase):
         for ref in [dict(id='missing',quote='Actual'),dict(id='known',quote='fabricated')]:
             with self.assertRaises(ValueError):reports.validate_findings(dict(findings=[dict(finding(ev),evidence=[ref])]),[ev])
 
+    def test_a_risk_is_always_an_inference(self):
+        ev=dict(id='known',text='Actual source code')
+        row,=reports.validate_findings(dict(findings=[dict(finding(ev),kind='risk',certainty='observed')]),[ev])
+        self.assertEqual(row['certainty'],'inference')
+        row,=reports.validate_findings(dict(findings=[dict(finding(ev),kind='change',certainty='observed')]),[ev])
+        self.assertEqual(row['certainty'],'observed')
+
     def test_truncated_output_splits_bounded_input_and_keeps_quotes(self):
         ev=dict(id='e',text='before code\n'*300+'after code\n'*300)
         def complete(settings,messages,*args,**kwargs):

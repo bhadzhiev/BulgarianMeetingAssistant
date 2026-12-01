@@ -25,8 +25,16 @@ SYSTEM = """Write one follow-up email from the supplied reviewed meeting notes D
 Return only JSON with subject and body, matching the schema. body is plain text, not HTML or Markdown tables.
 A person edits this draft and sends it from Gmail, so leave a section out rather than invent content for it.
 - Use only the supplied data. Do not add decisions, tasks, owners, dates, meetings or promises.
-- Copy owner names and due dates exactly as supplied. Write "без срок" when a task has no due date.
-- List each task on its own line as: task — owner — due date.
+The DATA has these fields, in the order of the email:
+- meeting_title and meeting_date (dd.mm.yyyy) for the subject and the first line.
+- summary: reviewed overview paragraphs; use them for the short opening.
+- decisions: accepted decisions.
+- tasks: task, owner, due and said_deadline. owner and due are ready to copy: owner is "без отговорник"
+  when nobody owns the task, and due is a dd.mm.yyyy date or "без срок". said_deadline is the deadline in the
+  words of the meeting; add it in brackets only when due is "без срок".
+- open_questions and next_steps.
+- Copy owner and due exactly as supplied.
+- List each task on its own line as: task — owner — due.
 - List open_questions as unresolved questions, without owners or answers. Leave the section out when the list is empty.
 - Do not add a signature, a name for the sender or placeholders such as [Име].
 Write the subject and the body in Bulgarian. Keep English technical terms, product names and personal names as supplied."""
@@ -71,20 +79,25 @@ def source(service, meeting_id):
                 or item.get('workflow_state') == 'cancelled'):
             continue
         seen.add(item['id'])
-        tasks.append(dict(task=item['text'], owner=_owner(service, item), due_date=item.get('due_date') or None,
-                          said_deadline=item.get('deadline') or None))
+        tasks.append(_task(service, item))
     # Manual tasks of this meeting count too; they have no mention in the notes.
     for item in items.values():
         if (item['id'] not in seen and item.get('kind') == 'task' and item.get('acceptance_state') == 'accepted'
                 and not item.get('dismissed') and item.get('workflow_state') != 'cancelled'):
             seen.add(item['id'])
-            tasks.append(dict(task=item['text'], owner=_owner(service, item), due_date=item.get('due_date') or None,
-                              said_deadline=item.get('deadline') or None))
+            tasks.append(_task(service, item))
     if not decisions and not tasks:
         raise ValueError('Accept at least one decision or task in Review before you write the follow-up email.')
     return dict(meeting_title=meeting['title'], meeting_date=_date(meeting.get('started_at') or meeting.get('created')),
                 summary=checked('summary'), decisions=decisions, tasks=tasks, open_questions=checked('open_questions'),
                 next_steps=checked('next_steps'))
+
+
+def _task(service, item):
+    """One task with the owner and due date as the email writes them; the AI copies, it does not convert (2026-12-02)."""
+    due = item.get('due_date') or None
+    return dict(task=item['text'], owner=_owner(service, item) or 'без отговорник',
+                due=_date(due + 'T12:00:00') if due else 'без срок', said_deadline=item.get('deadline') or None)
 
 
 def recipients(service, meeting_id):
@@ -111,8 +124,7 @@ def template(data):
     if data['tasks']:
         lines += ['', 'План за действие:']
         for task in data['tasks']:
-            due = _date(task['due_date'] + 'T12:00:00') if task['due_date'] else 'без срок'
-            lines.append('- ' + ' — '.join([task['task'], task['owner'] or 'без отговорник', due]))
+            lines.append('- ' + ' — '.join([task['task'], task['owner'], task['due']]))
     if data['open_questions']:
         lines += ['', 'Отворени въпроси:'] + ['- ' + text for text in data['open_questions'][:5]]
     if data['next_steps']:

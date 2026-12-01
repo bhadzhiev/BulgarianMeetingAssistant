@@ -462,7 +462,8 @@ text е твърдението, evidence_timestamp е timestamp на сегме�
 Пример за един елемент: {{"text": "Решихме да мигрираме базата до края на месеца", "evidence_timestamp": "00:12:41"}}
 За решение посочи момента, в който решението е прието, а не момента, в който е предложено.
 Обсъждана възможност не е решение. Решение е избран вариант, подход или правило („точката за достъп ще е над склада,
-насочено надолу“). Възлагане на работа на човек (кой какво ще направи) е задача, не решение. Върни null за evidence_timestamp само ако няма един конкретен момент.
+насочено надолу“). Възлагане на работа на човек (кой какво ще направи) е задача, не решение. За решение върни null за evidence_timestamp само ако няма един конкретен момент.
+Задача винаги има evidence_timestamp: без конкретен момент в записа не я записвай.
 Ангажимент в първо лице („ще изпратя Иван при Мария“, „ще го дам на Иван“) е задача на говорещия, не решение.
 Не го пиши в страдателен залог („Иван ще бъде изпратен“): така задачата губи отговорника. Когато говорещият
 назовава няколко възможни изпълнители („Петър или Иван“), запиши всички в задачата.
@@ -674,6 +675,8 @@ def note_item(value: Any) -> Any:
 # Notes saved before these fields have none; null means the meeting gave no reason or context.
 NOTE_EXPLANATIONS = {"decisions": "rationale", "open_questions": "context"}
 EXPLANATION_LIMIT = 2000
+NOTE_CONTEXT_LIMIT = 160
+SUMMARY_LIMIT, OBSERVATION_LIMIT, POINT_LIMIT = 3, 3, 8
 
 
 NOTE_CONTEXT = {field: ("person", "topic") for field in ("updates", "today", "blockers")}
@@ -683,8 +686,8 @@ NOTE_CONTEXT["tasks"] = ("topic",)
 def _check_note_context(item):
     for key in ("person", "topic"):
         value = item.get(key)
-        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > 160):
-            raise ValueError(f"{key} must be text of at most 160 characters or null")
+        if value is not None and (not isinstance(value, str) or not value.strip() or len(value) > NOTE_CONTEXT_LIMIT):
+            raise ValueError(f"{key} must be text of at most {NOTE_CONTEXT_LIMIT} characters or null")
 
 
 def validate_minutes(minutes: dict[str, Any], segments: list[TranscriptSegment] | None = None) -> None:
@@ -782,6 +785,51 @@ def validate_minutes(minutes: dict[str, Any], segments: list[TranscriptSegment] 
             raise ValueError(f"Task timestamp {stamp} does not reference a transcript segment")
 
 
+def _shorten(text: str, limit: int) -> str:
+    """Cut a text at a word boundary, the same way as a long quote."""
+    text = " ".join(text.split())
+    return text if len(text) <= limit else (text[:limit].rsplit(" ", 1)[0] or text[:limit])
+
+
+def repair_minutes(minutes: Any, segments: list[TranscriptSegment]) -> Any:
+    """Fix the answer of the model before the check, so one long text or one task does not stop all the notes.
+
+    A text over its limit is cut at a word boundary. A task needs a real moment in the recording
+    (an AI task without one is not evidence), so a task with a moment that is not in these segments
+    is left out and reported (2026-12-02).
+    """
+    if not isinstance(minutes, dict):
+        return minutes
+    for topic in minutes.get("discussion") or []:
+        if isinstance(topic, dict) and isinstance(topic.get("topic"), str):
+            topic["topic"] = _shorten(topic["topic"], TOPIC_LIMIT)
+    for field in (*ITEM_FIELDS, "tasks"):
+        for item in minutes.get(field) or [] if isinstance(minutes.get(field), list) else []:
+            if not isinstance(item, dict):
+                continue
+            explanation = NOTE_EXPLANATIONS.get(field)
+            if explanation and isinstance(item.get(explanation), str):
+                item[explanation] = _shorten(item[explanation], EXPLANATION_LIMIT)
+            for key in ("person", "topic"):
+                if isinstance(item.get(key), str):
+                    item[key] = _shorten(item[key], NOTE_CONTEXT_LIMIT) or None
+    # The counts the prompt asks for. A strict schema cannot carry maxItems for every provider.
+    for field, limit in (("summary", SUMMARY_LIMIT), ("observations", OBSERVATION_LIMIT)):
+        if isinstance(minutes.get(field), list):
+            minutes[field] = minutes[field][:limit]
+    for topic in minutes.get("discussion") or []:
+        if isinstance(topic, dict) and isinstance(topic.get("points"), list):
+            topic["points"] = topic["points"][:POINT_LIMIT]
+    stamps = {timestamp(s.start) for s in segments}
+    tasks = minutes.get("tasks")
+    if isinstance(tasks, list):
+        kept = [task for task in tasks if not isinstance(task, dict) or task.get("evidence_timestamp") in stamps]
+        if len(kept) < len(tasks):
+            print(f"Notes: {len(tasks) - len(kept)} task(s) without a moment in the recording were left out", flush=True)
+        minutes["tasks"] = kept
+    return minutes
+
+
 def generate_minutes(args: argparse.Namespace, segments: list[TranscriptSegment]) -> dict[str, Any]:
     transcript = transcript_for_llm(segments)
     if not transcript:
@@ -799,13 +847,13 @@ def generate_minutes(args: argparse.Namespace, segments: list[TranscriptSegment]
     schema["properties"]["discussion"]["items"]["properties"]["points"]["items"]["properties"]["evidence_timestamp"]["enum"] = stamps + [None]
     if args.summarizer in {"local", "ollama"}:
         from app.local_ai import complete_json
-        return complete_json(vars(args), messages, schema, "meeting_minutes", api_key=getattr(args, "api_key", "") or "")
+        return repair_minutes(complete_json(vars(args), messages, schema, "meeting_minutes", api_key=getattr(args, "api_key", "") or ""), segments)
     if args.summarizer == "openai":
         key = getattr(args, "api_key", None) or os.environ.get("OPENAI_API_KEY")
         if not key:
             raise ValueError("Set OPENAI_API_KEY or use --summarizer local")
         from app.prompts import openai_json
-        return openai_json(messages, schema, "meeting_minutes", args.llm_model, key, settings=vars(args))
+        return repair_minutes(openai_json(messages, schema, "meeting_minutes", args.llm_model, key, settings=vars(args)), segments)
     raise ValueError(f"Unknown summarizer: {args.summarizer}")
 
 

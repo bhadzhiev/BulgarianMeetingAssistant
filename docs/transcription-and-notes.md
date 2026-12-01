@@ -102,6 +102,9 @@ the settings it started with for automatic processing.
   Keep your model server running. It must accept unauthenticated requests on this endpoint.
   JSON schema is the default; choose JSON object or Prompt only if your server needs it.
   All modes still validate generated notes and task evidence timestamps before saving.
+  A text over its limit (a topic name, a reason) is cut at a word boundary, and extra summary
+  paragraphs, observations or topic points are left out. A task without a moment in the recording
+  is left out. One such answer does not stop all the notes.
   Reasoning effort defaults to **Automatic**: Qwen3.5 notes, transcript correction and titles
   send `reasoning_effort=none` before the first request. The same applies to models on a
   cloud (non-local) API, except Kimi K3 models, which always think and reject `none` — there

@@ -15,9 +15,9 @@ backend into `/Applications/Atlanta.app`.
 ## Verify before claiming done
 
 ```sh
-.venv/bin/python -m unittest discover -s tests -q   # full suite (~1264 tests; 1 known skip: BMA_RNNOISE_MODEL)
+.venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 95 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 136 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -49,7 +49,7 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   `meeting_proposals.py` (meeting-mention proposals), `meeting_email.py` (public meeting-sharing draft, participant recipients and sender exclusion), `storage.py` + `WorkItemStore`
   (work-items.sqlite3 with optimistic concurrency — writes carry `revision`, conflicts raise
   `WorkItemConflict`), per-source modules `gmail.py`, `google_chat.py`, `github_source.py`.
-- `web/` — the whole frontend. `app.js` (~4400 lines, plain JS, compact one-line style),
+- `web/` — the whole frontend. `app.js` (~5600 lines, plain JS, compact one-line style),
   `task-model.js` (`AtlantaTasks`: pure view/filter logic, unit-tested from JS),
   `ux.js`/`forms.js`/`status.js` helpers. Components are helper functions (`btn`, `actionBtn`,
   `el`, `statusBadge`, `originChip`, `segmentedChoice`), not classes. State flows:
@@ -113,6 +113,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Ruleset 25815098 requires 1 approval + CODEOWNER review, and the author cannot approve their
   own PR. Maintainer merges with `gh pr merge <N> --squash --delete-branch --admin`.
 - One logical change per PR; squash merge. Full suite green on the branch before merging.
+- `.github/workflows/verify.yml` runs the same checks on each pull request (macOS 14, Python 3.12,
+  Node 22). Do not merge a pull request with a red `verify` check.
 - macOS 13+, Apple Silicon; ffmpeg from Homebrew; Rust via rustup for desktop work.
 - Desktop (re)install: `scripts/install_desktop.sh` (builds with diarization + parakeet by
   default; `--without-diarization` for a smaller app). Dev run: `scripts/run_desktop.sh`, or

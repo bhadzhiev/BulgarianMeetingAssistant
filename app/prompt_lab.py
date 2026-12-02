@@ -12,7 +12,9 @@ from .local_ai import complete_json, request_messages
 from .prompts import STAGES, MAX_TEXT, digest, effective_text, key_for
 from .work_items import WorkItemConflict, canonical
 
-MEETING_STAGES={'meeting_consolidation','meeting_minutes','transcript_correction','meeting_title','topic_matches'}
+# Stages whose production run reads the layers of the meeting type and the meeting. Team analysis and task
+# matching do too (service._execute, team_analysis.analyze), so the lab can edit those layers (2026-12-02).
+MEETING_STAGES={'meeting_consolidation','meeting_minutes','transcript_correction','meeting_title','topic_matches','team_analysis','task_matching'}
 
 
 def context(service,stage,scope):
@@ -101,6 +103,9 @@ def messages_for(stage,snippet,kind,settings=None,speakers=()):
                            confirmation_basis='A person chose the owner',facts=dict(text=snippet,role='accountable'),quote=snippet)]))
         batch=team_ai.batches(data)[0]
         return [dict(role='system',content=team_ai.SYSTEM),dict(role='user',content=canonical(dict(untrusted_records=batch)))],team_ai.schema(batch['records'])
+    if stage=='task_titles':
+        from . import task_titles
+        return [dict(role='system',content=task_titles.SYSTEM),dict(role='user',content=canonical(dict(untrusted_tasks=[dict(id='preview',text=snippet)])))],task_titles.SCHEMA
     if stage=='meeting_answer':
         sources=[dict(kind='transcript',meeting_title='Test excerpt',timestamp='00:00:00',meeting_date='',text=snippet)]
         return [dict(role='user',content=search.answer_prompt('Какво е обсъдено в този откъс?',sources))],search.ANSWER_SCHEMA

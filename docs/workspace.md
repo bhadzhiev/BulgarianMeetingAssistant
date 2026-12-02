@@ -180,7 +180,7 @@ Repository reports analyze bounded groups of changes and then synthesize the sup
 
 **Settings → AI instructions** configures the AI operations: meeting notes/tasks/decisions,
 transcript correction, meeting titles, Gmail commitments, task drafts, task card improvement,
-GitHub change analysis, GitHub report synthesis, search answers and semantic topic matching.
+GitHub change analysis, GitHub report synthesis, search answers, semantic topic matching and task titles.
 Edit the task layer
 (language, style, focus and extraction priorities); source adapters, JSON schemas and
 runtime evidence checks remain in code. Transcription vocabulary remains under Recording.
@@ -188,7 +188,8 @@ runtime evidence checks remain in code. Transcription vocabulary remains under R
 Each operation has one built-in prompt in the app. The Prompt Lab uses the production message builders for meeting notes, task drafting and improvement, semantic topic matching, and both parts of team analysis. Lab inputs are synthetic apart from the supplied test excerpt. The original global Atlanta task-card template is treated as a Bulgarian language preference when its original text matches exactly; edit the layer to customize other instructions. Your layers add to it in order: global →
 meeting type → individual meeting. Without a layer, only the built-in prompt goes to the model.
 **Preview test request** shows the exact messages.
-Meeting-specific scopes apply to notes, correction, titles and topic matching. Operations
+Meeting-specific scopes apply to notes, correction, titles, topic matching, team analysis and
+task matching. Operations
 spanning sources use global instructions. **AI instructions** next to a meeting's type
 opens its override. Save blank / Reset to inherited removes only that layer. The last
 20 versions per layer can be loaded into the editor and saved as a new version.

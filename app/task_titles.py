@@ -83,6 +83,10 @@ def preview(service):
         target['local_ai_context'] = service.settings.get('local_ai_context')
     except ValueError:
         available, target = False, dict(provider='none', local_ai_model='Not configured', local_ai_base_url='')
+    if available:
+        # Its own stage: the target of repository reports carries only their layers (2026-12-02).
+        from .prompts import select_stages
+        target['_prompt_snapshot'] = select_stages(service.prompts.snapshot(), ('task_titles',))
     token = digest(dict(tasks=[[t['id'], t['revision'], t['text']] for t in tasks], target=target, nonce=service.repo_reports.nonce))
     return dict(ai_available=available, ai_unavailable_reason='' if available else 'Configure a valid AI provider in Settings to write titles.',
                 preview_token=token, count=len(tasks), characters=sum(len(t['text']) for t in tasks),

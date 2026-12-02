@@ -94,7 +94,8 @@ the settings it started with for automatic processing.
   measured for each run, with your saved instructions). Settings refuse an output limit that leaves less
   than 6,000 tokens of the context. Other AI requests use the same context: team analysis lowers its
   output limit to the room that is left (and **Analyze** stops before sending when the meeting does not fit), task titles and 1:1 review preparation send smaller batches,
-  and a request that leaves less than 1,024 tokens for the answer stops before it is sent.
+  and a request that leaves less than 1,024 tokens for the answer stops before it is sent. For a cloud
+  API the JSON schema counts too; a local server uses it as a grammar, so there it does not count.
 - **Load models** sends the saved API key only when the address is the saved address. A new address
   gets no key: save the key first, or type the model name. A refused request says that the endpoint
   asks for authentication.

@@ -175,7 +175,7 @@ def _payload(data: dict, rows: list[dict], context: list[dict]) -> dict:
 
 def timeline_batches(data: dict, soft_limit: int = 40, max_chars: int | None = None) -> list[dict]:
     """Batches of whole work timelines. max_chars is the room in the model context (default MAX_BATCH_CHARS)."""
-    MAX_BATCH_CHARS = min(max_chars, globals()['MAX_BATCH_CHARS']) if max_chars else globals()['MAX_BATCH_CHARS']
+    limit = min(max_chars, MAX_BATCH_CHARS) if max_chars else MAX_BATCH_CHARS
     # Unlinked private context applies to all work; it is repeated, exactly as shown in the preview.
     context, groups = [], {}
     for row in data['records']:
@@ -186,17 +186,17 @@ def timeline_batches(data: dict, soft_limit: int = 40, max_chars: int | None = N
     chunks, pending = [], []
     for group in groups.values():
         one = _payload(data, group, context)
-        if len(canonical(one)) > MAX_BATCH_CHARS:
+        if len(canonical(one)) > limit:
             label = (group[0].get('facts') or {}).get('text', group[0]['id'])[:100]
             raise ValueError('One work timeline is too large for AI preparation: ' + label + '. Choose a shorter period or fewer context observations; its history will not be split or truncated.')
         candidate = _payload(data, pending + group, context)
-        if pending and (len(pending) + len(group) + len(context) > soft_limit or len(canonical(candidate)) > MAX_BATCH_CHARS):
+        if pending and (len(pending) + len(group) + len(context) > soft_limit or len(canonical(candidate)) > limit):
             chunks.append(_payload(data, pending, context))
             pending = []
         pending += group
     if pending or not chunks:
         last = _payload(data, pending, context)
-        if len(canonical(last)) > MAX_BATCH_CHARS:
+        if len(canonical(last)) > limit:
             raise ValueError('The private review context is too large. Select fewer observations or shorten it.')
         chunks.append(last)
     return chunks

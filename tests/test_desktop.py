@@ -16,6 +16,19 @@ PROJECT = Path(__file__).resolve().parents[1]
 
 
 class DesktopTests(unittest.TestCase):
+    def test_the_server_starts_without_a_dns_lookup(self):
+        # socket.getfqdn waited for a slow resolver for more than 20 seconds on a CI machine (2026-12-02).
+        import types
+        import desktop_app
+        with patch('socket.getfqdn', side_effect=AssertionError('no DNS lookup')):
+            server = desktop_app.Server(('127.0.0.1', 0), types.SimpleNamespace(base_url=None))
+        try:
+            self.assertEqual(server.server_name, '127.0.0.1')
+            self.assertTrue(server.origin.startswith('http://127.0.0.1:'))
+            self.assertGreater(server.server_port, 0)
+        finally:
+            server.server_close()
+
     def test_parent_disconnect_and_shutdown_command_both_stop(self):
         for value in ('', 'shutdown\n', 'ignored\nshutdown\n'):
             stopped = []

@@ -250,7 +250,11 @@ class WorkerTests(unittest.TestCase):
                 os.kill(pid, 0)
             except ProcessLookupError:
                 return False
-            status = subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'stat='], capture_output=True, text=True)
+            try:
+                status = subprocess.run(['/bin/ps', '-p', str(pid), '-o', 'stat='], capture_output=True, text=True)
+            except PermissionError:
+                # A sandbox can refuse /bin/ps. Then the zombie check cannot run; skip instead of a random failure.
+                self.skipTest('/bin/ps is not allowed here')
             self.assertIn(status.returncode, (0, 1))
             return bool(status.stdout.strip()) and not status.stdout.strip().startswith('Z')
         try:

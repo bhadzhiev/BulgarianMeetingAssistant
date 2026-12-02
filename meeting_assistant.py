@@ -539,10 +539,18 @@ def extract_json(text: str) -> dict[str, Any]:
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        match = re.search(r"\{.*\}", text, flags=re.S)
-        if not match:
-            raise ValueError("The summarizer did not return JSON")
-        return json.loads(match.group(0))
+        pass
+    # The first complete JSON object in the text. A greedy match from the first "{" to the last "}" also took
+    # the text between two objects, or a brace in a note after the JSON, and then failed (2026-12-02).
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"\{", text):
+        try:
+            value, _ = decoder.raw_decode(text, match.start())
+        except json.JSONDecodeError:
+            continue
+        if isinstance(value, dict):
+            return value
+    raise ValueError("The summarizer did not return JSON")
 
 
 MINUTES_OPTIONAL = ("next_steps", "needs_decision", "observations", "updates", "discussion")

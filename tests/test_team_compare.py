@@ -50,8 +50,10 @@ class TeamCompareTests(unittest.TestCase):
 
     def test_a_changed_source_marks_a_finalized_review(self):
         # The task is made now, so the period ends after now: a fixed date broke this test when the day passed it.
+        # The period is read in Europe/Sofia; the local clock of a UTC machine ended it two hours early.
         import datetime as dt
-        now = dt.datetime.now()
+        from zoneinfo import ZoneInfo
+        now = dt.datetime.now(ZoneInfo('Europe/Sofia'))
         review = self.finalized((now - dt.timedelta(days=7)).strftime('%Y-%m-%dT%H:%M'), (now + dt.timedelta(hours=2)).strftime('%Y-%m-%dT%H:%M'))
         self.assertEqual(review['source_changes'], [])
         task = self.s.items.items[self.task['id']]

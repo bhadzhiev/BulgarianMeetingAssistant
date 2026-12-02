@@ -30,6 +30,12 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install --quiet --upgrade pip
           .venv/bin/python -m pip install --quiet -r requirements.txt -c requirements.lock
+      - name: Server start diagnostic (temporary)
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/lib"
+          .venv/bin/python -c "import faulthandler,runpy,sys; faulthandler.dump_traceback_later(20, exit=True); sys.argv=['desktop_app.py','--no-browser','--port','0','--library','$RUNNER_TEMP/lib']; runpy.run_path('desktop_app.py', run_name='__main__')" || true
+          ls -la "$RUNNER_TEMP/lib"
       - name: JavaScript syntax
         run: node --check web/app.js
       - name: Web regression suites

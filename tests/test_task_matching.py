@@ -106,6 +106,18 @@ class ValidateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'expected shape'):
             tm.validate(dict(answer='?'), self.DATA)
 
+    def test_a_bad_change_goes_alone_and_the_match_stays(self):
+        # One wrong date or state rejected the whole match before (2026-12-02).
+        result = tm.validate(dict(matches=[self.row(type='proposed_change', changes=[
+            dict(field='due_date', value='20.11.2026'), dict(field='workflow_state', value=None),
+            dict(field='owner', value='Ana'), dict(field='owner', value='Ben')])]), self.DATA)
+        self.assertEqual(result['matches'][0]['changes'], [dict(field='owner', value='Ana')])
+        self.assertEqual(result['rejected'], [])
+
+    def test_the_prompt_gives_the_formats_and_the_meaning_of_null(self):
+        for text in ('YYYY-MM-DD', 'todo, in_progress, waiting, done, cancelled', 'never when you do not know'):
+            self.assertIn(text, tm.SYSTEM)
+
     def test_a_new_task_has_no_task_id(self):
         result = tm.validate(dict(matches=[self.row(type='new_task', task_id='a')]), self.DATA)
         self.assertEqual(result['rejected'][0]['reason'], 'a new or uncertain match has no task')

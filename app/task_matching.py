@@ -52,7 +52,11 @@ A closed task stays closed: the meeting talking about it does not reopen it.
 reason: one short sentence in Bulgarian. update_text: in Bulgarian, only for existing_update, from the words of the meeting.
 confidence: high only when the mention clearly names the same work and result as the task; medium when it is probable;
 low when it is a guess. An update with high confidence may be added to the task without review.
-changes: only for proposed_change, only fields that the meeting said. Never invent an ID or a value."""
+changes: only for proposed_change, only fields that the meeting said. Never invent an ID or a value.
+- owner: the name of the new owner as said in the meeting.
+- due_date: the new due date as YYYY-MM-DD, worked out from the meeting date.
+- workflow_state: one of todo, in_progress, waiting, done, cancelled.
+value null removes the owner or the due date. Use null only when the meeting says to remove it, never when you do not know."""
 
 SCHEMA = dict(type='object', additionalProperties=False, required=['matches'], properties=dict(matches=dict(type='array', items=dict(
     type='object', additionalProperties=False,
@@ -270,19 +274,26 @@ def validate(result, data):
 
 
 def _changes(rows, kind):
+    """The valid changes. A bad change is left out alone; the rest of the match stays (2026-12-02).
+    Before, one wrong date or state rejected the whole match with its correct task and reason."""
     if kind != 'proposed_change':
         return []
     clean, fields = [], set()
     for row in rows:
+        if not isinstance(row, dict):
+            continue
         field, value = row.get('field'), row.get('value')
         if field not in CHANGE_FIELDS or field in fields:
-            raise ValueError('unknown field')
+            continue
         if field == 'due_date' and value is not None:
-            dt.date.fromisoformat(value)
+            try:
+                dt.date.fromisoformat(value)
+            except (TypeError, ValueError):
+                continue
         if field == 'workflow_state' and value not in WORKFLOW:
-            raise ValueError('unknown state')
+            continue
         if field == 'owner' and value is not None and (not isinstance(value, str) or not value.strip()):
-            raise ValueError('empty owner')
+            continue
         fields.add(field)
         clean.append(dict(field=field, value=value))
     return clean

@@ -43,6 +43,14 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+    def server_bind(self):
+        # HTTPServer.server_bind asks DNS for the name of 127.0.0.1 (socket.getfqdn). A slow resolver
+        # (a VPN, a hotel network, a CI machine) held the start for more than 20 seconds (2026-12-02).
+        # The server only listens on 127.0.0.1 and never uses that name.
+        import socketserver
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
     def __init__(self, address, service):
         super().__init__(address, Handler)
         self.service = service

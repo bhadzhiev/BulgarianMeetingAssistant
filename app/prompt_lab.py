@@ -166,8 +166,11 @@ def generate(settings,key=''):
         from .notes_consolidation import validate_plan
         validate_plan(result,[dict(id='preview')])
     elif stage=='meeting_minutes':
-        from meeting_assistant import validate_minutes,TranscriptSegment
-        validate_minutes(result,[TranscriptSegment(start=0,end=1,text=snippet)])
+        # The same repair and checks as production, so a test fails only where a real run fails (2026-12-02).
+        from meeting_assistant import repair_minutes,validate_minutes,verify_quotes,TranscriptSegment
+        segments=[TranscriptSegment(start=0,end=1,text=snippet)];notes=[]
+        repair_minutes(result,segments,notes.append);verify_quotes(result,segments);validate_minutes(result,segments)
+        if notes:result['_repairs']=notes
     elif stage=='email_commitments':
         from .gmail_ai import validate_result
         validate_result(result,dict(body=snippet,message_id='preview'))

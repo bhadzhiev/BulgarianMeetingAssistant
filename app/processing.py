@@ -458,7 +458,12 @@ def summarize(directory: Path, settings: dict, progress, api_key: str = '', spea
             return split_part()
         progress(f'Generating notes · part {label}')
         try:
-            minutes = generate_minutes(args, group)
+            from meeting_assistant import NOTES_REPORT
+            token = NOTES_REPORT.set(lambda text: progress(f'{text} · part {label}'))
+            try:
+                minutes = generate_minutes(args, group)
+            finally:
+                NOTES_REPORT.reset(token)
         except OutputTruncatedError as exc:
             # Keep the configured provider and reasoning preference. Bound retries
             # even when the model spends its whole budget on internal reasoning.
@@ -472,6 +477,7 @@ def summarize(directory: Path, settings: dict, progress, api_key: str = '', spea
         stamps = {timestamp(s.start) for s in group}
         for field in ITEM_FIELDS:
             # A wrong source on a statement is dropped, not fatal: the statement then shows no source.
+            # generate_minutes does this too (repair_minutes); this also covers a replaced generator.
             for item in minutes.get(field, []) if isinstance(minutes, dict) else []:
                 if isinstance(item, dict) and item.get('evidence_timestamp') not in stamps:
                     item['evidence_timestamp'] = None

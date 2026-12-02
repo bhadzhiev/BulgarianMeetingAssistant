@@ -50,6 +50,28 @@ class NotesRepairTests(unittest.TestCase):
             notes = ma.generate_minutes(args, segments())
         self.assertLessEqual(len(notes['discussion'][0]['topic']), ma.TOPIC_LIMIT)
 
+    def test_left_out_tasks_are_reported_to_the_processing_status(self):
+        seen = []
+        token = ma.NOTES_REPORT.set(seen.append)
+        try:
+            ma.repair_minutes(answer(tasks=[dict(task='Invented', details=None, owner=None, deadline=None, due_date=None,
+                                                 evidence_timestamp='00:09:59', quote=None)]), segments())
+        finally:
+            ma.NOTES_REPORT.reset(token)
+        self.assertEqual(seen, ['1 task(s) without a moment in the recording were left out of the notes'])
+
+    def test_prompt_lab_repairs_the_answer_like_production(self):
+        # The Lab validated the raw answer, so a test failed where a real run repaired it (2026-12-02).
+        from app import prompt_lab
+        raw = answer(tasks=[dict(task='Invented', details=None, owner=None, deadline=None, due_date=None, evidence_timestamp='00:09:59', quote=None)],
+                     discussion=[dict(topic='x' * 300, points=[dict(text='p', evidence_timestamp='00:05:00')])])
+        settings = dict(prompt_test=dict(stage='meeting_minutes', snippet='Проверяваме бекъпа.', requests=[([], {})]))
+        with patch('app.prompt_lab.complete_json', return_value=raw):
+            result = prompt_lab.generate(settings)['result']
+        self.assertEqual(result['tasks'], [])
+        self.assertIsNone(result['discussion'][0]['points'][0]['evidence_timestamp'])
+        self.assertEqual(result['_repairs'], ['1 task(s) without a moment in the recording were left out of the notes'])
+
     def test_the_prompt_says_a_task_always_has_a_moment(self):
         self.assertIn('Задача винаги има evidence_timestamp', ma.llm_prompt('[00:00:00] A: x'))
 

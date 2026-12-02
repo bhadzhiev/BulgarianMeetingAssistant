@@ -1337,6 +1337,17 @@ function renderNotes(busy=false) {
 }
 // The details of the meeting by topic (2026-11-13): what was said that is no decision, task or question.
 // A point has its source moment like any statement; a topic is only a heading.
+function renderEarlier(box,data){
+ if(!data.meetings.length){box.append(el('p','hint','No earlier meeting '+(data.scope==='project'?'in this project ':'')+'discussed this topic.'));return;}
+ for(const row of data.meetings){
+  const part=el('div','earlier-meeting'),head=el('p','earlier-head');head.append(openMeetingBtn(row.title,row.meeting_id),el('span','hint',date(row.date)+' · '+row.topic));
+  const list=el('ul','discussion-points');
+  for(const point of row.points){const li=el('li','discussion-point');li.append(el('span','note-text',point.text));if(point.evidence_timestamp)li.append(el('span','hint',point.evidence_timestamp));list.append(li);}
+  if(row.more)list.append(el('li','hint','+'+row.more+' more in that meeting'));
+  part.append(head,list);box.append(part);
+ }
+ if(data.more)box.append(el('p','hint','+'+data.more+' earlier '+(data.more===1?'meeting':'meetings')+'.'));
+}
 function discussionSection(minutes,busy){
  const section=el('section','note-section discussion-notes'),head=el('h3','','Discussion');section.append(head);
  if(!notesEditing){
@@ -1345,7 +1356,14 @@ function discussionSection(minutes,busy){
    const box=el('section','discussion-topic'),title=el('h4');title.append(el('span','',topic.topic),el('span','hint',AtlantaUX.count(topic.points.length,'point')));
    const list=el('ul','discussion-points');
    topic.points.forEach((point,index)=>{const li=el('li','discussion-point'),text=linkedText(el('span','note-text'),point.text),actions=noteButtons(topic.points,index,text,busy,'Discussion');li.append(text);if(point.evidence_timestamp)li.append(stampButton(point.evidence_timestamp));for(const action of actions)action.disabled=busy||action.disabled;li.append(...actions);list.append(li);});
-   box.append(title,list);section.append(box);
+   box.append(title,list);
+   // Earlier on this topic: the saved notes of earlier meetings, loaded when opened; no AI request (2026-12-02).
+   if(detail?.id&&topic.topic){
+    const earlier=el('details','discussion-earlier');earlier.append(el('summary','','Earlier on this topic'));let loaded=false;
+    earlier.ontoggle=()=>{if(!earlier.open||loaded)return;loaded=true;perform(async()=>{try{renderEarlier(earlier,await api('/api/topics/earlier',{meeting_id:detail.id,topic:topic.topic}));}catch(e){loaded=false;throw e;}});};
+    box.append(earlier);
+   }
+   section.append(box);
   }
   return section;
  }

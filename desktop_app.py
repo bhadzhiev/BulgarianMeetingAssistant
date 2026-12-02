@@ -639,6 +639,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/items/similar':
                 from app.similar_tasks import find
                 result = dict(tasks=find(service, body.get('text'), body.get('owner'), body.get('project_id')))
+            elif path == '/api/topics/earlier':
+                from app.topic_history import earlier
+                result = earlier(service, body.get('meeting_id'), body.get('topic'))
             elif re.fullmatch(r'/api/items/[a-f0-9]{1,64}(/delete|/merge)?', path):
                 item_id, _, action = path[len('/api/items/'):].partition('/')
                 if type(body.get('revision')) is not int:

@@ -343,7 +343,10 @@ recording, and that each point links to its source moment.
   numbers, limits, options and who said what, which are no decision, task or question. Each topic has
   2–8 points; each point has its source moment. Edit, add or remove topics and points in the notes
   editor. A new AI run offers each changed topic as one change. Search finds a point by its words or its
-  topic. Notes from before 13.11.2026 have no discussion.
+  topic. Notes from before 13.11.2026 have no discussion. **Earlier on this topic** under a topic shows
+  up to three earlier meetings with the same topic and their first points. Topics match by a shared
+  product, system or place name, or by an almost identical name. A meeting with a project looks only in
+  that project. No AI request is sent.
 - **Next steps:** agreed process steps, for example a follow-up meeting.
 - **Questions for your decision:** items that wait for a decision and were not decided.
 - **Tasks:** task, owner, deadline as said, due date, status (open or done), and source timestamp.

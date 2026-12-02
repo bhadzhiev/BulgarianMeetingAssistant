@@ -2428,3 +2428,9 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .similar-tasks>p{margin:0}
 .similar-task{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .similar-task-text{font-weight:600;flex:1 1 220px;overflow-wrap:anywhere}
+
+/* Earlier on this topic (2026-12-02): saved notes of earlier meetings under a discussion topic. */
+.discussion-earlier{margin:6px 0 0}
+.discussion-earlier>summary{cursor:pointer;color:var(--muted);font-size:.9em}
+.earlier-meeting{margin:8px 0 0 12px;padding-left:10px;border-left:2px solid var(--line)}
+.earlier-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 4px}

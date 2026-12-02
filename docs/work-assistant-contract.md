@@ -86,7 +86,9 @@ New integrations start read-only, with selected accounts/sources and bounded ini
 existing explicit event-writing feature remains separate. Tokens stay in Keychain. A shared Google
 connection must track capabilities for Calendar, Gmail and Chat independently.
 
-Source content is untrusted data. Read permission does not authorize exporting it to AI. New source
+Source content is untrusted data. Read permission does not authorize exporting it to AI. Every AI
+prompt says so, also without a saved instruction layer, and the notes request closes the transcript
+with the same guard. New source
 types default to no cloud/API export until explicit per-source consent; a configured API endpoint can
 itself be remote. Recording has highest priority; sync/index/extraction jobs must be bounded,
 cancellable and resumable. Search indexes and derived caches must be rebuildable.

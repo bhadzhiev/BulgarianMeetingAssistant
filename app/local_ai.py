@@ -147,6 +147,43 @@ def request_messages(settings, messages, schema, name):
     ]
 
 
+# Measured with Qwen on Bulgarian: about 2.4 characters per token; 2.0 keeps a margin.
+CHARS_PER_TOKEN = 2.0
+# Less room than this for the answer is not worth a request.
+MIN_OUTPUT_TOKENS = 1024
+
+
+def request_tokens(messages) -> int:
+    """An estimate of the tokens of the request messages."""
+    return int(sum(len(m['content']) for m in messages if isinstance(m.get('content'), str)) / CHARS_PER_TOKEN)
+
+
+def input_chars(settings, reserve_tokens=0) -> int | None:
+    """Characters of input that fit in the model context next to the output limit and reserve_tokens.
+    None when the context is not known (an OpenAI target, or a target without the setting)."""
+    context = settings.get('local_ai_context')
+    if not context or settings.get('provider') == 'openai' or settings.get('summarizer') == 'openai':
+        return None
+    return int((context - (settings.get('local_ai_max_tokens') or 4096) - reserve_tokens) * CHARS_PER_TOKEN)
+
+
+def fit_output(settings, messages, max_tokens, name) -> int:
+    """The output limit that fits in the model context with this request.
+
+    One budget for every AI operation (2026-12-02): before, only the notes looked at the context, and team
+    analysis asked for 16,384 output tokens in a 16,384-token context. A request that leaves less than
+    MIN_OUTPUT_TOKENS stops here with a clear message instead of a server error."""
+    context = settings.get('local_ai_context')
+    if not context or settings.get('provider') == 'openai' or settings.get('summarizer') == 'openai':
+        return max_tokens
+    needed = request_tokens(messages)
+    room = context - needed
+    if room < MIN_OUTPUT_TOKENS:
+        raise ValueError(f'The {name.replace("_", " ")} request needs about {needed} tokens, and the model context is {context} tokens. '
+                         'Increase the context in Settings → Notes & AI, or send less text.')
+    return min(max_tokens, room)
+
+
 def complete_json(settings, messages, schema, name, timeout=600, api_key='', max_tokens=None):
     from meeting_assistant import post_json, extract_json
     base_url = validate_base_url(settings.get('local_ai_base_url', DEFAULT_BASE_URL))
@@ -160,6 +197,7 @@ def complete_json(settings, messages, schema, name, timeout=600, api_key='', max
         max_tokens = settings.get('local_ai_max_tokens', 4096)
     if type(max_tokens) is not int or not 128 <= max_tokens <= 32768:
         raise ValueError('API output limit must be between 128 and 32768 tokens')
+    max_tokens = fit_output(settings, messages, max_tokens, name)
     reasoning = settings.get('local_ai_reasoning', 'default')
     if reasoning not in {'default', 'server', 'none', 'low', 'medium', 'high'}:
         raise ValueError('Invalid API reasoning effort')

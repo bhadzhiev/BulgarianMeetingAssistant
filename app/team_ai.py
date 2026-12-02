@@ -102,9 +102,12 @@ def ai_input(review):
     return input_data(review)
 
 
-def batches(data):
+def batches(data, settings=None):
+    """Whole timelines per request. A smaller model context makes smaller batches (2026-12-02)."""
+    from .local_ai import input_chars
     from .review_evidence import timeline_batches
-    return timeline_batches(data, BATCH)
+    room = input_chars(settings or {}, reserve_tokens=len(SYSTEM))
+    return timeline_batches(data, BATCH, max(room, 4000) if room is not None else None)
 
 
 def _text(value, limit):
@@ -221,7 +224,7 @@ class ReviewAI:
         if review['status'] != 'draft':
             raise ValueError('Only a draft gets AI preparation')
         data = ai_input(review)
-        batch_inputs = batches(data)
+        batch_inputs = batches(data, self.service.settings)
         try:
             target, available, reason = self.target(), True, ''
         except ValueError as exc:
@@ -279,7 +282,7 @@ class ReviewAI:
                           private=any(r['kind'] in {'review_context', 'team_observation'} for r in data['records']))
         reviews.set_generator(review_id, review['revision'], incomplete)
         review = reviews.get(review_id)
-        for index, batch in enumerate(batches(data)):
+        for index, batch in enumerate(batches(data, service.settings)):
             if self.cancel.is_set() or service.closed.is_set():
                 raise JobCancelled()
             key = digest(dict(version=VERSION, batch=batch, target={k: v for k, v in target.items() if k != '_prompt_snapshot'}, prompt=target['_prompt_snapshot']['id']))

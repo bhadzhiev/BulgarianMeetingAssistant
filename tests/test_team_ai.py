@@ -6,8 +6,8 @@ import unittest
 
 from app import team_ai
 from app.service import MeetingService
-from app.team_ai import ReviewAI, join, markdown, validate
-from app.work_items import WorkItemConflict
+from app.team_ai import ReviewAI, ai_input, batches, join, markdown, validate
+from app.work_items import WorkItemConflict, canonical
 from tests.test_calendar import FakeGoogle
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -77,6 +77,7 @@ class TeamAITests(unittest.TestCase):
         with self.assertRaises(WorkItemConflict): ai.start(dict(id=self.review['id'], preview_token='x', approved=True))
 
     def test_long_period_goes_in_batches_and_saves_the_generator(self):
+        self.s.settings['local_ai_context'] = 1_000_000  # a cloud model: only the count of 40 records splits
         self.records(85)
         runner = FakeRunner(invent=True)
         status = self.run_ai(ReviewAI(self.s, runner))
@@ -89,6 +90,17 @@ class TeamAITests(unittest.TestCase):
         self.assertEqual((generator['complete'], generator['rejected'], generator['prompt']['stages']['team_review']['layers'] if 'layers' in generator['prompt']['stages']['team_review'] else []), (True, 3, []))
         self.assertTrue(generator['input_digest'] and generator['model'])
         self.s.team_reviews.finalize(review['id'], review['revision'])
+
+    def test_a_small_model_context_makes_smaller_batches(self):
+        # 60,000 characters (about 30,000 tokens) did not fit a 16,384-token context (2026-12-02).
+        self.records(85)
+        data = ai_input(self.s.team_reviews.get(self.review['id']))
+        large = batches(data, dict(local_ai_context=1_000_000, local_ai_max_tokens=4096))
+        small = batches(data, dict(local_ai_context=16384, local_ai_max_tokens=4096))
+        room = int((16384 - 4096 - len(team_ai.SYSTEM)) * 2)
+        self.assertTrue(any(len(canonical(batch)) > room for batch in large))
+        self.assertTrue(all(len(canonical(batch)) <= room for batch in small))
+        self.assertEqual(sum(len(b['records']) for b in small), sum(len(b['records']) for b in large))
 
     def test_retry_reuses_finished_parts_and_an_incomplete_run_blocks_finalize(self):
         self.records(85)

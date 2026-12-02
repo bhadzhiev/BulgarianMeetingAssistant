@@ -92,7 +92,9 @@ the settings it started with for automatic processing.
   to 400,000 characters, so a cloud model usually reads the whole meeting at once. A part is never
   larger than what the context leaves after the output limit and the notes instructions (their size is
   measured for each run, with your saved instructions). Settings refuse an output limit that leaves less
-  than 6,000 tokens of the context.
+  than 6,000 tokens of the context. Other AI requests use the same context: team analysis lowers its
+  output limit to the room that is left, task titles and 1:1 review preparation send smaller batches,
+  and a request that leaves less than 1,024 tokens for the answer stops before it is sent.
 - **Load models** sends the saved API key only when the address is the saved address. A new address
   gets no key: save the key first, or type the model name. A refused request says that the endpoint
   asks for authentication.

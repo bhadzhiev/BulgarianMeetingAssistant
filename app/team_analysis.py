@@ -268,6 +268,8 @@ def generate(service, body, complete=None, progress=None, cancel=None):
     snapshot = select_stages(service.prompts.snapshot(kind['id'], meeting_id), ('team_analysis',))
     target['_prompt_snapshot'] = snapshot
     target['local_ai_max_tokens'] = OUTPUT_LIMIT
+    # The output limit then fits in the context (complete_json); before, 16,384 left no room for the meeting.
+    target['local_ai_context'] = service.settings.get('local_ai_context')
     stats = talk(segments)
     request = '\n'.join([
         'Среща: ' + meeting.get('title', ''),

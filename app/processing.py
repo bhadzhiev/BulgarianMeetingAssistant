@@ -299,7 +299,7 @@ def transcribe(directory: Path, settings: dict, progress, api_key: str = '', spe
 
 NOTES_PART_CHARS = 10000
 # Measured with Qwen on Bulgarian: about 2.4 characters per token and 2,500 tokens of instructions.
-CHARS_PER_TOKEN = 2.0
+from .local_ai import CHARS_PER_TOKEN  # noqa: E402  one estimate for every AI request
 # The notes request without the transcript: about 5,300 tokens by the 2-characters-per-token estimate on
 # 13.11.2026 (instructions and schema, with the reasons of decisions and the context of open questions).
 # The real size is measured for each run (prompt_tokens); this value is the Settings check.

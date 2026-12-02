@@ -628,6 +628,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.bulk_update_tasks(body)
             elif path == '/api/items/create':
                 result = service.create_task(body)
+            elif path == '/api/topics/earlier':
+                from app.topic_history import earlier
+                result = earlier(service, body.get('meeting_id'), body.get('topic'))
             elif re.fullmatch(r'/api/items/[a-f0-9]{1,64}(/delete|/merge)?', path):
                 item_id, _, action = path[len('/api/items/'):].partition('/')
                 if type(body.get('revision')) is not int:

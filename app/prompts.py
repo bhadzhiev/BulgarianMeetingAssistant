@@ -188,5 +188,5 @@ def openai_json(messages, schema, name, model, api_key, settings=None, timeout=6
     # and the others show the reason instead of a JSON error (2026-12-02).
     if response['choices'][0].get('finish_reason') == 'length':
         from .local_ai import OutputTruncatedError
-        raise OutputTruncatedError(f'The AI output limit was reached before the {name.replace("_", " ")} answer ended. Completed work was kept.')
+        raise OutputTruncatedError(f'The AI output limit was reached before the {name.replace("_", " ")} answer ended.')
     return extract_json(response['choices'][0]['message']['content'])

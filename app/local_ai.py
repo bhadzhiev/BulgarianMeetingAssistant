@@ -153,9 +153,17 @@ CHARS_PER_TOKEN = 2.0
 MIN_OUTPUT_TOKENS = 1024
 
 
-def request_tokens(messages) -> int:
-    """An estimate of the tokens of the request messages."""
-    return int(sum(len(m['content']) for m in messages if isinstance(m.get('content'), str)) / CHARS_PER_TOKEN)
+def request_tokens(messages, settings=None, schema=None) -> int:
+    """An estimate of the tokens of the request messages.
+
+    A cloud API can count the JSON schema of response_format as input, so for a remote address its size
+    counts too (2026-12-02). A local server (llama.cpp, vLLM) uses the schema as a grammar, not as prompt
+    tokens; counting the timestamp enum there would refuse a long meeting that fits."""
+    chars = sum(len(m['content']) for m in messages if isinstance(m.get('content'), str))
+    if schema is not None and settings and settings.get('local_ai_format', 'json_schema') == 'json_schema' \
+            and is_remote(settings.get('local_ai_base_url', '')):
+        chars += len(json.dumps(schema, ensure_ascii=False))
+    return int(chars / CHARS_PER_TOKEN)
 
 
 def known_context(settings) -> int | None:
@@ -166,9 +174,9 @@ def known_context(settings) -> int | None:
     return context
 
 
-def estimate(settings, messages) -> dict:
+def estimate(settings, messages, schema=None) -> dict:
     """The size of one request against the model context, for a preview before anything is sent."""
-    context, tokens = known_context(settings), request_tokens(messages)
+    context, tokens = known_context(settings), request_tokens(messages, settings, schema)
     return dict(tokens=tokens, context=context, fits=context is None or context - tokens >= MIN_OUTPUT_TOKENS)
 
 
@@ -181,7 +189,7 @@ def input_chars(settings, reserve_tokens=0) -> int | None:
     return int((context - (settings.get('local_ai_max_tokens') or 4096) - reserve_tokens) * CHARS_PER_TOKEN)
 
 
-def fit_output(settings, messages, max_tokens, name) -> int:
+def fit_output(settings, messages, max_tokens, name, schema=None) -> int:
     """The output limit that fits in the model context with this request.
 
     One budget for every AI operation (2026-12-02): before, only the notes looked at the context, and team
@@ -190,7 +198,7 @@ def fit_output(settings, messages, max_tokens, name) -> int:
     context = known_context(settings)
     if context is None:
         return max_tokens
-    needed = request_tokens(messages)
+    needed = request_tokens(messages, settings, schema)
     room = context - needed
     if room < MIN_OUTPUT_TOKENS:
         raise ValueError(f'The {name.replace("_", " ")} request needs about {needed} tokens, and the model context is {context} tokens. '
@@ -211,7 +219,7 @@ def complete_json(settings, messages, schema, name, timeout=600, api_key='', max
         max_tokens = settings.get('local_ai_max_tokens', 4096)
     if type(max_tokens) is not int or not 128 <= max_tokens <= 32768:
         raise ValueError('API output limit must be between 128 and 32768 tokens')
-    max_tokens = fit_output(settings, messages, max_tokens, name)
+    max_tokens = fit_output(settings, messages, max_tokens, name, schema)
     reasoning = settings.get('local_ai_reasoning', 'default')
     if reasoning not in {'default', 'server', 'none', 'low', 'medium', 'high'}:
         raise ValueError('Invalid API reasoning effort')

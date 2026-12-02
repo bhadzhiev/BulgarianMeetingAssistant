@@ -104,9 +104,9 @@ def ai_input(review):
 
 def batches(data, settings=None):
     """Whole timelines per request. A smaller model context makes smaller batches (2026-12-02)."""
-    from .local_ai import input_chars
+    from .local_ai import CHARS_PER_TOKEN, input_chars
     from .review_evidence import timeline_batches
-    room = input_chars(settings or {}, reserve_tokens=len(SYSTEM))
+    room = input_chars(settings or {}, reserve_tokens=int(len(SYSTEM) / CHARS_PER_TOKEN))
     return timeline_batches(data, BATCH, max(room, 4000) if room is not None else None)
 
 

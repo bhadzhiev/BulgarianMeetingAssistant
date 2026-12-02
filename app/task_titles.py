@@ -41,8 +41,8 @@ def candidates(items):
 
 def batches(tasks, settings):
     """Up to BATCH tasks, and only as much text as the model context takes next to the answer (2026-12-02)."""
-    from .local_ai import input_chars
-    room = input_chars(settings, reserve_tokens=len(SYSTEM))
+    from .local_ai import CHARS_PER_TOKEN, input_chars
+    room = input_chars(settings, reserve_tokens=int(len(SYSTEM) / CHARS_PER_TOKEN))
     groups, current, size = [], [], 0
     for task in tasks:
         length = len(task['text']) + 60

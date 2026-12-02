@@ -243,8 +243,10 @@ def preview(service, body):
     from .local_ai import estimate, request_messages
     target['local_ai_context'] = service.settings.get('local_ai_context')
     stamps = list(dict.fromkeys(timestamp(s.start) for s in rows))
-    size = max((estimate(target, request_messages(target, *request_for('ТРАНСКРИПТ:\n' + text, stamps, 'leader', keys), 'team_analysis'))
-                for keys in PARTS), key=lambda row: row['tokens'])
+    def measure(keys):
+        messages, part = request_for('ТРАНСКРИПТ:\n' + text, stamps, 'leader', keys)
+        return estimate(target, request_messages(target, messages, part, 'team_analysis'), part)
+    size = max((measure(keys) for keys in PARTS), key=lambda row: row['tokens'])
     return dict(model=target['local_ai_model'], base_url=target['local_ai_base_url'] if target['provider'] == 'local' else '',
                 characters=len(text), speakers=speakers(segments), unnamed=unnamed(segments),
                 self_name=service.settings.get('self_name', ''), size=size)

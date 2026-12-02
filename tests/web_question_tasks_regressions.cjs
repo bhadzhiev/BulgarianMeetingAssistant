@@ -24,7 +24,7 @@ const c=vm.createContext({taskEvidenceTarget:null,taskFieldMark:s=>s,TASK_MARKS:
  option:(text,value)=>Object.assign(node('option','',text),{value}),fillProjects:(e,value)=>e.value=value,leaveEdits:async()=>true,validDates:()=>true,editorDirty:{set(){},clear(){},keys:()=>[]},requestDialogClose:async(d,fn)=>fn(),
  withDialogAction:async(d,fn)=>fn(),withEditorSave:async(box,fn)=>fn(),perform:async fn=>fn(),toast(){},error(){},refreshAfterItemChange:async()=>{},showCreatedTask(){},revealTask(){},
  itemsData:{items:[],graph:{relationships:[]}},
- api:async(path,body)=>{requests.push({path,body:JSON.parse(JSON.stringify(body))});return {id:'task'};}});
+ api:async(path,body)=>{if(path==='/api/items/similar')return {tasks:[]};requests.push({path,body:JSON.parse(JSON.stringify(body))});return {id:'task'};}});
 vm.runInContext(app.slice(app.indexOf('function btn('),app.indexOf('function option(')),c);
 vm.runInContext(slice('async function openManualTask(',"$('new-task').onclick="),c);
 (async()=>{

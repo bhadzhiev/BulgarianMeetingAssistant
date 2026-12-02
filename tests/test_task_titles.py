@@ -45,6 +45,17 @@ class TaskTitleTests(unittest.TestCase):
         self.assertEqual([row['id'] for row in sent], [self.old['id']])
         self.assertEqual(job['proposals'], [dict(id=self.old['id'], revision=self.old['revision'], text=self.old['text'], title='Периферия в счетоводството')])
 
+    def test_a_task_the_model_leaves_out_keeps_its_text_and_is_counted(self):
+        # An unclear task may be left out; it keeps its text, and the status says so (2026-12-02).
+        _, job = self.run_titles({})
+        self.assertEqual((job['proposals'], job['kept']), ([], 1))
+        self.assertEqual(job['status'], 'Ready to review · 1 task kept as it is')
+
+    def test_the_prompt_matches_the_title_limit_and_allows_leaving_a_task_out(self):
+        self.assertIn('Prefer at most 80 characters;\n  never write more than 200.', task_titles.SYSTEM)
+        self.assertEqual(task_titles.TITLE_LIMIT, 200)
+        self.assertIn('leave its id out', task_titles.SYSTEM)
+
     def test_start_needs_the_approved_preview(self):
         jobs = task_titles.TitleJobs(self.s, SimpleNamespace(run=lambda *a, **k: self.fail('AI must not run'))); self.addCleanup(jobs.close)
         with self.assertRaises(Exception):

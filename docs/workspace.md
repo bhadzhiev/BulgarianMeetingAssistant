@@ -179,8 +179,9 @@ Repository reports analyze bounded groups of changes and then synthesize the sup
 ### Editable AI instructions
 
 **Settings → AI instructions** configures the AI operations: meeting notes/tasks/decisions,
-transcript correction, meeting titles, Gmail commitments, task drafts, task card improvement,
-GitHub change analysis, GitHub report synthesis, search answers, semantic topic matching and task titles.
+notes consolidation, transcript correction, meeting titles, Gmail commitments, task drafts, task card
+improvement, follow-up emails, GitHub change analysis, GitHub report synthesis, search answers, team
+analysis, 1:1 review preparation, task matching, semantic topic matching and task titles.
 Edit the task layer
 (language, style, focus and extraction priorities); source adapters, JSON schemas and
 runtime evidence checks remain in code. Transcription vocabulary remains under Recording.

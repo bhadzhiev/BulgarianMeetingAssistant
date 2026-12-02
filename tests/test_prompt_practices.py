@@ -23,12 +23,6 @@ class PromptPracticesTests(unittest.TestCase):
         self.assertGreater(reminder_at, transcript_at)
         self.assertIn('вместо да отгатваш', prompt[reminder_at:])
 
-    def test_observations_describe_what_was_said_not_a_judgment_of_a_promise(self):
-        # "Promises that look unrealistic" asked the model to judge; a contradiction with a said fact is observable.
-        prompt = meeting_assistant.llm_prompt('[00:00:00] A: x')
-        self.assertNotIn('нереалистични', prompt)
-        self.assertIn('обещание или срок, които противоречат на казан факт', prompt)
-
     def test_correction_prompt_leads_with_minimal_verifiable_fixes(self):
         self.assertIn('минимални, проверими поправки', correction.SYSTEM)
         self.assertIn('остави оригиналния текст', correction.SYSTEM)
@@ -37,6 +31,12 @@ class PromptPracticesTests(unittest.TestCase):
     def test_task_draft_explains_why_honest_incomplete_wins(self):
         self.assertIn('edits this card', task_draft.SYSTEM)
         self.assertIn('empty strings', task_draft.SYSTEM)
+
+    def test_observations_describe_what_was_said_not_a_judgment_of_a_promise(self):
+        # "Promises that look unrealistic" asked the model to judge; a contradiction with a said fact is observable.
+        prompt = meeting_assistant.llm_prompt('[00:00:00] A: x')
+        self.assertNotIn('нереалистични', prompt)
+        self.assertIn('обещание или срок, които противоречат на казан факт', prompt)
 
     def test_title_prompt_shows_an_example(self):
         self.assertIn('for example', meeting_automation.TITLE_SYSTEM)

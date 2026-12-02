@@ -62,7 +62,7 @@ Estimate: one candidate is about 120–150 tokens. The meeting cap gives about 4
    - Meeting mentions become proposals in `work_graph`.
    - The old link review goes; its pending links become proposals.
    - The proposal types are `new_task`, `existing_mention`, `existing_update`, `proposed_change` and `uncertain`.
-   - A `proposed_change` gives the owner as said, the due date as YYYY-MM-DD and a known state. `null` removes a field only when the meeting says so. A bad change is left out alone; the rest of the match stays.
+   - A `proposed_change` gives the owner as said, the due date as YYYY-MM-DD and a known state. `null` removes a field only when the meeting says so. A bad change is left out alone; the rest of the match stays. When no change is valid, the link stays as an `existing_mention`.
    - One checked, idempotent operation applies the evidence, the update and the chosen fields.
    - A labelled synthetic test set.
 

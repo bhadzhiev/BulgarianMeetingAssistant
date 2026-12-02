@@ -360,7 +360,7 @@ recording, and that each point links to its source moment.
   13.11.2026 have no reason and show nothing. Edit the reason and the context in the notes editor.
   A new AI run offers a new reason as a change; an empty one never clears a saved one.
 - When an important place in the recording cannot be understood, the notes say so and do not guess.
-- **Private observations:** risks, promises that look unrealistic, and signs of disagreement.
+- **Private observations:** risks, an explicit objection, a promise or due date that contradicts a fact said in the meeting, and a contradiction between two statements.
   This is an AI interpretation. Check it against the recording. It is not in `minutes.md`,
   but it is in `minutes.json`.
 

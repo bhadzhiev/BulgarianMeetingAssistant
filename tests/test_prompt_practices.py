@@ -47,6 +47,12 @@ class PromptPracticesTests(unittest.TestCase):
         self.assertIn('edits this card', task_draft.SYSTEM)
         self.assertIn('empty strings', task_draft.SYSTEM)
 
+    def test_observations_describe_what_was_said_not_a_judgment_of_a_promise(self):
+        # "Promises that look unrealistic" asked the model to judge; a contradiction with a said fact is observable.
+        prompt = meeting_assistant.llm_prompt('[00:00:00] A: x')
+        self.assertNotIn('нереалистични', prompt)
+        self.assertIn('обещание или срок, които противоречат на казан факт', prompt)
+
     def test_title_prompt_shows_an_example(self):
         self.assertIn('for example', meeting_automation.TITLE_SYSTEM)
         self.assertIn('untrusted data', meeting_automation.TITLE_SYSTEM)
@@ -57,6 +63,7 @@ class PromptPracticesTests(unittest.TestCase):
         sources_at = prompt.index('ИЗТОЧНИЦИ:')
         self.assertGreater(prompt.index('Напомняне:'), sources_at)
         self.assertIn('found=false вместо да отгатваш', prompt)
+        self.assertIn('found=true изисква поне един номер в sources', prompt)
 
     def test_consolidation_prompt_motivates_safe_singletons(self):
         system = notes_consolidation.SYSTEM

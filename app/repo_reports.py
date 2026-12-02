@@ -116,6 +116,9 @@ def validate_findings(result, evidence, limit=5):
                 raise ValueError('Unknown repository evidence')
             checked_text(ref['quote'],2000)
             if ref['quote'] not in known[ref['id']]['text']: raise ValueError('AI quote is not present in repository evidence')
+        # A risk is an interpretation: it never shows as an observed fact (2026-12-02).
+        if row['kind'] == 'risk':
+            row = dict(row, certainty='inference')
         findings.append(dict(row, id=digest(row)))
     return findings
 

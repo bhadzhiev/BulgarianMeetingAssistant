@@ -95,7 +95,6 @@ class ValidateTests(unittest.TestCase):
     def test_types_need_their_parts(self):
         result = tm.validate(dict(matches=[
             self.row(type='existing_update', update_text='  '),
-            self.row(mention_id='u0', type='proposed_change', changes=[dict(field='due_date', value='2026-13-40')]),
         ]), self.DATA)
         self.assertEqual(result['matches'], [])
         good = tm.validate(dict(matches=[
@@ -113,6 +112,14 @@ class ValidateTests(unittest.TestCase):
             dict(field='owner', value='Ana'), dict(field='owner', value='Ben')])]), self.DATA)
         self.assertEqual(result['matches'][0]['changes'], [dict(field='owner', value='Ana')])
         self.assertEqual(result['rejected'], [])
+
+    def test_a_change_with_only_bad_values_keeps_the_link_as_a_mention(self):
+        # The task was right; only the date was wrong. The link stays, without a change (2026-12-02).
+        result = tm.validate(dict(matches=[self.row(type='proposed_change', reason='Срокът е 20 ноември.',
+                                                    changes=[dict(field='due_date', value='20.11.2026')])]), self.DATA)
+        match, = result['matches']
+        self.assertEqual((match['type'], match['changes'], result['rejected']), ('existing_mention', [], []))
+        self.assertEqual(match['reason'], 'The proposed change was not valid. Срокът е 20 ноември.')
 
     def test_the_prompt_gives_the_formats_and_the_meaning_of_null(self):
         for text in ('YYYY-MM-DD', 'todo, in_progress, waiting, done, cancelled', 'never when you do not know'):

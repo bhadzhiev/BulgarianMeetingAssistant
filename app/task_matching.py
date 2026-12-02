@@ -257,15 +257,17 @@ def validate(result, data):
                 changes = _changes(row.get('changes') or [], kind)
                 text = row.get('update_text')
                 text = ' '.join(text.split())[:1000] if kind == 'existing_update' and isinstance(text, str) and text.strip() else None
+                note = row.get('reason')
+                if kind == 'proposed_change' and not changes:
+                    # The task is right and only the change is wrong: keep the link as a mention (2026-12-02).
+                    kind, note = 'existing_mention', 'The proposed change was not valid. ' + str(note or '')
                 if kind == 'existing_update' and not text:
                     reason = 'an update without text'
-                elif kind == 'proposed_change' and not changes:
-                    reason = 'a change without a field'
                 else:
                     seen.add(mention['id'])
                     confidence = row.get('confidence') if row.get('confidence') in ('high', 'medium', 'low') else 'low'
                     clean.append(dict(mention_id=mention['id'], type=kind, task_id=task_id, confidence=confidence,
-                                      reason=_cut(row.get('reason'), 300), update_text=text, changes=changes))
+                                      reason=_cut(note, 300), update_text=text, changes=changes))
                     continue
         except (AttributeError, TypeError, ValueError):
             reason = 'invalid'

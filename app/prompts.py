@@ -184,7 +184,9 @@ def openai_json(messages, schema, name, model, api_key, settings=None, timeout=6
         payload['max_completion_tokens'] = max_completion_tokens
     response = post_json('https://api.openai.com/v1/chat/completions', payload,
         headers={'Authorization': 'Bearer ' + api_key}, timeout=timeout)
-    if max_completion_tokens is not None and response['choices'][0].get('finish_reason') == 'length':
+    # Every caller learns about a cut answer, not only the ones that set a limit: notes split the part,
+    # and the others show the reason instead of a JSON error (2026-12-02).
+    if response['choices'][0].get('finish_reason') == 'length':
         from .local_ai import OutputTruncatedError
-        raise OutputTruncatedError('The consolidation output limit was reached. Completed extraction was kept.')
+        raise OutputTruncatedError(f'The AI output limit was reached before the {name.replace("_", " ")} answer ended. Completed work was kept.')
     return extract_json(response['choices'][0]['message']['content'])

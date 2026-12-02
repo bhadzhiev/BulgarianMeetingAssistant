@@ -85,6 +85,18 @@ class PromptIntegrationTests(unittest.TestCase):
         self.assertEqual(used, target['prompt_test']['requests'])
         self.assertEqual(prompt_lab.preview(self.s, self.body('task_polish'))['target']['local_ai_max_tokens'], 2048)
 
+    def test_task_titles_use_their_own_saved_layer(self):
+        # Task titles had no stage, and the repository target applied only repository layers (2026-12-02).
+        from app import task_titles
+        from app.local_ai import request_messages
+        self.s.prompts.save('task_titles','global','Start each title with a verb.',self.s.prompts.data['revision'])
+        target=task_titles.preview(self.s)['_target']
+        sent=request_messages(target,[dict(role='system',content=task_titles.SYSTEM),dict(role='user',content='{}')],task_titles.SCHEMA,'task_titles')
+        self.assertIn('Start each title with a verb.',json.dumps(sent,ensure_ascii=False))
+    def test_team_analysis_and_task_matching_accept_a_meeting_type_layer(self):
+        for stage in ('team_analysis','task_matching'):
+            snapshot,_=prompt_lab.resolve(self.s,dict(self.body(stage),scope='type:daily'))
+            self.assertIn('Keep it concise.',snapshot['stages'][stage]['effective'])
     def test_scope_is_validated_and_deleted_meeting_cannot_be_edited(self):
         for scope in ['type:missing','meeting:'+'a'*32,'global|bad']:
             with self.assertRaises((ValueError,FileNotFoundError)):prompt_lab.resolve(self.s,dict(self.body(),scope=scope))
@@ -178,7 +190,7 @@ class PromptHTTPTests(unittest.TestCase):
     request=test_http.HTTPTests.request
     def test_prompt_routes_use_session_and_cas(self):
         self.assertEqual(self.request('/api/prompts',headers={})[0],403)
-        code,raw,_=self.request('/api/prompts');self.assertEqual(code,200);catalog=json.loads(raw);self.assertEqual(len(catalog['stages']),15)
+        code,raw,_=self.request('/api/prompts');self.assertEqual(code,200);catalog=json.loads(raw);self.assertEqual(len(catalog['stages']),16)
         body=dict(stage='task_draft',scope='global',text='My instructions',revision=catalog['revision'])
         self.assertEqual(self.request('/api/prompts/save',body)[0],200)
         self.assertEqual(self.request('/api/prompts/save',body)[0],409)

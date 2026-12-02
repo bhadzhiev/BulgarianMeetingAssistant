@@ -64,6 +64,9 @@ def preview(service):
     available = True
     try:
         target = service.repo_reports.target()
+        # Its own stage: the target of repository reports carries only their layers (2026-12-02).
+        from .prompts import select_stages
+        target['_prompt_snapshot'] = select_stages(service.prompts.snapshot(), ('task_titles',))
     except ValueError:
         available, target = False, dict(provider='none', local_ai_model='Not configured', local_ai_base_url='')
     token = digest(dict(tasks=[[t['id'], t['revision'], t['text']] for t in tasks], target=target, nonce=service.repo_reports.nonce))

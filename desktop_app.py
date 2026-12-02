@@ -628,6 +628,9 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.bulk_update_tasks(body)
             elif path == '/api/items/create':
                 result = service.create_task(body)
+            elif path == '/api/items/similar':
+                from app.similar_tasks import find
+                result = dict(tasks=find(service, body.get('text'), body.get('owner'), body.get('project_id')))
             elif path == '/api/topics/earlier':
                 from app.topic_history import earlier
                 result = earlier(service, body.get('meeting_id'), body.get('topic'))

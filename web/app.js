@@ -1457,6 +1457,8 @@ function renderTeamAnalysis(busy=false){
 }
 async function runTeamAnalysis(){
  const meetingId=detail.id,preview=await api('/api/team-analysis/preview',{meeting_id:meetingId});
+ // A request larger than the model context stops here, before anything is sent (2026-12-02).
+ if(preview.size&&!preview.size.fits)return error('This meeting needs about '+preview.size.tokens.toLocaleString('en-GB')+' tokens, and the model context is '+preview.size.context.toLocaleString('en-GB')+' tokens. Increase the model context in Settings → Notes & AI, or use a model with a larger context.');
  const lines=['Atlanta sends the transcript ('+preview.characters+' characters) with the speaker names to '+preview.model+(preview.base_url?' at '+preview.base_url:'')+'.','The analysis stays on this Mac.'];
  if(preview.unnamed.length)lines.push('Not named yet: '+preview.unnamed.join(', ')+'.');
  if(!state.settings.self_name)lines.push('Choose your name first if you want coaching for you; otherwise the coaching is for the person who leads the meeting.');
@@ -4623,7 +4625,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  const withMeeting=!source||source.provider==='manual';if(withMeeting)grid.append(label('Meeting',meeting));
  const note=el('p','notice');note.setAttribute('role','alert');note.hidden=true;
  const status=el('p','hint');status.setAttribute('role','status');
- let preview=sourcePreview||null,link=null,updateText=null,updateField=null;
+ let preview=sourcePreview||null,link=null,updateText=null,updateField=null,similarSeen=false;
  const agentMailSource=source?.provider==='agentmail';
  if(agentMailSource){draft.hidden=true;improve.hidden=true;}
  const parts=[];
@@ -4662,7 +4664,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
   draft.disabled=linking()||saving||generating||!!(source&&preview?.ai_available===false);
   improve.disabled=linking()||saving||generating||agentMailSource;cancel.disabled=saving;
  }
- text.oninput=()=>{text.setCustomValidity('');editorDirty.set(dirtyKey,true);controls();};
+ text.oninput=()=>{text.setCustomValidity('');editorDirty.set(dirtyKey,true);similarSeen=false;box.querySelector?.('.similar-tasks')?.remove();controls();};
  details.oninput=criterion.oninput=()=>editorDirty.set(dirtyKey,true);owner.oninput=priority.onchange=due.onchange=()=>editorDirty.set(dirtyKey,true);
  async function stop(){closed=true;if(poll)clearTimeout(poll);if(jobId&&generating){try{await api('/api/task-draft/cancel',{id:jobId});}catch{}}}
  // Draft with AI works the same with or without a source: without one, the current title is the source.
@@ -4694,6 +4696,21 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  dialog.oncancel=event=>{event.preventDefault();perform(()=>source?discard():requestDialogClose(dialog,()=>stop().then(()=>dialog.close())));};
  dialog.onclose=()=>{stop();editorDirty.clear(dirtyKey);if(resolveClose)resolveClose(createdTaskId);};
  cancel.onclick=()=>perform(()=>source?discard():requestDialogClose(dialog,()=>stop().then(()=>dialog.close())));
+ function showSimilar(found){
+  box.querySelector('.similar-tasks')?.remove();
+  const panel=el('div','similar-tasks');panel.setAttribute('role','status');
+  panel.append(el('p','',found.length===1?'A similar task already exists. Use it instead of a new one?':'Similar tasks already exist. Use one of them instead of a new one?'));
+  for(const t of found){
+   const row=el('div','similar-task'),item=itemsData?.items.find(i=>i.id===t.id);
+   row.append(el('span','similar-task-text',t.text),el('span','hint',t.reasons.join(' · ')));
+   const open=btn('secondary small-action','Open task');open.type='button';open.onclick=()=>perform(async()=>{dialog.close();await openTaskPanel(t.id);});row.append(open);
+   // Reopen keeps the same task and ID; its history gets the change.
+   if(t.state!=='open'&&item){const again=btn('secondary small-action','Reopen');again.type='button';again.onclick=()=>perform(async()=>{await changeItem(item,{workflow_state:'todo'});dialog.close();toast('Reopened: '+t.text);await openTaskPanel(t.id);});row.append(again);}
+   panel.append(row);
+  }
+  panel.append(el('p','hint','Choose Create task again to make a new task anyway.'));
+  actions.before(panel);
+ }
  save.onclick=()=>perform(()=>withDialogAction(dialog,async()=>{
   if(!linking()&&!text.value.trim()){text.setCustomValidity('Enter task text');text.reportValidity();text.focus();return;}
   if(!validDates(box))return;
@@ -4715,6 +4732,13 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
    }catch(e){if(e.status>=400&&e.status<500)submitted=null;showError(note,e.message);}
    finally{saving=false;controls();}
    return;
+  }
+  // Similar tasks first: an open task, or one closed in the last 30 days (2026-12-02). The person chooses;
+  // a second Create task makes the new task anyway.
+  if(!similarSeen&&!submitted){
+   const found=((await api('/api/items/similar',{text:text.value.trim(),owner:ownerName()||null,project_id:project.value||null}))?.tasks||[]).filter(t=>t.strong);
+   similarSeen=true;
+   if(found.length){showSimilar(found);return;}
   }
   const body={priority:priority.value,text:text.value.trim(),details:details.value.trim()||null,owner:ownerName()||null,due_date:due.value||null,meeting_id:meeting.value||null,project_id:project.value||null,request_id:requestId};
   if(criterion.value.trim())body.completion_criteria=criterion.value.trim();

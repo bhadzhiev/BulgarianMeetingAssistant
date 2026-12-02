@@ -113,7 +113,7 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Ruleset 25815098 requires 1 approval + CODEOWNER review, and the author cannot approve their
   own PR. Maintainer merges with `gh pr merge <N> --squash --delete-branch --admin`.
 - One logical change per PR; squash merge. Full suite green on the branch before merging.
-- `.github/workflows/verify.yml` runs the same checks on each pull request (macOS 14, Python 3.12,
+- `.github/workflows/verify.yml` runs the same checks on each pull request (macOS 15, Python 3.12,
   Node 22). Do not merge a pull request with a red `verify` check.
 - macOS 13+, Apple Silicon; ffmpeg from Homebrew; Rust via rustup for desktop work.
 - Desktop (re)install: `scripts/install_desktop.sh` (builds with diarization + parakeet by

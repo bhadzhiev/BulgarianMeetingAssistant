@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextvars
 import copy
 import datetime as dt
 import gc
@@ -804,7 +805,11 @@ def _shorten(text: str, limit: int) -> str:
     return text if len(text) <= limit else (text[:limit].rsplit(" ", 1)[0] or text[:limit])
 
 
-def repair_minutes(minutes: Any, segments: list[TranscriptSegment]) -> Any:
+# Where repair_minutes reports what it left out; processing sets its progress (2026-12-02).
+NOTES_REPORT: contextvars.ContextVar = contextvars.ContextVar("notes_report", default=None)
+
+
+def repair_minutes(minutes: Any, segments: list[TranscriptSegment], report=None) -> Any:
     """Fix the answer of the model before the check, so one long text or one task does not stop all the notes.
 
     A text over its limit is cut at a word boundary. A task needs a real moment in the recording
@@ -834,11 +839,22 @@ def repair_minutes(minutes: Any, segments: list[TranscriptSegment]) -> Any:
         if isinstance(topic, dict) and isinstance(topic.get("points"), list):
             topic["points"] = topic["points"][:POINT_LIMIT]
     stamps = {timestamp(s.start) for s in segments}
+    # A wrong source on a statement is dropped, not fatal: the statement then shows no source.
+    for field in ITEM_FIELDS:
+        for item in minutes.get(field) or [] if isinstance(minutes.get(field), list) else []:
+            if isinstance(item, dict) and item.get("evidence_timestamp") not in stamps:
+                item["evidence_timestamp"] = None
+    for topic in minutes.get("discussion") or []:
+        for point in topic.get("points") or [] if isinstance(topic, dict) and isinstance(topic.get("points"), list) else []:
+            if isinstance(point, dict) and point.get("evidence_timestamp") not in stamps:
+                point["evidence_timestamp"] = None
     tasks = minutes.get("tasks")
     if isinstance(tasks, list):
         kept = [task for task in tasks if not isinstance(task, dict) or task.get("evidence_timestamp") in stamps]
         if len(kept) < len(tasks):
-            print(f"Notes: {len(tasks) - len(kept)} task(s) without a moment in the recording were left out", flush=True)
+            # The person sees this in the processing status, not only in the log (2026-12-02).
+            message = f"{len(tasks) - len(kept)} task(s) without a moment in the recording were left out of the notes"
+            (report or NOTES_REPORT.get() or (lambda text: print("Notes: " + text, flush=True)))(message)
         minutes["tasks"] = kept
     return minutes
 

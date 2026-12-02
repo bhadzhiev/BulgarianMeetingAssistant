@@ -84,6 +84,17 @@ class PromptPracticesTests(unittest.TestCase):
         self.assertIn('findings=[]', repo_reports.SYSTEM)
         self.assertIn('certainty=inference', repo_reports.SYSTEM)
 
+    def test_one_language_rule_and_quotes_keep_the_language_of_the_recording(self):
+        # The draft said "preserve the source language", the polish said "Bulgarian"; there is no language setting.
+        for text in (task_draft.SYSTEM, task_draft.POLISH_SYSTEM):
+            self.assertIn("Write in Bulgarian unless the user's instructions choose another language.", text)
+            self.assertNotIn('configured language', text)
+        self.assertIn('quote остава на езика\nна записа', meeting_assistant.llm_prompt('[00:00:00] A: x'))
+
+    def test_the_follow_up_prompt_describes_every_field(self):
+        from app import followup_email
+        for field in ('summary', 'decisions', 'next_steps', 'said_deadline', 'без отговорник'):
+            self.assertIn(field, followup_email.SYSTEM)
 
 if __name__ == '__main__':
     unittest.main()

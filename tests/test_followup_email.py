@@ -63,12 +63,18 @@ class FollowupEmailTests(unittest.TestCase):
     def test_source_has_only_reviewed_content_and_no_private_notes(self):
         data = followup_email.source(self.s, self.mid)
         self.assertEqual(data['decisions'], ['Release on Friday'])
-        self.assertEqual(data['tasks'], [dict(task='Update the runbook', owner='Maria', due_date='2026-11-12', said_deadline=None)])
+        self.assertEqual(data['tasks'], [dict(task='Update the runbook', owner='Maria', due='12.11.2026', said_deadline=None)])
         self.assertEqual(data['summary'], ['Release scope agreed'])
         self.assertEqual(data['next_steps'], ['Review again next week'])
         self.assertEqual(data['open_questions'], ['Who approves the rollback window?'])
         self.assertEqual(data['meeting_date'], '05.11.2026')
         self.assertNotIn('Private remark', repr(data));self.assertNotIn('Proposed', repr(data))
+
+    def test_the_template_and_the_ai_get_the_same_ready_owner_and_due(self):
+        data = followup_email.source(self.s, self.mid)
+        self.assertIn('- Update the runbook — Maria — 12.11.2026', followup_email.template(data)['body'])
+        data['tasks'] = [dict(task='Order cables', owner='без отговорник', due='без срок', said_deadline='до петък')]
+        self.assertIn('- Order cables — без отговорник — без срок', followup_email.template(data)['body'])
 
     def test_no_open_questions_means_no_section(self):
         data = dict(followup_email.source(self.s, self.mid), open_questions=[])

@@ -113,6 +113,16 @@ class TeamAnalysisTests(unittest.TestCase):
         self.assertEqual(preview['unnamed'], ['SPEAKER_02'])
         self.assertGreater(preview['characters'], 50)
 
+    def test_preview_says_when_the_meeting_does_not_fit_the_model_context(self):
+        small = team_analysis.preview(self.service, dict(meeting_id=self.meeting_id))['size']
+        self.assertTrue(small['fits'])
+        self.assertEqual(small['context'], self.service.settings['local_ai_context'])
+        long = [dict(start=i * 2, end=i * 2 + 1, text='Обсъждаме внедряването на новата версия ' * 4, speaker='SPEAKER_00') for i in range(400)]
+        atomic_json(self.directory / 'transcript.json', long)
+        size = team_analysis.preview(self.service, dict(meeting_id=self.meeting_id))['size']
+        self.assertFalse(size['fits'])
+        self.assertGreater(size['tokens'], self.service.settings['local_ai_context'] - 1024)
+
     def test_it_needs_a_transcript_and_a_provider_and_a_valid_name(self):
         with self.assertRaisesRegex(ValueError, 'Invalid name'):
             self.run_analysis(self_name='a\nb')

@@ -158,11 +158,25 @@ def request_tokens(messages) -> int:
     return int(sum(len(m['content']) for m in messages if isinstance(m.get('content'), str)) / CHARS_PER_TOKEN)
 
 
+def known_context(settings) -> int | None:
+    """The model context in tokens, or None when it is not known (an OpenAI target, or no setting)."""
+    context = settings.get('local_ai_context')
+    if not context or settings.get('provider') == 'openai' or settings.get('summarizer') == 'openai':
+        return None
+    return context
+
+
+def estimate(settings, messages) -> dict:
+    """The size of one request against the model context, for a preview before anything is sent."""
+    context, tokens = known_context(settings), request_tokens(messages)
+    return dict(tokens=tokens, context=context, fits=context is None or context - tokens >= MIN_OUTPUT_TOKENS)
+
+
 def input_chars(settings, reserve_tokens=0) -> int | None:
     """Characters of input that fit in the model context next to the output limit and reserve_tokens.
     None when the context is not known (an OpenAI target, or a target without the setting)."""
-    context = settings.get('local_ai_context')
-    if not context or settings.get('provider') == 'openai' or settings.get('summarizer') == 'openai':
+    context = known_context(settings)
+    if context is None:
         return None
     return int((context - (settings.get('local_ai_max_tokens') or 4096) - reserve_tokens) * CHARS_PER_TOKEN)
 
@@ -173,8 +187,8 @@ def fit_output(settings, messages, max_tokens, name) -> int:
     One budget for every AI operation (2026-12-02): before, only the notes looked at the context, and team
     analysis asked for 16,384 output tokens in a 16,384-token context. A request that leaves less than
     MIN_OUTPUT_TOKENS stops here with a clear message instead of a server error."""
-    context = settings.get('local_ai_context')
-    if not context or settings.get('provider') == 'openai' or settings.get('summarizer') == 'openai':
+    context = known_context(settings)
+    if context is None:
         return max_tokens
     needed = request_tokens(messages)
     room = context - needed

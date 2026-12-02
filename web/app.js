@@ -1439,6 +1439,8 @@ function renderTeamAnalysis(busy=false){
 }
 async function runTeamAnalysis(){
  const meetingId=detail.id,preview=await api('/api/team-analysis/preview',{meeting_id:meetingId});
+ // A request larger than the model context stops here, before anything is sent (2026-12-02).
+ if(preview.size&&!preview.size.fits)return error('This meeting needs about '+preview.size.tokens.toLocaleString('en-GB')+' tokens, and the model context is '+preview.size.context.toLocaleString('en-GB')+' tokens. Increase the model context in Settings → Notes & AI, or use a model with a larger context.');
  const lines=['Atlanta sends the transcript ('+preview.characters+' characters) with the speaker names to '+preview.model+(preview.base_url?' at '+preview.base_url:'')+'.','The analysis stays on this Mac.'];
  if(preview.unnamed.length)lines.push('Not named yet: '+preview.unnamed.join(', ')+'.');
  if(!state.settings.self_name)lines.push('Choose your name first if you want coaching for you; otherwise the coaching is for the person who leads the meeting.');

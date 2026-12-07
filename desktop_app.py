@@ -272,6 +272,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200,self.server.service.task_drafts.status(parse_qs(url.query).get('id',[''])[0]))
         if url.path == '/api/items':
             return self.respond(200, self.server.service.item_list())
+        if url.path == '/api/items/open-subtasks':
+            ids = [value for value in parse_qs(url.query).get('ids', [''])[0].split(',') if value]
+            return self.respond(200, self.server.service.open_subtask_parents(ids))
         if re.fullmatch(r'/api/items/[a-f0-9]{1,64}/progress',url.path):
             from app.task_progress import build
             return self.respond(200,build(self.server.service,url.path.split('/')[3]))

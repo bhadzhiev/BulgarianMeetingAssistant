@@ -3,12 +3,13 @@ const app=fs.readFileSync('web/app.js','utf8');
 const at=app.indexOf('const summary=state.task_summary');
 assert.notEqual(at,-1,'task badge block');
 const code=app.slice(at,app.indexOf('setConnection(',at));
-const badge=()=>{const node={hidden:false,textContent:'',title:'',classes:{}};
+const badge=()=>{const node={hidden:false,textContent:'',title:'',classes:{},children:[]};
  node.classList={toggle:(name,on)=>{node.classes[name]=on;}};
+ node.replaceChildren=(...parts)=>{node.children=parts;node.textContent=parts.map(part=>typeof part==='string'?part:part.textContent).join('');};
  return node;}
 function render(summary){
  const node=badge();
- const context=vm.createContext({state:{task_summary:summary},$:()=>node,
+ const context=vm.createContext({state:{task_summary:summary},$:()=>node,el:(tag,cls,text)=>({tag,cls,textContent:text}),
   AtlantaUX:{count:(n,word)=>n+' '+word+(n===1?'':'s')}});
  vm.runInContext(code,context);
  return node;
@@ -25,4 +26,6 @@ node=render({open:2,overdue:0,review:0,proposed:0,suggested:0,waiting:0});
 assert.equal(String(node.textContent),'2');assert.equal(node.classes.review,false);
 node=render({open:2,overdue:2,review:0,proposed:0,suggested:0,waiting:0});
 assert.equal(node.textContent,'2 overdue');assert.equal(node.classes.late,true);
+// The word is its own element so the icon rail can hide it (2026-12-07).
+assert.deepEqual(node.children.map(part=>part.cls),[undefined,'badge-word']);
 console.log('Task badge PASS: proposed tasks and every review queue count toward the Tasks badge.');

@@ -8,9 +8,12 @@ const extract=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
   'settings-open':{},
   'open-find':{},
   'find-query':{value:'',focus(){calls.push('focus')},select(){calls.push('select')}},
+  'shortcuts-dialog':{open:false,showModal(){calls.push('shortcuts');this.open=true;},close(){this.open=false;}},
+  'shortcuts-close':{},
+  'shortcuts-open':{},
  };
  const c=vm.createContext({
-  document:{addEventListener:(type,fn)=>{c.__key=fn},querySelector:()=>dialogOpen?{}:null},
+  document:{addEventListener:(type,fn)=>{((c.__keys??={})[type]??=[]).push(fn);},querySelector:()=>dialogOpen?{}:null},
   $:id=>elements[id]||{},
   perform:fn=>Promise.resolve(fn()),
   openSettings:()=>calls.push('settings'),
@@ -19,12 +22,14 @@ const extract=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
   navigator:{userAgent:'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko)'},
  });
  vm.runInContext(extract('function appKeys(','// Move the existing heading'),c);
- assert.equal(typeof c.__key,'function','appKeys must register a keydown listener');
+ const key=c.__keys.keydown[0],help=c.__keys.keydown[1];
+ assert.equal(typeof key,'function','appKeys must register a keydown listener');
+ assert.equal(typeof help,'function','the shortcuts window must register its own keydown listener');
  assert.equal(elements['new-meeting'].title,'New meeting (⌘N)','the desktop app shows the plain shortcut');
  assert.equal(elements['settings-open'].title,'Settings (⌘,)');
  assert.equal(elements['open-find'].title,'Search (⌘F)');
  const CODES={n:'KeyN',',':'Comma',f:'KeyF',x:'KeyX'};
- const press=(key,opts={})=>c.__key({key,code:CODES[key],metaKey:true,ctrlKey:false,shiftKey:false,altKey:false,preventDefault:()=>calls.push('prevent'),...opts});
+ const press=(key,opts={})=>c.__keys.keydown[0]({key,code:CODES[key],metaKey:true,ctrlKey:false,shiftKey:false,altKey:false,preventDefault:()=>calls.push('prevent'),...opts});
  press('n');await new Promise(setImmediate);
  assert.deepEqual(calls,['prevent','new'],'⌘N starts a new meeting');
  calls.length=0;press(',');assert.deepEqual(calls,['prevent','settings'],'⌘, opens settings');
@@ -35,9 +40,19 @@ const extract=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
  calls.length=0;press('x');assert.deepEqual(calls,[],'unrelated keys pass through');
  calls.length=0;press('f',{metaKey:false});assert.deepEqual(calls,[],'plain typing is untouched');
  // Option changes event.key on macOS: Option+N is a dead key, the physical key stays KeyN.
- calls.length=0;c.__key({key:'Dead',code:'KeyN',metaKey:true,altKey:true,ctrlKey:false,shiftKey:false,preventDefault:()=>calls.push('prevent')});await new Promise(setImmediate);
+ calls.length=0;key({key:'Dead',code:'KeyN',metaKey:true,altKey:true,ctrlKey:false,shiftKey:false,preventDefault:()=>calls.push('prevent')});await new Promise(setImmediate);
  assert.deepEqual(calls,['prevent','new'],'⌥⌘N starts a new meeting');
  calls.length=0;press('f',{altKey:true});assert.deepEqual(calls,[],'⌥⌘F is not Find');
  calls.length=0;dialogOpen=true;press('n');assert.deepEqual(calls,[],'modal dialogs keep their focus');
- console.log('Shortcuts regression PASS: ⌘N new meeting, ⌘, settings, ⌘F find, dialogs and typing untouched.');
+ // The shortcuts window has no other home: ? opens it, and typing a question mark in a field does not.
+ const ask=(opts={})=>help({key:'?',metaKey:false,ctrlKey:false,altKey:false,preventDefault:()=>calls.push('prevent'),...opts});
+ dialogOpen=false;calls.length=0;ask({target:{closest:()=>null}});
+ assert.deepEqual(calls,['prevent','shortcuts'],'? opens the shortcuts window');
+ assert.equal(elements['shortcuts-dialog'].open,true);
+ calls.length=0;ask({target:{closest:()=>({})}});assert.deepEqual(calls,[],'a question mark typed in a field stays text');
+ calls.length=0;ask({target:{closest:()=>null},metaKey:true});assert.deepEqual(calls,[],'⌘? is left to the system');
+ calls.length=0;dialogOpen=true;ask({target:{closest:()=>null}});assert.deepEqual(calls,[],'a modal dialog keeps its focus');
+ calls.length=0;elements['shortcuts-dialog'].open=false;elements['shortcuts-open'].onclick();assert.deepEqual(calls,['shortcuts'],'Settings → Help opens the same window');
+ elements['shortcuts-dialog'].open=true;elements['shortcuts-close'].onclick();assert.deepEqual(calls,['shortcuts'],'the close button closes the window');
+ console.log('Shortcuts regression PASS: ⌘N new meeting, ⌘, settings, ⌘F find, ? shortcuts window, dialogs and typing untouched.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -277,8 +277,8 @@ async function api(path,body) {
   // The update from After the daily asks the same question as the task editor (2026-11-23).
   const daily=/^\/api\/daily\/[^/]+\/review$/.test(path)&&body?.action==='update';
   if(body&&(daily||/^\/api\/items(?:\/[a-f0-9]{1,64}|\/bulk)$/.test(path))&&(body.changes?.workflow_state==='done'||body.changes?.status==='done')&&!body.confirm_subtasks){
-   const snapshot=await api('/api/items');
-   const ids=new Set(body.items?.map(t=>t.id)||[daily?body.task_id:path.split('/').at(-1)]),open=(snapshot.items||[]).filter(t=>ids.has(t.parent_task_id)&&!['done','cancelled'].includes(AtlantaTasks.workflow(t)));
+   // Only the parents that still have an open subtask matter; the whole item list would be megabytes for one count.
+   const ids=[...new Set(body.items?.map(t=>t.id)||[daily?body.task_id:path.split('/').at(-1)])],open=(await api('/api/items/open-subtasks?ids='+ids.join(','))).parents||[];
    if(open.length){if(!(await ask(open.length+' unfinished subtasks will stay open. Mark the main task done anyway?',{ok:'Mark main task done',cancel:'Keep editing'})))throw Object.assign(new Error('Main task completion cancelled'),{cancelled:true});body={...body,confirm_subtasks:true};}
   }
   const response=await fetch(path, body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -406,7 +406,8 @@ async function perform(fn) {
 function hasEdits() { return dirtyTranscript || dirtyNotes || itemEditing || speakerNaming || editorDirty.has(); }
 // What a person would lose, in their words, so the question says what it is about.
 const EDITOR_NAMES={'task-draft':'task draft','task-panel':'task changes','meeting-review':'review edit','inline-edit':'note edit',
- 'project-repositories':'project links','team-review':'1:1 review edit','team-notes':'conversation notes','team-agreements':'actions and goals','team-previous':'states of the last 1:1','team-context':'private preparation context','team-conversation':'conversation date','type-prompt':'meeting-type instructions','ai-prompts':'AI instructions','turn-speaker':'speaker change'};
+ 'project-repositories':'project links','team-review':'1:1 review edit','team-notes':'conversation notes','team-agreements':'actions and goals','team-previous':'states of the last 1:1','team-context':'private preparation context','team-conversation':'conversation date','type-prompt':'meeting-type instructions','ai-prompts':'AI instructions','turn-speaker':'speaker change',
+ 'capture-setup':'meeting name','import-text':'pasted transcript','marker-note':'marker note'};
 function unsavedNames(){
  const names=[dirtyTranscript&&'transcript corrections',dirtyNotes&&'notes changes',itemEditing&&'task changes',speakerNaming&&'speaker name',
   ...editorDirty.keys().map(key=>key.startsWith('dialog:')?'changes in the open window':EDITOR_NAMES[key]||'changes')];
@@ -522,7 +523,10 @@ async function leaveEdits() {
 // The active recording stays in reach from every view: status, time, level, a microphone warning,
 // Pause/Resume, Stop, and a way back to the live transcript.
 function renderRecordingBar(){
- const a=state?.active,bar=$('recording-bar');bar.hidden=!a||view==='recording';if(!a)return;
+ const a=state?.active,bar=$('recording-bar');bar.hidden=!a||view==='recording';
+ // The meeting tabs stick below the bar while a recording runs, so its height goes to CSS (2026-12-07).
+ document.querySelector('main').style.setProperty('--bar-h',bar.hidden?'0px':bar.offsetHeight+'px');
+ if(!a)return;
  const missing=a.microphone_status&&a.microphone_status!=='connected',enabled=['recording','paused'].includes(a.status);
  bar.classList.toggle('paused',a.status!=='recording');bar.classList.toggle('alert',!!missing);
  $('bar-title').textContent=a.title||'Recording';$('bar-status').textContent=statusNames[a.status]||a.status;
@@ -618,6 +622,11 @@ function appKeys(event){
  else if(event.code==='KeyF'&&!event.altKey){event.preventDefault();if(view==='find'){$('find-query').focus();$('find-query').select();}else perform(()=>openFind());}
 }
 document.addEventListener('keydown',appKeys);
+// The shortcuts are invisible otherwise: ? lists them, and Settings → Help links to the same window.
+function openShortcuts(){const dialog=$('shortcuts-dialog');if(!dialog.open)dialog.showModal();}
+$('shortcuts-close').onclick=()=>$('shortcuts-dialog').close();
+$('shortcuts-open').onclick=openShortcuts;
+document.addEventListener('keydown',event=>{if(event.key!=='?'||event.metaKey||event.ctrlKey||event.altKey||document.querySelector('dialog[open]')||event.target?.closest?.('input,textarea,select,[contenteditable]'))return;event.preventDefault();openShortcuts();});
 // The app's WKWebView has no Safari token in its user agent; browsers do.
 $('new-meeting').title=!/Safari\//.test(navigator.userAgent)?'New meeting (⌘N)':'New meeting (⌥⌘N)';
 $('settings-open').title='Settings (⌘,)';
@@ -635,8 +644,9 @@ function syncPageHeader(which){
  slot.append(heading);if(action)heading.append(action);mountedPageHeader={view:which,heading,home,action,actionHome};
 }
 function setConnection(message){const node=$('connection');node.textContent=message;node.title=message;node.setAttribute('aria-label',message);node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
-function show(which) {const changed=view!==which;if(changed)readers.invalidate();view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); for(const id of ['setup','recording','detail','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',LIBRARY_VIEWS.includes(which));
- syncPageHeader(which);for(const [id,on] of [['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',LIBRARY_VIEWS.includes(which)]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute(); }
+function show(which) {const changed=view!==which;if(changed)readers.invalidate();view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
+ const library=LIBRARY_VIEWS.includes(which)&&which!=='find'; for(const id of ['setup','recording','detail','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);
+ syncPageHeader(which);for(const [id,on] of [['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute(); }
 function renderLibrary() {
  const query='';
  const meetings=state.meetings;
@@ -675,7 +685,8 @@ function renderState() {
  // Everything that waits for a decision comes first: meeting mentions and proposed tasks, then source suggestions.
  const waiting=summary.waiting??((summary.review||0)+(summary.proposed||0)+(summary.suggested||0));
  $('tasks-badge').hidden=!summary.open&&!waiting; $('tasks-badge').classList.toggle('late',!waiting&&summary.overdue>0); $('tasks-badge').classList.toggle('review',!!waiting);
- $('tasks-badge').textContent=waiting?waiting:summary.overdue?summary.overdue+' overdue':summary.open;
+ // The word belongs to the wide sidebar; the icon rail keeps the number alone (2026-12-07).
+ $('tasks-badge').replaceChildren(...(summary.overdue&&!waiting?[String(summary.overdue),el('span','badge-word',' overdue')]:[String(waiting||summary.open)]));
  $('tasks-badge').title=waiting?AtlantaUX.count(waiting,'item')+(waiting===1?' waits':' wait')+' for your decision':summary.overdue?AtlantaUX.count(summary.overdue,'task')+(summary.overdue===1?' is':' are')+' late':AtlantaUX.count(summary.open,'open task');
  setConnection(desktopStatus|| (state.active?'● Recording workspace':'● Connected to this Mac'));
  const signature=JSON.stringify(state.devices);
@@ -729,7 +740,7 @@ function renderMarkerList(target,markers,review) {
 }
 async function addMarker(kind) {
  const note=$('marker-note').value.trim(), result=await api('/api/marker',{kind,note});
- $('marker-note').value=''; if(state.active) state.active.markers=result.markers; renderMarkerList($('marker-list'),result.markers,false); toast(MARKER_LABELS[kind]+' · '+time(result.markers.at(-1).time));
+ $('marker-note').value='';editorDirty.clear('marker-note'); if(state.active) state.active.markers=result.markers; renderMarkerList($('marker-list'),result.markers,false); toast(MARKER_LABELS[kind]+' · '+time(result.markers.at(-1).time));
 }
 for(const button of document.querySelectorAll('[data-marker]')) button.onclick=()=>perform(()=>addMarker(button.dataset.marker));
 $('marker-note').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();perform(()=>addMarker('important'));}};
@@ -2837,6 +2848,7 @@ function renderTasks() {
  if(inbox){
   const meetingCount=meetingProposalListEl.children.length+rows.length,sourceCount=proposalListEl.children.length,list=$('task-list');
   list.append(el('h2','','Inbox'),el('p','hint',state.settings?.meeting_task_ai?'Everything the AI proposed and waits for your decision. Accept, link or skip each one — nothing changes until you decide.':'Suggestions from Gmail, Google Chat and GitHub wait here for your decision. Accept, link or skip each one — nothing changes until you decide.'),proposalFiltersEl);
+  if(meetingCount||sourceCount)list.append(el('p','hint','Keys: j and k move · a accept · s snooze · d dismiss · r restore'));
   if(meetingCount)list.append(el('h3','work-section','From meetings · '+meetingCount),meetingProposalListEl);
   rowTarget=el('div','task-rows');list.append(rowTarget);
   if(sourceCount)list.append(el('h3','work-section','From connected sources · '+sourceCount),proposalListEl);
@@ -3243,8 +3255,6 @@ function renderDailyAfter(meeting,busy){
    group.append(el('h3','',person||'Shared and unassigned'),...entries.map(draw));container.append(group);
   }
  }
- grouped(box,[...pending,...(daily.context||[])]);
- if(reviewed.length){const archive=el('details','daily-reviewed');archive.append(el('summary','','Reviewed · '+reviewed.length));grouped(archive,reviewed);box.append(archive);}
  // Rows that ask for an action come first: commitments, blockers, decisions and updates that name an open task.
  // Other status lines wait under Context, with one Mark all reviewed (2026-11-25). Both parts group by person.
  const acts=row=>['tasks','blockers','needs_decision','decisions'].includes(row.field)||!!row.task_match;
@@ -3404,7 +3414,9 @@ function renderProcessingTime(){
  $('processing-details').hidden=!d.processing_stage;$('processing-time').hidden=false;
  $('processing-time').textContent=d.processing_stage+' · '+time(elapsed)+(active&&d.processing_stage_started_at?' · this stage '+time(Math.max(0,now-d.processing_stage_started_at)):'')+(timings.length?'\n'+timings.join('\n'):'');
 }
-setInterval(()=>{if(!document.hidden&&view==='detail')renderProcessingTime();},1000);
+// The elapsed time only moves while a job runs, so a finished meeting costs no layout per second (2026-12-07).
+let processingPainted=false;
+setInterval(()=>{if(document.hidden||view!=='detail')return;const active=detail?.status==='processing';if(active||processingPainted){renderProcessingTime();processingPainted=active;}},1000);
 // A calendar link reaches the desktop window through atlanta://; open the meeting in place.
 window.addEventListener('desktop-open',event=>{const id=String(event.detail?.meeting||'');if(/^[a-f0-9]{32}$/.test(id))perform(()=>openMeeting(id));});
 window.addEventListener('desktop-status',event=>{desktopStatus=String(event.detail||'');setConnection(desktopStatus);error(desktopStatus);});
@@ -3450,10 +3462,12 @@ async function refresh(changed) {
  refreshing=true;
  try {
   state=await api('/api/state'); renderState();
-  if(!initialRouteHandled){initialRouteHandled=true;await perform(applyRoute);}
+  // The first route loads its own view; reloading it here would download the same payload twice.
+  let routed=false;
+  if(!initialRouteHandled){initialRouteHandled=true;routed=true;await perform(applyRoute);}
   if(view==='calendar')renderCalendar();
-  if(view==='tasks') await loadTasks();
-  if(view==='detail'&&selected&&!hasEdits()&&(!changed||changed.includes(selected))) {
+  if(view==='tasks'&&!routed) await loadTasks();
+  if(view==='detail'&&selected&&!routed&&!hasEdits()&&(!changed||changed.includes(selected))) {
    const key=selected,request=readers.start('meeting-refresh'),generation=meetingLoadSequence;
    const fresh=await api('/api/meetings/'+key);const fingerprint=JSON.stringify(fresh);
    if(view!=='detail'||selected!==key||generation!==meetingLoadSequence||!readers.current(request))return;
@@ -3511,14 +3525,16 @@ $('record-form').addEventListener('change',()=>{renderReadiness();renderRecordMo
 for(const radio of document.querySelectorAll('input[name=mode]'))radio.onchange=()=>{$('mode-help').textContent=radio.value==='online'?'Captures audio from all Mac apps plus your microphone. Use headphones to avoid echo. macOS requires Screen & System Audio Recording permission.':'Place your iPhone near the centre of the table, or use your Mac microphone.';};
 // A remembered meeting type shows its own help text.
 document.querySelector('input[name=mode]:checked')?.onchange?.();
+// Typed capture and import text is lost on navigation too, so it counts as an edit until the form is sent (2026-12-07).
+for(const [id,key] of [['meeting-title','capture-setup'],['import-text','import-text'],['marker-note','marker-note']])$(id).addEventListener('input',()=>editorDirty.set(key,!!$(id).value.trim()));
 $('check-mic').onclick=()=>perform(async()=>{await api('/api/check-mic',{device:Number($('microphone').value),device_name:$('microphone').selectedOptions[0]?.textContent});toast('Microphone test started · 10 seconds');});
 $('microphone').onchange=()=>{captureWantedMic=null;renderState();};
-$('record-form').onsubmit=event=>{event.preventDefault();perform(async()=>{pending=true;$('start').disabled=true;store('record-mode',document.querySelector('input[name=mode]:checked').value);store('record-mic',$('microphone').selectedOptions[0]?.textContent||'');try{const m=await api('/api/start',{title:$('meeting-title').value,mode:document.querySelector('input[name=mode]:checked').value,device:Number($('microphone').value),device_name:$('microphone').selectedOptions[0]?.textContent,fallback_device_name:$('fallback-microphone').value,transcription_timing:$('transcription-timing').value,project_id:$('record-project').value||null,series_id:$('record-series').value||null,meeting_type:$('record-type').value||null});selected=m.id;state.active=m;renderState();show('recording');}finally{pending=false;}});};
+$('record-form').onsubmit=event=>{event.preventDefault();perform(async()=>{pending=true;$('start').disabled=true;editorDirty.clear('capture-setup');store('record-mode',document.querySelector('input[name=mode]:checked').value);store('record-mic',$('microphone').selectedOptions[0]?.textContent||'');try{const m=await api('/api/start',{title:$('meeting-title').value,mode:document.querySelector('input[name=mode]:checked').value,device:Number($('microphone').value),device_name:$('microphone').selectedOptions[0]?.textContent,fallback_device_name:$('fallback-microphone').value,transcription_timing:$('transcription-timing').value,project_id:$('record-project').value||null,series_id:$('record-series').value||null,meeting_type:$('record-type').value||null});selected=m.id;state.active=m;renderState();show('recording');}finally{pending=false;}});};
 async function importTranscript(text,filename,modified=null) {
  if(!(await approveImport(filename||'pasted transcript')))return;
  activityStep('Importing the transcript and building analytics');
  const d=await api('/api/import',{text,filename,modified});activityStep('Opening the meeting');
- $('import-file').value='';$('import-text').value='';$('import-button').disabled=$('import-paste-button').disabled=true;
+ $('import-file').value='';$('import-text').value='';editorDirty.clear('import-text');$('import-button').disabled=$('import-paste-button').disabled=true;
  toast('Transcript imported · '+d.transcript.length+' segments');state=await api('/api/state');renderState();await openMeeting(d.id,true);
 }
 $('import-file').onchange=()=>{$('import-button').disabled=!$('import-file').files.length;};
@@ -4548,7 +4564,7 @@ async function openAttachment(id){
 $('conversation-reader-close').onclick=()=>$('conversation-reader').close();
 // A moment that plays from the reader stops with it.
 $('conversation-reader').addEventListener('close',()=>{if(moment.player===moment.audio)stopMoment();});
-$('open-conversations').onclick=()=>{const last=stored('library-view');if(last==='calendar')perform(openCalendar);else if(last==='find')$('open-find').click();else if(last==='analytics')$('open-analytics').click();else perform(openConversations);};
+$('open-conversations').onclick=()=>perform(openConversations);
 for(const b of $('library-tabs').querySelectorAll('button'))b.onclick=()=>b.dataset.library==='calendar'?perform(openCalendar):b.dataset.library==='conversations'?perform(openConversations):$('open-'+b.dataset.library).click();
 // Prepare me belongs to a project: it opens for the project on screen.
 $('workspace-prepare').onclick=()=>perform(()=>openPrepare(['','__none__'].includes($('workspace-project').value)?'':$('workspace-project').value,''));
@@ -5226,6 +5242,7 @@ const dialogPolicies={
  'task-panel':{custom:true},
  'reprocess-dialog':{close:'reprocess-close',actions:['reprocess-run'],transient:true},
  'viewer-dialog':{close:'viewer-close',transient:true},
+ 'shortcuts-dialog':{close:'shortcuts-close',transient:true},
  'conversation-reader':{close:'conversation-reader-close',transient:true},
  'draft-review-dialog':{close:'draft-review-cancel',transient:true},
  'followup-dialog':{close:'followup-close',cancel:'followup-cancel'},
@@ -5313,7 +5330,7 @@ if(typeof MutationObserver==='function'&&typeof document.querySelectorAll==='fun
   requestAnimationFrame(()=>{queued=false;frameDialog(dialog);if(dialog.open)for(const message of changed)revealInDialog(dialog,message);changed.clear();});
  }).observe(dialog,{attributes:true,attributeFilter:['open','hidden'],childList:true,subtree:true,characterData:true});
 }
-if(typeof window!=='undefined'&&typeof document.querySelectorAll==='function')window.addEventListener('resize',()=>{for(const dialog of document.querySelectorAll('dialog[open]'))frameDialog(dialog);});
+if(typeof window!=='undefined'&&typeof document.querySelectorAll==='function')window.addEventListener('resize',()=>{for(const dialog of document.querySelectorAll('dialog[open]'))frameDialog(dialog);renderRecordingBar();});
 document.addEventListener('input',markDialogDirty);document.addEventListener('change',markDialogDirty);
 document.addEventListener('close',event=>{if(event.target.tagName==='DIALOG'){editorDirty.clear('dialog:'+event.target.id);dialogBaselines.delete(event.target);}},true);
 document.addEventListener('cancel',event=>{

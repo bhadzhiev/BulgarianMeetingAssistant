@@ -229,8 +229,8 @@ next useful action instead of unused controls.
 
 Projects use **Overview, Work, Meetings, Timeline**. Sources and Conversations are in
 **More**; Work includes its kind filter. The sidebar project selector is explicitly
-**Filter recent meetings**, separate from the project workspace, and full search lives
-in Library. Below 1000 px navigation becomes an icon rail; phones use a compact top bar.
+**Filter recent meetings**, separate from the project workspace, and full search is **Search & ask**
+in the sidebar (also a Library tab). Below 1000 px navigation becomes an icon rail; phones use a compact top bar.
 
 Meeting detail has one next primary action. Transcript editing is in its header; Save
 appears during editing, and cancel protects unsaved corrections. Select transcript text

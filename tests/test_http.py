@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import threading
 import unittest
+import uuid
 
 from app.service import MeetingService
 from desktop_app import Server
@@ -110,5 +111,20 @@ class HTTPTests(unittest.TestCase):
                 self.assertEqual(self.request('/api/open-external',{'url':url})[0],400)
             self.assertEqual(opened.call_count,1)
             self.assertEqual(self.request('/api/open-external',{'url':'https://github.com'},dict(self.headers,Origin='https://example.com'))[0],403)
+    def test_open_subtask_parents_answers_the_completion_check_without_the_item_list(self):
+        from app.task_hierarchy import assign
+        project=self.service.create_project('Platform')['id']
+        def task(text):
+            return self.service.create_task(dict(text=text,project_id=project,request_id=uuid.uuid4().hex))
+        parent,child,other=task('Main task'),task('Subtask'),task('Unrelated')
+        assign(self.service,dict(items=[dict(id=child['id'],revision=child['revision'])],parent_id=parent['id'],parent_revision=parent['revision'],request_id=uuid.uuid4().hex))
+        status,body,_=self.request('/api/items/open-subtasks?ids=%s,%s,%s,%s'%(parent['id'],other['id'],parent['id'],child['id']))
+        self.assertEqual(status,200);self.assertEqual(json.loads(body),dict(parents=[parent['id']]))
+        # A finished subtask no longer holds its main task open.
+        self.service.update_item(child['id'],child['text'],dict(status='done'))
+        self.assertEqual(json.loads(self.request('/api/items/open-subtasks?ids='+parent['id'])[1]),dict(parents=[]))
+        self.assertEqual(json.loads(self.request('/api/items/open-subtasks')[1]),dict(parents=[]))
+        for bad in ['/api/items/open-subtasks?ids=../etc','/api/items/open-subtasks?ids='+'a'*65,'/api/items/open-subtasks?ids='+','.join(['a'*32]*201)]:
+            self.assertEqual(self.request(bad)[0],400)
     def test_calendar_list_requires_connection(self):
         self.assertEqual(self.request('/api/calendar/calendars')[0],400)

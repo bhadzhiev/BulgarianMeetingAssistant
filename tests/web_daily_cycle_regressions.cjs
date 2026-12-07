@@ -35,12 +35,17 @@ vm.runInContext(app.slice(app.indexOf('function dailyTopicRows('), app.indexOf('
 const descendants = item => [item, ...item.children.flatMap(descendants)];
 (async () => {
     const meeting = {id:context.selected, daily_review:{status:'ready', revision:'source-revision', agenda_revision:'agenda-revision',
-        series_id:'s1', topics:[{id:'q1',text:'Verify Q01'}], rows:[{field:'decisions',text:'Keep staging',key:'r',state:'pending',timestamp:'00:00:01'}],tasks:[],context:[{field:'today',person:'Maria',topic:'Integration',text:'Continue the tests',timestamp:'00:00:02'}]}};
+        series_id:'s1', topics:[{id:'q1',text:'Verify Q01'}], rows:[{field:'decisions',text:'Keep staging',key:'r',state:'pending',timestamp:'00:00:01'},{field:'today',person:'Ivan',topic:'Ops',text:'Reviewed line',key:'r2',state:'reviewed',timestamp:'00:00:03'}],tasks:[],context:[{field:'today',person:'Maria',topic:'Integration',text:'Continue the tests',timestamp:'00:00:02'}]}};
     context.renderDailyAfter(meeting, false);
     assert.ok(descendants(box).some(item=>item.text==='00:00:01'));
     const person=descendants(box).find(item=>item.cls==='daily-person-group'&&item.children[0].text==='Maria');
     assert.ok(descendants(person).some(item=>item.text==='Integration · Plan'));
     assert.ok(descendants(box).some(item=>item.text==='Shared and unassigned'));
+    // Every row is drawn once (2026-12-07): the first grouped() call used to repeat the pending rows and the archive.
+    const texts=descendants(box).map(item=>item.text).filter(Boolean);
+    assert.equal(texts.filter(text=>text.includes('Keep staging')).length,1);
+    assert.equal(texts.filter(text=>text.includes('Continue the tests')).length,1);
+    assert.equal(texts.filter(text=>text==='Reviewed · 1').length,1);
     await descendants(box).find(item=>item.text==='Mark discussed').run();
     assert.equal(calls[0][1].meeting_id, meeting.id);
     assert.equal(calls[0][1].revision, 'agenda-revision');

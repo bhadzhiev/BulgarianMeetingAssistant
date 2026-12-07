@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/style.css','utf8');
 // A tab of its own, private, after Notes (2026-11-13).
 assert.match(html,/<button id="tab-notes"[^>]*>Notes<\/button><button id="tab-team" role="tab" aria-selected="false">Team analysis<\/button>/);
-assert.match(html,/<div id="team-analysis-panel" class="card" hidden>.*PRIVATE · NOT IN NOTES OR EXPORTS.*<button id="team-analysis-run"/);
+assert.match(html,/<div id="team-analysis-panel" class="card" role="tabpanel" hidden>.*PRIVATE · NOT IN NOTES OR EXPORTS.*<button id="team-analysis-run"/);
 assert.match(app,/\['team','team-analysis-panel'\]/);
 assert.match(app,/\['review','daily','outcomes','notes','team','analytics'\]\.includes\(tab\)/);
 assert.match(app,/else if\(meetingTab==='team'\)renderTeamAnalysis\(busy\);/);

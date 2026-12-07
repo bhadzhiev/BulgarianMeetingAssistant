@@ -77,6 +77,16 @@ def normalize(item):
         elif not owner and ids:item['owner_person_id']=ids[0]
         item['assignee_person_ids']=ids
         if item.get('follow_up_date') is not None and dt.date.fromisoformat(item['follow_up_date']).isoformat()!=item['follow_up_date']:raise ValueError('Invalid follow-up date')
+        if item.get('due_date') is not None:
+            if not isinstance(item['due_date'], str):
+                raise ValueError('Invalid due date')
+            try:
+                due = dt.date.fromisoformat(item['due_date']).isoformat()
+            except ValueError:
+                raise ValueError('Invalid due date') from None
+            # ISO also has basic (20260101) and week (2026-W01-1) forms. The app compares due dates as
+            # YYYY-MM-DD strings and the UI date input only reads that form, so keep one canonical form.
+            item['due_date'] = due
     item.setdefault('dismissed', False)
     if item.get('owner_person_id') is not None and not (isinstance(item['owner_person_id'], str) and re.fullmatch(r'[a-f0-9]{12}', item['owner_person_id'])):
         raise ValueError('Invalid WorkItem owner link')

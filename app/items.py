@@ -8,6 +8,7 @@ overwrites a field that a person edited.
 """
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import difflib
 from pathlib import Path
@@ -33,6 +34,22 @@ REVIEW_OF = {'accepted': 'verified', 'proposed': 'ai'}
 # Common words say nothing about which task a sentence means.
 STOP_WORDS = {'чрез', 'дали', 'като', 'това', 'тази', 'този', 'тези', 'които', 'който', 'която', 'което', 'към', 'във', 'със',
               'при', 'след', 'преди', 'между', 'трябва', 'може', 'или', 'още', 'вече', 'все', 'нещо', 'неща', 'the', 'and', 'for', 'with'}
+# Fields a person can choose between when two duplicate items become one.
+MERGE_FIELDS = {
+    'task': ('text', 'owner', 'due_date', 'deadline', 'workflow_state', 'status', 'priority', 'details',
+             'completion_criteria', 'assignee_person_ids'),
+    'decision': ('text', 'status'),
+}
+
+
+def merge_conflicts(item: dict, into: dict) -> list[dict]:
+    """Fields where both items hold a different non-empty value; the person chooses which one stays."""
+    conflicts = []
+    for field in MERGE_FIELDS.get(item['kind'], ()):
+        source, target = item.get(field), into.get(field)
+        if source != target and source not in (None, '', []) and target not in (None, '', []):
+            conflicts.append(dict(field=field, source=source, target=target))
+    return conflicts
 
 
 def now() -> str:
@@ -114,6 +131,20 @@ class Registry:
         self._event(item, 'created', meeting_id)
         self._date_creation(item)
         return item_id
+
+    def accept_new(self, item_id: str) -> dict:
+        """A person explicitly made this task from a proposal: it is their task, not another AI proposal."""
+        item = self.items[item_id]
+        if item['kind'] != 'task':
+            raise ValueError('Only a task can be accepted as new work')
+        if item.get('acceptance_state') == 'proposed':
+            self._event(item, 'changed', None, {'acceptance_state': ['proposed', 'accepted']}, by='user')
+        item['acceptance_state'] = 'accepted'
+        item['created_by'] = 'user'
+        item['dismissed'] = False
+        item['legacy_unreviewed'] = False
+        item['manual'] = sorted(set(item.get('manual', [])) | {'text', 'owner', 'deadline', 'due_date', 'status'})
+        return item
 
     @staticmethod
     def _date_creation(item):
@@ -394,8 +425,12 @@ class Registry:
         """True when one decision replaces the other, at any distance in the replacement chain."""
         return other_id in self.newer(item_id) or item_id in self.newer(other_id)
 
-    def merge(self, item_id: str, into_id: str) -> None:
-        """Two items are the same thing; keep one with all links and history."""
+    def merge(self, item_id: str, into_id: str, resolution: dict | None = None) -> None:
+        """Two items are the same thing; keep one with all links and history.
+
+        The target keeps its values unless the person chose the source value for a conflicting field.
+        Empty target fields take the source value, and the source values stay in the merged event.
+        """
         item, into = self.items[item_id], self.items[into_id]
         if self.replaces(item_id, into_id):
             # Merging would make a decision replace itself.
@@ -404,6 +439,24 @@ class Registry:
             raise ValueError('Use proposal Link for items with work graph sources.')
         if ('project_ids' in item) != ('project_ids' in into):
             raise ValueError('Choose explicit projects for both items before merging them')
+        resolution = resolution or {}
+        fields = MERGE_FIELDS.get(item['kind'], ())
+        if not isinstance(resolution, dict) or any(field not in fields or choice not in {'source', 'target'}
+                                                  for field, choice in resolution.items()):
+            raise ValueError('Invalid merge choice')
+        source_values = {field: copy.deepcopy(item.get(field)) for field in fields}
+        for field in fields:
+            if into.get(field) in (None, '', []) and item.get(field) not in (None, '', []):
+                into[field] = copy.deepcopy(item.get(field))
+                if field == 'owner':
+                    into['owner_person_id'] = copy.deepcopy(item.get('owner_person_id'))
+                    into['assignee_person_ids'] = copy.deepcopy(item.get('assignee_person_ids'))
+        for field, choice in resolution.items():
+            if choice == 'source':
+                into[field] = copy.deepcopy(source_values[field])
+                if field == 'owner':
+                    into['owner_person_id'] = copy.deepcopy(item.get('owner_person_id'))
+                    into['assignee_person_ids'] = copy.deepcopy(item.get('assignee_person_ids'))
         for link in item['links']:
             if not any(own['meeting_id'] == link['meeting_id'] for own in into['links']):
                 into['links'].append(link)
@@ -416,7 +469,13 @@ class Registry:
                 raise ValueError('Choose explicit projects for both items before merging them')
         into['evidence'] = list({entry['id']: entry for entry in
                                 into.get('evidence', []) + item.get('evidence', [])}.values())
-        self._event(into, 'merged', None, {'text': [item['text'], into['text']]}, by='user')
+        # A receipt keeps its meaning only when the merged content is the same; the review check tests it.
+        for meeting_id, receipt in item.get('meeting_reviews', {}).items():
+            into.setdefault('meeting_reviews', {}).setdefault(meeting_id, receipt)
+        merged_from = {key: copy.deepcopy(value) for key, value in item.items()
+                       if key not in {'history', 'links', 'evidence', 'meeting_reviews'}}
+        self._event(into, 'merged', None, {'text': [item['text'], into['text']]}, by='user',
+                    merged_from=merged_from, resolution=resolution)
         for other in self.items.values():
             if other.get('superseded_by') == item_id:
                 other['superseded_by'] = into_id

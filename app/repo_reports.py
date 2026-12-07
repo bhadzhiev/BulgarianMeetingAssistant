@@ -71,7 +71,7 @@ def period(start, end, now=None):
         raise ValueError('Choose a period of at most 31 days, ending no later than today')
     lower = dt.datetime.combine(first, dt.time(), TZ)
     upper = now if last == now.date() else dt.datetime.combine(last+dt.timedelta(days=1), dt.time(), TZ)
-    return dict(start=start, end=end, since=utc(lower), until=utc(upper), timezone='Europe/Sofia')
+    return dict(start=first.isoformat(), end=last.isoformat(), since=utc(lower), until=utc(upper), timezone='Europe/Sofia')
 
 
 

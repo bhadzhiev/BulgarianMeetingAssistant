@@ -253,7 +253,7 @@ def create(service, body):
         if not service.people.get(requester):raise ValueError('Choose an existing requester')
         fields['requester_person_id']=requester
     operation=body.get('operation_id')
-    if operation is not None and (not isinstance(operation,str) or not re.fullmatch('[a-f0-9]{32}',operation)):raise ValueError('Invalid task operation')
+    if not isinstance(operation,str) or not re.fullmatch('[a-f0-9]{32}',operation):raise ValueError('A task operation ID is required')
     projects=body.get('project_ids')
     if projects is not None and (not isinstance(projects,list) or len(projects)>50 or any(not isinstance(p,str) or not service.projects.get('projects',p) for p in projects)):raise ValueError('Choose existing projects')
     provider=body.get('provider')

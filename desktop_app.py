@@ -642,6 +642,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/topics/earlier':
                 from app.topic_history import earlier
                 result = earlier(service, body.get('meeting_id'), body.get('topic'))
+            elif re.fullmatch(r'/api/items/[a-f0-9]{1,64}/merge-preview', path):
+                result = service.merge_preview(path.split('/')[3], body.get('into'))
             elif re.fullmatch(r'/api/items/[a-f0-9]{1,64}(/delete|/merge)?', path):
                 item_id, _, action = path[len('/api/items/'):].partition('/')
                 if type(body.get('revision')) is not int:
@@ -650,7 +652,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif action == 'merge':
                     if type(body.get('into_revision')) is not int:
                         raise ValueError('Reload both items before merging')
-                    result = service.merge_items(item_id, body['into'], body['revision'], body['into_revision'])
+                    result = service.merge_items(item_id, body['into'], body['revision'], body['into_revision'], body.get('resolution'))
                 else: result = service.update_item(item_id, body['text'], body['changes'], body['revision'], confirm_subtasks=body.get('confirm_subtasks') is True)
             else:
                 match = re.fullmatch(r'/api/meetings/([a-f0-9]{32})/(process|cancel|edit|title|calendar|delete|task|delete-task|reanalyze|question|notes-review|marker-delete|link|scope|done|type|type-export)', path)

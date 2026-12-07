@@ -118,6 +118,7 @@ class RegistryTests(unittest.TestCase):
         self.resolve(later, 'tasks', 'new', index=1)
         tasks = {t['text']: t for t in self.service.tasks()}
         self.assertEqual(set(tasks), {'Подготви оферта за Клиент X', 'Подготви оферта за Клиент Y'})
+        self.assertEqual((tasks['Подготви оферта за Клиент Y']['acceptance_state'], tasks['Подготви оферта за Клиент Y']['created_by']), ('accepted', 'user'))
         self.assertIsNone(tasks['Подготви оферта за Клиент X']['owner'])
         self.assertEqual(tasks['Подготви оферта за Клиент X']['history'][-1]['event'], 'duplicate')
         self.assertEqual(self.service.pending_links(), [])
@@ -197,6 +198,25 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual([link['meeting_id'] for link in item['links']], [b])
         self.service.delete(b)
         self.assertEqual(self.service.tasks(), [])
+
+    def test_merge_chooses_conflicting_fields_and_keeps_source_values_in_history(self):
+        target=self.service.create_task(dict(request_id='a'*32,text='Same work',owner='Maria',due_date='2026-12-10',details='Target details'))
+        source=self.service.create_task(dict(request_id='b'*32,text='Same work',owner='Ivan',due_date='2026-12-20',details='Source details'))
+        preview=self.service.merge_preview(source['id'],target['id'])
+        fields={row['field'] for row in preview['conflicts']}
+        self.assertTrue({'owner','due_date','details'} <= fields)
+        merged=self.service.merge_items(source['id'],target['id'],resolution={'owner':'source','due_date':'target','details':'source'})
+        self.assertEqual((merged['owner'],merged['due_date'],merged['details']),('Ivan','2026-12-10','Source details'))
+        event=merged['history'][-1]
+        self.assertEqual(event['event'],'merged')
+        self.assertEqual((event['merged_from']['owner'],event['merged_from']['due_date']),('Ivan','2026-12-20'))
+        self.assertEqual(event['resolution'],{'owner':'source','due_date':'target','details':'source'})
+
+    def test_merge_fills_empty_target_fields_from_the_source(self):
+        target=self.service.create_task(dict(request_id='c'*32,text='Target'))
+        source=self.service.create_task(dict(request_id='d'*32,text='Source',owner='Ivan',details='Source details'))
+        merged=self.service.merge_items(source['id'],target['id'])
+        self.assertEqual((merged['text'],merged['owner'],merged['details']),('Target','Ivan','Source details'))
 
     def test_sync_is_idempotent_and_stale_choices_are_rejected(self):
         meeting_id = self.meeting('2026-10-19T10:00:00+03:00', notes([task('Провери бекъпа')]))

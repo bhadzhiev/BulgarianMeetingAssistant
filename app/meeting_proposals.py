@@ -72,7 +72,12 @@ def suggestions(service, meeting_id):
             # The answer counts only for the same mention: notes that changed since are matched again later.
             match = matches.get(key) if key in sent and sent[key].get('text') == _cut(text, 200) else None
             local = [c['item_id'] for c in (mention.get('link') or {}).get('candidates', []) if c.get('item_id') in service.items.items]
-            if match and match['type'] != 'new_task':
+            if match and match['type'] == 'new_task':
+                # The AI says this is separate work. Keep that choice; the candidates are alternatives, not the
+                # default link (2026-12-07). Local similarity must not turn a new task into a link suggestion.
+                meta = dict(type='new_task', task_id=None, reason=match['reason'], update_text=None,
+                            changes=[], candidates=sent[key]['candidate_ids'], basis='ai')
+            elif match:
                 meta = dict(type=match['type'], task_id=match['task_id'], reason=match['reason'], update_text=match['update_text'],
                             changes=match['changes'], candidates=sent[key]['candidate_ids'], basis='ai')
             elif local:
@@ -197,10 +202,29 @@ def review(service, body):
                 proposal.update(state='linked', result_id=target_id)
             else:
                 # New task or reject: the mention keeps or gets its own task; an update needs nothing.
-                if meta['field'] == 'tasks' and not mention.get('item_id'):
-                    mention['item_id'] = service.items.create('task', mention, meeting_id)
-                    mention.pop('link', None)
-                result_id = mention.get('item_id') if meta['field'] == 'tasks' else None
+                if meta['field'] == 'tasks':
+                    if not mention.get('item_id'):
+                        mention['item_id'] = service.items.create('task', mention, meeting_id)
+                        mention.pop('link', None)
+                    if action == 'new':
+                        # The person chose this as new work: it is accepted, not another proposal.
+                        if service.items.items[mention['item_id']].get('acceptance_state') == 'proposed':
+                            service.items.accept_new(mention['item_id'])
+                    else:
+                        # Reject hides the proposed task. Its identity stays on the mention, so sync does not
+                        # create it again; the Dismissed filter can restore it.
+                        task = service.items.items[mention['item_id']]
+                        if task.get('acceptance_state') == 'proposed':
+                            task['dismissed'] = True
+                    result_id = mention.get('item_id')
+                elif action == 'new' and meta.get('type') == 'new_task':
+                    # An update can also be new work. Make the task from the update text; it has no task line
+                    # in the notes to carry an item_id.
+                    result_id = service.items.create('task', dict(task=meta['mention'], status='open',
+                        evidence_timestamp=meta.get('evidence_timestamp')), meeting_id)
+                    service.items.accept_new(result_id)
+                else:
+                    result_id = None
                 proposal.update(state='dismissed' if action == 'reject' else 'accepted', result_id=result_id)
             proposal['revision'] += 1
             key = WorkGraph._activity(data, 'proposal_' + action, proposal_id=proposal['id'], result_id=result_id)

@@ -1,5 +1,5 @@
 from pathlib import Path
-import copy,tempfile,unittest
+import copy,datetime as dt,tempfile,unittest
 from unittest.mock import patch
 from app.service import MeetingService
 from app.storage import atomic_json
@@ -17,6 +17,27 @@ class TaskManagerTests(unittest.TestCase):
   self.task=self.s.create_task(dict(request_id='a'*32,text='Check backup',project_id=self.project))
  def change(self,**changes):
   self.task=self.s.update_item(self.task['id'],self.task['text'],changes,self.task['revision']);return self.task
+ def test_due_dates_must_use_canonical_iso_format(self):
+  for field in ('due_date','follow_up_date'):
+   for value in ('20260101','2026-W01-1','2026-02-30'):
+    with self.subTest(field=field,value=value),self.assertRaises(ValueError):self.change(**{field:value})
+  self.change(due_date='2026-11-01',follow_up_date='2026-11-02')
+  self.assertEqual((self.task['due_date'],self.task['follow_up_date']),('2026-11-01','2026-11-02'))
+ def test_a_legacy_non_canonical_due_date_is_repaired_and_counts_as_overdue(self):
+  past=(dt.date.today()-dt.timedelta(days=2)).isoformat()
+  self.s.items.items[self.task['id']]['due_date']=past.replace('-','')
+  self.s.items.save()
+  self.assertEqual(self.s.items.items[self.task['id']]['due_date'],past)
+  self.assertEqual(self.s.task_summary()['overdue'],1)
+ def test_task_summary_counts_proposed_tasks_waiting_in_the_inbox(self):
+  self.s.items.items[self.task['id']]['acceptance_state']='proposed'
+  self.s.items.save()
+  summary=self.s.task_summary()
+  self.assertEqual((summary['open'],summary['proposed'],summary['waiting']),(0,1,1))
+  self.s.items.items[self.task['id']]['dismissed']=True
+  self.s.items.save()
+  self.assertEqual(self.s.task_summary()['proposed'],0)
+  self.assertEqual(self.s.task_summary()['waiting'],0)
  def test_workflow_legacy_notes_projection_and_reopening(self):
   self.assertEqual(self.task['workflow_state'],'todo')
   for value in ['in_progress','waiting','cancelled','todo']:

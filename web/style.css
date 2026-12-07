@@ -2444,3 +2444,14 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .shortcuts td:first-child{white-space:nowrap;padding-right:18px}
 .shortcuts tr:last-child td{border-bottom:0}
 .shortcuts kbd{font-family:var(--mono);font-size:12px;padding:2px 6px;border:1px solid var(--line-strong);border-radius:5px;background:var(--field)}
+
+/* Skip to content (2026-12-07): the first tab stop, visible only while it has the focus. */
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:100;padding:8px 12px;border-radius:8px;background:var(--card);color:var(--ink)}
+.skip-link:focus{left:8px}
+main:focus{outline:none}
+
+/* Small controls stay at least 24 px (2026-12-07): a timestamp is the way to jump the audio, and a row menu is the only way to reach its actions. */
+.stamp,.row-menu>summary,.restore-original,.date-trigger{min-height:24px;min-width:24px}
+.row-menu>summary,.restore-original{display:inline-flex;align-items:center}
+.row-task-link{height:24px}
+.listen-icon{width:24px;height:24px}

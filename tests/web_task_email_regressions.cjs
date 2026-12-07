@@ -19,5 +19,9 @@ const mark=vm.runInContext("emailMark({email_draft:{saved_at:'09.11.2026',to:['a
 assert.deepEqual(mark.children,['svg']);assert.ok(mark.attrs['aria-label'].includes('Email draft saved in Gmail'));assert.ok(mark.title.includes('a@b.test'));
 const sent=vm.runInContext("emailMark({email_draft:{saved_at:'09.11.2026',to:['a@b.test']},history:[{event:'email_sent',at:'10.11.2026',email:{to:['c@d.test']}}]})",c);
 assert.equal(sent.attrs['aria-label'],'Email sent from Atlanta · 10.11.2026 · to c@d.test');
+// A light list row (My Work) carries the last sent email as {at,email}, and a task may have no Gmail draft.
+const light=vm.runInContext("emailMark({email_sent:{at:'11.11.2026',email:{to:['e@f.test']}}})",c);
+assert.equal(light.attrs['aria-label'],'Email sent from Atlanta · 11.11.2026 · to e@f.test');
+assert.equal(vm.runInContext("emailMark({email_sent:null})",c),null);
 
 console.log('Task email PASS: dialog, three entry points, history label and envelope mark.');

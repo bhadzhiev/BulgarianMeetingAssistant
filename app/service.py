@@ -2764,7 +2764,9 @@ class MeetingService:
                 if light:
                     row['last_update'] = self._last_update(item)
                     row['completed_at'] = self._completed_at(item)
-                    row['email_sent'] = next((event['email'] for event in reversed(item.get('history', []))
+                    # Same shape as the history event, so the card's email mark reads both the same way.
+                    row['email_sent'] = next(({'at': event.get('at'), 'email': event['email']}
+                                              for event in reversed(item.get('history', []))
                                               if event.get('event') == 'email_sent' and event.get('email')), None)
                     row.pop('history', None)
                     # A question card shows its evidence quotes; a task or decision card does not.

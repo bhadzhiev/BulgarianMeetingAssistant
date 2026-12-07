@@ -138,6 +138,11 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(light['last_update']['text'],'Started the restore')
         self.assertEqual(light['completed_at'],task['created'])
         self.assertEqual(light['effective_project_ids'],full['effective_project_ids'])
+        self.assertIsNone(light['email_sent'])
+        # The last sent email keeps the history event's shape: the card's email mark reads {at, email}.
+        self.service.items.items[task['id']]['history'].append(dict(at='07.12.2026 10:00',event='email_sent',by='user',meeting_id=None,changes={},text='Sent',email=dict(to=['a@b.test'],message_id='m1',subject='S')))
+        light=json.loads(self.request('/api/items?light=1')[1])['items'][0]
+        self.assertEqual(light['email_sent'],dict(at='07.12.2026 10:00',email=dict(to=['a@b.test'],message_id='m1',subject='S')))
         # The editor still sees the history, and a missing item is a 404, not a broken page.
         status,body,_=self.request('/api/items/'+task['id'])
         self.assertEqual(status,200);self.assertTrue(json.loads(body)['item']['history'])

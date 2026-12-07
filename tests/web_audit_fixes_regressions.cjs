@@ -14,9 +14,11 @@ assert.match(slice('function previousAgreementsCard(previous,drafts={}){'),/edit
 assert.match(app,/'team-previous':'states of the last 1:1'/);
 // A discard of all edits also discards the review drafts.
 assert.match(slice('async function leaveEdits() {'),/teamDrafts=\{\};/);
-// A03: the hidden attribute beats the button scale, which has an id selector and !important.
-assert.match(css,/\[hidden\]:not\(#hidden-a\):not\(#hidden-b\)\{display:none!important\}/);
-assert.ok(css.lastIndexOf('[hidden]:not(#hidden-a)')>css.indexOf('display:inline-flex!important'));
+// A03: the hidden attribute beats the button scale, which has an id selector and !important. One rule does it (2026-12-07):
+// the two-id specificity hack is gone, and no control re-asserts display:none for [hidden].
+assert.match(css,/\[hidden\]\{display:none!important\}/);
+assert.doesNotMatch(css,/hidden-a/);
+assert.doesNotMatch(css,/\.[\w-]+\[hidden\]\s*\{/,'no control re-asserts display:none for the hidden attribute');
 // A04: the filter groups wrap in a narrow window.
 assert.match(css,/@media\(max-width:600px\)\{\n \.segmented\{display:flex;flex-wrap:wrap;max-width:100%\}/);
 // A07: every editor dialog has a name from its title.

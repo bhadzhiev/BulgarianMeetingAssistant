@@ -651,7 +651,7 @@ function syncPageHeader(which){
 }
 // The status line is a live region: write it only when the message changes, so a state event does not repeat it (2026-12-07).
 function setConnection(message){const node=$('connection');if(node.textContent===message)return;node.textContent=message;node.title=message;node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
-function show(which) {const changed=view!==which;if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
+function show(which) {const changed=view!==which;if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which);document.querySelector('main').classList.toggle('tasks-open',which==='tasks'); // Search & ask has its own entry, so Library is current for its other tabs only.
  const library=LIBRARY_VIEWS.includes(which)&&which!=='find'; for(const id of ['setup','recording','detail','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);
  syncPageHeader(which);for(const [id,on] of [['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute();
  // A view change is a page change for the keyboard and the screen reader: the new heading takes the focus (2026-12-07).
@@ -2989,6 +2989,7 @@ function showWorkTab(tab){
  for(const button of $('work-tabs').querySelectorAll('button')){const current=button.dataset.workTab===tab||button.dataset.workTab==='sources'&&['gmail','chat','github','agentmail'].includes(tab);button.classList.toggle('selected',current);button.setAttribute('aria-selected',String(current));}
  $('source-tabs').hidden=!['gmail','chat','github','agentmail'].includes(tab);for(const button of $('source-tabs').querySelectorAll('button')){const current=button.dataset.workTab===tab;button.classList.toggle('selected',current);button.setAttribute('aria-selected',String(current));}
  for(const id of new Set(Object.values(WORK_PANELS)))$(id).hidden=id!==WORK_PANELS[tab];
+ $('tasks').classList.toggle('items-hidden',$('items-panel').hidden);
  for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;
  if(tab==='task'||tab==='decision'){itemKind=tab;renderTasks();}
  else if(tab==='questions')renderTrackedQuestions();
@@ -3063,7 +3064,7 @@ function fillSeries(select,projectId,value,none,extra=[]) { select.replaceChildr
 function syncProjects() {
  registerTypes();
  const signature=JSON.stringify(state.projects); if(signature===lastProjects) return; lastProjects=signature;
- fillProjects($('project-filter'),$('project-filter').value,'All projects',projectList().length?[option('No project','__none__')]:[]); $('project-filter').hidden=!projectList().length;
+ fillProjects($('project-filter'),$('project-filter').value,'All projects',projectList().length?[option('No project','__none__')]:[]); $('project-filter').hidden=!projectList().length;document.querySelector('.sidebar').classList.toggle('no-project-filter',!projectList().length);
  fillProjects($('record-project'),$('record-project').value,'No project',[],{activeOnly:true}); fillSeries($('record-series'),$('record-project').value,$('record-series').value,'No series');
  $('record-prepare').disabled=!$('record-project').value;
  if($('settings-dialog').open) renderProjectSettings();
@@ -5474,7 +5475,7 @@ if(typeof MutationObserver==='function'&&typeof document.querySelectorAll==='fun
   if(dialog.open&&records.some(r=>r.target===dialog&&r.attributeName==='open'))raiseActivity();
   for(const record of records){const node=record.target.nodeType===1?record.target:record.target.parentElement;const message=node?.closest('[role=status],[role=alert]');if(message&&dialog.contains(message))changed.add(message);}
   if(queued)return;queued=true;
-  requestAnimationFrame(()=>{queued=false;frameDialog(dialog);if(dialog.open)for(const message of changed)revealInDialog(dialog,message);changed.clear();});
+  requestAnimationFrame(()=>{queued=false;frameDialog(dialog);document.documentElement.classList.toggle('has-dialog',!!document.querySelector('dialog[open]'));if(dialog.open)for(const message of changed)revealInDialog(dialog,message);changed.clear();});
  }).observe(dialog,{attributes:true,attributeFilter:['open','hidden'],childList:true,subtree:true,characterData:true});
 }
 if(typeof window!=='undefined'&&typeof document.querySelectorAll==='function')window.addEventListener('resize',()=>{for(const dialog of document.querySelectorAll('dialog[open]'))frameDialog(dialog);renderRecordingBar();});

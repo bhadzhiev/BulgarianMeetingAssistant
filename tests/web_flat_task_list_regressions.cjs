@@ -14,7 +14,8 @@ assert.match(row,/else\{head\.append\(tags,tools\);main\.append\(head,title\);if
 assert.match(css,/\.tracked-task\.task-tile\{display:grid;grid-template-columns:28px minmax\(0,1fr\);/);
 assert.doesNotMatch(css,/\.task-tile-facts\{[^}]*border-top/,'no divider above the facts');
 assert.match(row,/if\(!nested\)\{if\(item\.created[^\n]*tags\.append\(dueFact\);\}/,'the due date sits after the created date in the head');
-assert.match(css,/\.task-tile-facts>\*\+\*::before\{content:'·'/,'dots separate the plain-text facts');
+assert.match(css,/\.task-tile-facts>\.owner-fact:not\(:last-child\)::after\{content:'·'/,'a dot separates the owner from the facts that follow it');
+assert.doesNotMatch(css,/\.task-tile-facts>\*\+\*::before\{content:'·'/,'the rule that a later content:none removed is gone');
 // The round control is the labelled Mark done button with Undo; selection replaces it while tasks are selected.
 assert.match(row,/const finished=item\.status==='done',done=compactAction\(doneButton\(item\),finished\?'check':'circle'\);done\.classList\.add\('task-done-toggle'\)/);
 console.log('Task card list PASS: read-only facts, origin and description controls, due date in the head, plain-text facts, Mark done circle.');

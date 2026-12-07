@@ -13,5 +13,5 @@ assert.match(app,/\$\('status-filter'\)\.hidden=noKindItems\|\|inbox;/);
 const bulk=app.slice(app.indexOf('function renderBulkTasks('),app.indexOf('function renderTasks('));
 assert.match(bulk,/line\.firstChild\.append\('Showing ',el\('strong','',AtlantaUX\.count\(taskVisibleRows\.length,'task'\)\)\)/,'the count sits next to Select tasks');
 assert.doesNotMatch(app.slice(app.indexOf('function renderTasks('),app.indexOf('const WORK_PANELS=')),/task-list-summary/,'the count is not repeated above the cards');
-assert.match(css,/#tasks:has\(#items-panel\[hidden\]\) #work-tools\{display:none\}/,'the task tools hide on other sections');
+assert.match(css,/#tasks\.items-hidden #work-tools\{display:none\}/,'the task tools hide on other sections');
 console.log('Work filters layout PASS: tools beside the tabs, one status row, labelled fields, count beside Select tasks.');

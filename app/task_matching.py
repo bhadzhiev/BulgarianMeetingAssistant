@@ -289,7 +289,8 @@ def _changes(rows, kind):
             continue
         if field == 'due_date' and value is not None:
             try:
-                dt.date.fromisoformat(value)
+                if not isinstance(value, str) or dt.date.fromisoformat(value).isoformat() != value:
+                    continue
             except (TypeError, ValueError):
                 continue
         if field == 'workflow_state' and value not in WORKFLOW:

@@ -121,6 +121,15 @@ class ValidateTests(unittest.TestCase):
         self.assertEqual((match['type'], match['changes'], result['rejected']), ('existing_mention', [], []))
         self.assertEqual(match['reason'], 'The proposed change was not valid. Срокът е 20 ноември.')
 
+    def test_non_canonical_iso_dates_are_not_valid_changes(self):
+        # Python 3.11+ also parses 20260101 and 2026-W01-1. They are not YYYY-MM-DD and would break
+        # the string comparisons of due dates, so they must not reach a task.
+        for value in ('20260101', '2026-W01-1'):
+            result = tm.validate(dict(matches=[self.row(type='proposed_change',
+                                                        changes=[dict(field='due_date', value=value)])]), self.DATA)
+            match, = result['matches']
+            self.assertEqual((match['type'], match['changes']), ('existing_mention', []))
+
     def test_the_prompt_gives_the_formats_and_the_meaning_of_null(self):
         for text in ('YYYY-MM-DD', 'todo, in_progress, waiting, done, cancelled', 'never when you do not know'):
             self.assertIn(text, tm.SYSTEM)

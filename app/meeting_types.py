@@ -151,6 +151,8 @@ def check_template(value) -> dict:
     if label.casefold() in {kind['label'].casefold() for kind in TYPES.values()}:
         raise ValueError('A built-in type already has this name')
     description = value.get('description') or ''
+    if not isinstance(description, str):
+        raise ValueError('Description must be text')
     description = _text(description, 'Description', 300) if description.strip() else ''
     prepare = value.get('prepare') or DEFAULT
     if prepare not in TYPES:

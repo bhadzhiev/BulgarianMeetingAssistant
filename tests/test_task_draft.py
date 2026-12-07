@@ -120,7 +120,7 @@ class DraftTests(unittest.TestCase):
         with self.assertRaises(ValueError):task_draft.snapshot(self.s,body)
 
     def test_confirmed_creation_uses_edited_text_and_retry_does_not_duplicate(self):
-        body=dict(self.approved(),title='Edited task: verify recovery and record results.')
+        body=dict(self.approved(),title='Edited task: verify recovery and record results.',operation_id='d'*32)
         first=task_draft.create(self.s,body)
         self.assertEqual(len(self.s.tasks()),1)
         self.assertEqual(self.s.tasks()[0]['text'],body['title'])
@@ -149,7 +149,7 @@ class DraftHTTPTests(unittest.TestCase):
         self.assertEqual(self.service.tasks(),[])
         status,_,_=self.request('/api/task-draft/generate',body)
         self.assertEqual(status,409)
-        status,_,_=self.request('/api/task-draft/create',dict(body,preview_token=preview['preview_token'],title='Edited task from source'))
+        status,_,_=self.request('/api/task-draft/create',dict(body,preview_token=preview['preview_token'],title='Edited task from source',operation_id='e'*32))
         self.assertEqual(status,200)
         self.assertEqual(self.service.tasks()[0]['text'],'Edited task from source')
 

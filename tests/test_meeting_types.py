@@ -151,7 +151,8 @@ class MeetingTypeServiceTests(unittest.TestCase):
     def test_own_templates_are_checked_and_meetings_keep_a_copy(self):
         template = self.template()
         for bad, message in ((dict(label='Daily stand-up'), 'built-in type'), (dict(sections=[]), '1 to 3 sections'),
-                             (dict(prepare='party'), 'agenda of a built-in'), (dict(sections=[dict(title='A', instruction='x')] * 2), 'own title')):
+                             (dict(prepare='party'), 'agenda of a built-in'), (dict(description=123), 'Description must be text'),
+                             (dict(sections=[dict(title='A', instruction='x')] * 2), 'own title')):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, message):
                 self.s.save_template(dict(dict(label='Other', sections=[dict(title='A', instruction='x')]), **bad))
         with self.assertRaisesRegex(ValueError, 'already has this name'):

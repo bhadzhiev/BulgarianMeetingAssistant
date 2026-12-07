@@ -33,6 +33,17 @@ class StorageTests(unittest.TestCase):
         registry.save()
         return registry, key
 
+    def test_due_dates_have_one_canonical_iso_form(self):
+        from app.work_items import normalize
+        registry, key = self.seed()
+        item = copy.deepcopy(registry.items[key])
+        for raw, expected in [('20260101', '2026-01-01'), ('2026-W01-1', '2025-12-29')]:
+            item['due_date'] = raw
+            self.assertEqual(normalize(item)['due_date'], expected)
+        item['due_date'] = '2026-02-30'
+        with self.assertRaises(ValueError):
+            normalize(item)
+
     def test_migration_retains_identity_history_manual_fields_and_original(self):
         registry, key = self.seed()
         registry.update(key, dict(owner='Synthetic person', status='done'))

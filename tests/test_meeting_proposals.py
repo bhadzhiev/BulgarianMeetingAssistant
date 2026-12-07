@@ -112,14 +112,66 @@ class MeetingProposalTests(unittest.TestCase):
         item = self.service.items.items[item['id']]
         self.assertEqual((item['due_date'], item['workflow_state']), ('2026-11-20', 'todo'))
 
-    def test_new_and_reject_keep_the_mention_as_its_own_task(self):
+    def test_new_accepts_the_task_and_reject_hides_it(self):
         self.accepted()
         second = self.meeting('2026-10-23T10:00:00+03:00', dict(tasks=[task('Подготви офертата за клиента до петък', 'Мария')]))
         [proposal] = self.proposals()
         self.review(proposal, 'new')
         minutes = json.loads((self.service.library.directory(second) / 'minutes.json').read_text())
         own = self.service.items.items[minutes['tasks'][0]['item_id']]
-        self.assertEqual((own['text'], own['acceptance_state']), ('Подготви офертата за клиента до петък', 'proposed'))
+        self.assertEqual((own['text'], own['acceptance_state'], own['created_by']),
+                         ('Подготви офертата за клиента до петък', 'accepted', 'user'))
+        self.assertEqual(self.proposals()[0]['state'], 'accepted')
+        # Reject hides the proposed task instead of leaving another proposal in the Inbox.
+        third = self.meeting('2026-10-24T10:00:00+03:00', dict(tasks=[task('Друга задача', 'Иван')]),
+                            self.ai(self.service.items.items[minutes['tasks'][0]['item_id']], 'existing_mention', key='t0', text='Друга задача'))
+        pending = [p for p in self.proposals() if p['state'] == 'pending' and p['match']['meeting_id'] == third]
+        self.review(pending[0], 'reject')
+        minutes = json.loads((self.service.library.directory(third) / 'minutes.json').read_text())
+        rejected = self.service.items.items[minutes['tasks'][0]['item_id']]
+        self.assertTrue(rejected['dismissed'])
+        self.assertNotIn(rejected['id'], [i['id'] for i in self.service.item_list()['items'] if not i.get('dismissed')])
+
+    def test_ai_new_task_stays_new_even_with_local_candidates(self):
+        item = self.accepted()
+        second = self.meeting('2026-10-23T10:00:00+03:00', dict(tasks=[task('Подготви офертата за клиента до петък', 'Мария')]),
+                     self.ai(item, 'new_task', key='t0', text='Подготви офертата за клиента до петък', task_id=None))
+        [proposal] = [p for p in self.proposals() if p['match']['meeting_id'] == second]
+        self.assertEqual((proposal['match']['type'], proposal['match']['task_id']), ('new_task', None))
+        self.review(proposal, 'new')
+        created = [i for i in self.service.items.items.values() if i['text'] == 'Подготви офертата за клиента до петък']
+        self.assertEqual([i['acceptance_state'] for i in created], ['accepted'])
+
+
+    def test_pending_match_proposal_hides_its_duplicate_proposed_task(self):
+        from app.work_graph import WorkGraph
+        self.accepted()
+        second = self.meeting('2026-10-23T10:00:00+03:00', dict(tasks=[task('Съвсем друга задача', 'Мария')]))
+        minutes = json.loads((self.service.library.directory(second) / 'minutes.json').read_text())
+        own_id = minutes['tasks'][0]['item_id']
+        self.assertEqual(self.service.items.items[own_id]['acceptance_state'], 'proposed')
+        result = WorkGraph(self.service.items).ingest(
+            dict(provider='meeting', account='local', external_id='notes:' + second, revision='r', text='Друга задача'),
+            [dict(kind='task', text='Друга задача', quote='Друга задача')])
+        proposal = self.service.items.data['proposals'][result['proposals'][0]]
+        proposal.update(origin=meeting_proposals.ORIGIN,
+                        match=dict(own_item=own_id, meeting_id=second, field='tasks', index=0, mention='Друга задача',
+                                   type='new_task', task_id=None, candidates=[], changes=[], reason='', update_text=None))
+        self.service.items.save()
+        self.assertNotIn(own_id, [i['id'] for i in self.service.item_list()['items']])
+        self.assertEqual((self.service.task_summary()['proposed'], self.service.task_summary()['review'],
+                          self.service.task_summary()['waiting']), (0, 1, 1))
+
+    def test_ai_new_task_from_an_update_creates_an_accepted_task(self):
+        item = self.accepted()
+        second = self.meeting('2026-10-23T10:00:00+03:00',
+                              dict(updates=[dict(text='Нова работа от update', evidence_timestamp='00:00:00', quote=None)]),
+                              self.ai(item, 'new_task', key='u0', text='Нова работа от update', task_id=None))
+        [proposal] = [p for p in self.proposals() if p['match']['meeting_id'] == second]
+        self.assertEqual(proposal['match']['type'], 'new_task')
+        self.review(proposal, 'new')
+        created = [i for i in self.service.items.items.values() if i['text'] == 'Нова работа от update']
+        self.assertEqual([i['acceptance_state'] for i in created], ['accepted'])
         self.assertEqual(self.proposals()[0]['state'], 'accepted')
 
     def test_the_generic_review_refuses_a_meeting_match_and_old_links_migrate(self):

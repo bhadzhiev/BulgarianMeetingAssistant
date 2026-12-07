@@ -17,7 +17,9 @@ const panel=slice('async function openTaskPanel(','\n}\n');
 assert.match(panel,/if\(changes\.workflow_state==='cancelled'&&!\(await ask\('Cancel this task\? It leaves active work\. You can reopen it later\.',\{ok:'Cancel task',cancel:'Keep task',danger:true\}\)\)\)return;/);
 assert.match(panel,/undoToast\(changes\.workflow_state==='cancelled'\?'Task cancelled':note\?'Task saved · update added':'Task saved'/);
 assert.doesNotMatch(slice('function globalTaskRow(','function taskDescription('),/stateSelect|owner\.onchange|due\.onchange/);
-assert.match(src,/A merge cannot be undone\.',\{ok:'Merge',danger:true\}\)\)\)return;await api\('\/api\/items\/'\+item\.id\+'\/merge'/);
+assert.match(src,/A merge cannot be undone\.',\{ok:'Merge',danger:true\}\)\)\)return;/);
+assert.match(src,/merge-preview/);
+assert.match(src,/resolution=await mergeDialog\(preview\)/);
 assert.match(src,/danger:action\.value==='workflow_state'&&value\.value==='cancelled'\}\)\)\)return;/);
 // Other changes: a result message with Undo.
 assert.match(src,/undoToast\('Saved',\(\)=>perform\(async\(\)=>\{await api\('\/api\/items\/'\+saved\.id,\{text:saved\.text,revision:saved\.revision,changes:\{text:item\.text\}\}\)/);

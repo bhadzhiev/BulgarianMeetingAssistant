@@ -2707,6 +2707,16 @@ class MeetingService:
             self.items.save()
         return linked
 
+    def _matched_proposal_items(self):
+        """Proposed tasks that a pending meeting-match proposal already asks about.
+
+        The proposal card offers accept/link/reject for the same mention, so the Inbox shows one decision,
+        not a second copy of the proposed task. A stale or dismissed proposal lets the task show again.
+        """
+        return {p.get('match', {}).get('own_item') for p in self.items.data.get('proposals', {}).values()
+                if p.get('origin') == 'meeting_match' and p.get('state') == 'pending'
+                and isinstance(p.get('match'), dict) and isinstance(p.get('match', {}).get('own_item'), str)}
+
     def item_list(self):
         with self.lock, self.items.lock:
             self._refresh_items()
@@ -2720,9 +2730,11 @@ class MeetingService:
             # Without AI meeting items, the task proposals and the decisions that the AI made from meetings stay hidden,
             # not deleted: decisions are text in the notes. Turning the setting on shows them again.
             manual = not self.meeting_task_ai()
+            matched = self._matched_proposal_items()
             rows = [dict(item, effective_project_ids=self.effective_project_ids(item, meetings), review_state=review_state(item,sources))
                     for item in self.items.items.values()
-                    if not (manual and (item.get('acceptance_state') == 'proposed' or item['kind'] == 'decision'))]
+                    if not (manual and (item.get('acceptance_state') == 'proposed' or item['kind'] == 'decision'))
+                    and not (item.get('acceptance_state') == 'proposed' and item['id'] in matched)]
             graph = WorkGraph(self.items).snapshot()
             visible_ids = {item['id'] for item in rows}
             derived_sources = {edge['to_id']: copy.deepcopy(self.items.items[edge['to_id']]) for edge in graph['relationships']
@@ -2980,14 +2992,23 @@ class MeetingService:
         def active_project(task):
             ids = self.effective_project_ids(task, meetings)
             return not ids or any(project_id not in archived for project_id in ids)
-        open_tasks = [t for t in self.tasks() if t['status'] == 'open' and t.get('workflow_state')!='cancelled' and t.get('acceptance_state')!='proposed' and not t.get('dismissed')
+        tasks = self.tasks()
+        ai = self.meeting_task_ai()
+        open_tasks = [t for t in tasks if t['status'] == 'open' and t.get('workflow_state')!='cancelled' and t.get('acceptance_state')!='proposed' and not t.get('dismissed')
                       and (not t.get('snoozed_until') or t['snoozed_until'] <= today) and (not archived or active_project(t))]
+        # Proposed tasks are in the Inbox too; without this count the Tasks badge can say 0 while a task waits.
+        # A pending match proposal already asks about its own proposed task, so that task is not a second decision.
+        matched = self._matched_proposal_items()
+        proposed = sum(1 for t in tasks if ai and t.get('acceptance_state') == 'proposed' and t['id'] not in matched
+                       and not t.get('dismissed') and (not t.get('snoozed_until') or t['snoozed_until'] <= today))
+        review = sum(1 for p in self.items.data.get('proposals', {}).values()
+                     if p.get('origin') == 'meeting_match' and p.get('state') == 'pending') if ai else 0
+        suggested = sum(1 for p in self.items.data.get('proposals', {}).values()
+                        if p.get('origin') != 'meeting_match' and (p.get('state') == 'stale' or (
+                            p.get('state') == 'pending' and (not p.get('snoozed_until') or p['snoozed_until'] <= today))))
         return dict(open=len(open_tasks), overdue=sum(1 for t in open_tasks if t['due_date'] and t['due_date'] < today),
-                    today=today, review=sum(1 for p in self.items.data.get('proposals', {}).values()
-                                            if p.get('origin') == 'meeting_match' and p.get('state') == 'pending') if self.meeting_task_ai() else 0,
-                    suggested=sum(1 for p in self.items.data.get('proposals', {}).values()
-                                  if p.get('origin') != 'meeting_match' and (p.get('state') == 'stale' or (
-                                      p.get('state') == 'pending' and (not p.get('snoozed_until') or p['snoozed_until'] <= today)))))
+                    today=today, proposed=proposed, review=review, suggested=suggested,
+                    waiting=proposed + review + suggested)
 
     def _linked_minutes(self, item):
         """Each meeting that mentions the item, with its notes; busy meetings must wait."""
@@ -3238,7 +3259,8 @@ class MeetingService:
             elif name in {'due_date','follow_up_date'}:
                 if value is not None:
                     try:
-                        dt.date.fromisoformat(value)
+                        if not isinstance(value,str) or dt.date.fromisoformat(value).isoformat()!=value:
+                            raise ValueError()
                     except (TypeError, ValueError):
                         raise ValueError('Due date must be a date in YYYY-MM-DD format') from None
                 clean[name] = value
@@ -3415,7 +3437,33 @@ class MeetingService:
             self.items.save()
             return dict(deleted=item_id)
 
-    def merge_items(self, item_id, into_id, revision=None, into_revision=None):
+    def _merge_pair(self, item_id, into_id):
+        item, into = self.items.items.get(item_id), self.items.items.get(into_id)
+        if not item or not into or item_id == into_id or item['kind'] != into['kind']:
+            raise ValueError('Choose another item of the same kind')
+        from .task_hierarchy import children
+        if any(t.get('parent_task_id') or children(self.items.items, t['id']) for t in (item, into)):
+            raise ValueError('Detach tasks from their hierarchy before merging duplicates')
+        if self.items.replaces(item_id, into_id):
+            raise ValueError('One of these decisions replaces the other. They cannot be merged.')
+        if self.items.has_graph_links(item_id):
+            raise ValueError('Dismiss this source-linked item to preserve its history')
+        if self.items.has_graph_links(into_id):
+            raise ValueError('Use proposal Link for source-linked items')
+        field = items.FIELD.get(item['kind'])
+        if field is None:
+            raise ValueError('Use question controls for this item')
+        return item, into, field
+
+    def merge_preview(self, item_id, into_id):
+        """The fields that a merge would have to choose between; nothing changes."""
+        with self.lock, self.items.lock:
+            item, into, _ = self._merge_pair(item_id, into_id)
+            return dict(item_id=item_id, into_id=into_id, kind=item['kind'],
+                        source_text=item['text'], target_text=into['text'],
+                        conflicts=items.merge_conflicts(item, into))
+
+    def merge_items(self, item_id, into_id, revision=None, into_revision=None, resolution=None):
         from meeting_assistant import save_minutes
         with self.lock, self.items.lock:
             item, into = self.items.items.get(item_id), self.items.items.get(into_id)
@@ -3424,29 +3472,23 @@ class MeetingService:
             if (revision is not None and (type(revision) is not int or revision != item.get('revision'))
                     or into_revision is not None and (type(into_revision) is not int or into_revision != into.get('revision'))):
                 raise items.WorkItemConflict('These items changed. Reload the list and try again.')
-            from .task_hierarchy import children
-            if any(t.get('parent_task_id') or children(self.items.items, t['id']) for t in (item, into)):
-                raise ValueError('Detach tasks from their hierarchy before merging duplicates')
-            if self.items.replaces(item_id, into_id):
-                raise ValueError('One of these decisions replaces the other. They cannot be merged.')
-            if self.items.has_graph_links(item_id):
-                raise ValueError('Dismiss this source-linked item to preserve its history')
-            if self.items.has_graph_links(into_id):
-                raise ValueError('Use proposal Link for source-linked items')
-            field = items.FIELD.get(item['kind'])
-            if field is None:
-                raise ValueError('Use question controls for this item')
-            for _, directory, minutes in list(self._linked_minutes(item)):
-                if any(mention.get('item_id') == into_id for mention in minutes[field]):
-                    # This meeting already mentions the item that stays; the other mention is the same thing.
-                    minutes[field] = [mention for mention in minutes[field] if mention.get('item_id') != item_id]
-                else:
-                    for mention in minutes[field]:
-                        if mention.get('item_id') == item_id:
-                            mention['item_id'] = into_id
-                save_minutes(directory, minutes)
-            self.items.merge(item_id, into_id)
-            self.items.save()
+            item, into, field = self._merge_pair(item_id, into_id)
+            previous = copy.deepcopy(self.items.data)
+            try:
+                self.items.merge(item_id, into_id, resolution)
+                for _, directory, minutes in list(self._linked_minutes(item)):
+                    if any(mention.get('item_id') == into_id for mention in minutes[field]):
+                        # This meeting already mentions the item that stays; the other mention is the same thing.
+                        minutes[field] = [mention for mention in minutes[field] if mention.get('item_id') != item_id]
+                    else:
+                        for mention in minutes[field]:
+                            if mention.get('item_id') == item_id:
+                                mention['item_id'] = into_id
+                    save_minutes(directory, minutes)
+                self.items.save()
+            except Exception:
+                self.items.data = previous
+                raise
             self._sync_linked({into_id})
             return dict(into)
 
@@ -3485,6 +3527,8 @@ class MeetingService:
                     raise ValueError('You edited the ' + ', '.join(manual).replace('_', ' ') + ' of this task. It does not change from a meeting.')
             if action == 'new':
                 mention['item_id'] = self.items.create(kind, mention, meeting_id)
+                if kind == 'task':
+                    self.items.accept_new(mention['item_id'])
             elif action == 'replaces':
                 mention['item_id'] = self.items.replace(item_id, mention, meeting_id)
             else:

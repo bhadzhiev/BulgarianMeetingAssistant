@@ -672,10 +672,11 @@ function renderState() {
  if($('settings-dialog').open)renderVoiceStatus();
  syncProjects();
  const summary=state.task_summary||{open:0,overdue:0};
- // Mentions that wait for a choice come first; then source suggestions, late tasks, then open tasks.
- $('tasks-badge').hidden=!summary.open&&!summary.review&&!summary.suggested; $('tasks-badge').classList.toggle('late',!summary.review&&!summary.suggested&&summary.overdue>0); $('tasks-badge').classList.toggle('review',!!(summary.review||summary.suggested));
- $('tasks-badge').textContent=summary.review?summary.review:summary.suggested?summary.suggested:summary.overdue?summary.overdue+' overdue':summary.open;
- $('tasks-badge').title=summary.review?AtlantaUX.count(summary.review,'mention')+(summary.review===1?' waits':' wait')+' for your review':summary.suggested?AtlantaUX.count(summary.suggested,'source suggestion')+(summary.suggested===1?' waits':' wait')+' for a decision':summary.overdue?AtlantaUX.count(summary.overdue,'task')+(summary.overdue===1?' is':' are')+' late':AtlantaUX.count(summary.open,'open task');
+ // Everything that waits for a decision comes first: meeting mentions and proposed tasks, then source suggestions.
+ const waiting=summary.waiting??((summary.review||0)+(summary.proposed||0)+(summary.suggested||0));
+ $('tasks-badge').hidden=!summary.open&&!waiting; $('tasks-badge').classList.toggle('late',!waiting&&summary.overdue>0); $('tasks-badge').classList.toggle('review',!!waiting);
+ $('tasks-badge').textContent=waiting?waiting:summary.overdue?summary.overdue+' overdue':summary.open;
+ $('tasks-badge').title=waiting?AtlantaUX.count(waiting,'item')+(waiting===1?' waits':' wait')+' for your decision':summary.overdue?AtlantaUX.count(summary.overdue,'task')+(summary.overdue===1?' is':' are')+' late':AtlantaUX.count(summary.open,'open task');
  setConnection(desktopStatus|| (state.active?'● Recording workspace':'● Connected to this Mac'));
  const signature=JSON.stringify(state.devices);
  if(signature!==lastDevices) { lastDevices=signature; const oldName=$('microphone').selectedOptions[0]?.textContent; $('microphone').replaceChildren(); for(const d of state.devices) { const option=el('option','',d.name); option.value=d.id; $('microphone').append(option); } if(!state.devices.length){const option=el('option','','No microphone available');option.value='';$('microphone').append(option);} else { const saved=stored('record-mic'),preferred=state.devices.find(d=>d.name===oldName)||state.devices.find(d=>d.name===saved)||state.devices.find(d=>/iphone/i.test(d.name)); if(preferred) $('microphone').value=preferred.id; } }
@@ -1775,6 +1776,31 @@ function editDeleteButtons(item,textNode){
  edit.onclick=()=>inlineEdit(textNode,item.text,async value=>{const saved=await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes:{text:value}});await refreshAfterItemChange();undoToast('Saved',()=>perform(async()=>{await api('/api/items/'+saved.id,{text:saved.text,revision:saved.revision,changes:{text:item.text}});await refreshAfterItemChange();toast('Undone');}));},'Edit '+item.kind);
  remove.onclick=()=>perform(()=>deleteItem(item));return [compactAction(edit,'edit'),compactAction(remove,'trash')];
 }
+function mergeValue(value){if(value==null||value==='')return 'empty';if(Array.isArray(value))return value.join(', ')||'empty';return String(value).slice(0,120)}
+// A merge keeps the target values unless the person chooses the other value for a conflict.
+function mergeDialog(preview){
+ return new Promise(resolve=>{
+  const dialog=el('dialog','merge-dialog'),box=el('div','dialog-body'),title=el('h3','','Merge tasks');
+  title.id='merge-dialog-title';dialog.setAttribute('aria-labelledby',title.id);
+  box.append(title,el('p','hint','Choose which value to keep for each field. Both histories are kept; a merge cannot be undone.'));
+  const picks={};
+  for(const conflict of preview.conflicts){
+   const row=el('label','merge-conflict'),select=el('select');
+   select.setAttribute('aria-label',conflict.field);
+   select.append(option('Keep: '+mergeValue(conflict.target),'target'),option('Use: '+mergeValue(conflict.source),'source'));
+   picks[conflict.field]=select;
+   row.append(el('span','merge-field',conflict.field.replace(/_/g,' ')),select);box.append(row);
+  }
+  const actions=el('div','editor-actions'),cancel=btn('secondary','Cancel'),go=btn('primary','Merge');
+  cancel.type=go.type='button';
+  let done=false;
+  const finish=value=>{if(done)return;done=true;dialog.close();resolve(value);};
+  cancel.onclick=()=>finish(null);
+  go.onclick=()=>{const resolution={};for(const [field,select] of Object.entries(picks))resolution[field]=select.value;finish(resolution);};
+  dialog.onclose=()=>{if(!done){done=true;resolve(null);}dialog.remove();};
+  actions.append(cancel,go);box.append(actions);dialog.append(box);document.body.append(dialog);dialog.showModal();
+ });
+}
 function itemActions(item,row,{direct=false}={}) {
  const actions=el('div','tracked-actions'); actions.append(projectAssignment(item)); const edit=el('button','quiet','Edit'), merge=el('button','quiet','Merge…'), remove=el('button','quiet danger-text','Delete');
  const main=row.querySelector('.tracked-main'), text=main.querySelector('.tracked-text');
@@ -1783,7 +1809,12 @@ function itemActions(item,row,{direct=false}={}) {
   if(itemEditing)return;setItemEditing(true,row);
   const bar=el('div','tracked-edit-bar'),select=el('select'),go=el('button','primary','Merge'),cancel=el('button','secondary','Cancel');
   select.setAttribute('aria-label','Merge into');select.append(option('Same as…',''),...others.map(other=>option(other.text.slice(0,100),other.id)));
-  go.onclick=()=>{if(!select.value)return;perform(async()=>{if(!(await ask('Merge "'+item.text+'" into "'+(select.selectedOptions[0]?.textContent||'the chosen item')+'"? Both histories are kept. A merge cannot be undone.',{ok:'Merge',danger:true})))return;await api('/api/items/'+item.id+'/merge',{into:select.value,revision:item.revision,into_revision:itemsData.items.find(other=>other.id===select.value)?.revision});setItemEditing(false);await refreshAfterItemChange();toast('Merged · both histories are kept');});};
+  go.onclick=()=>{if(!select.value)return;perform(async()=>{const target=itemsData.items.find(other=>other.id===select.value);
+   const preview=await api('/api/items/'+item.id+'/merge-preview',{into:select.value});
+   let resolution=null;
+   if(preview.conflicts.length){resolution=await mergeDialog(preview);if(!resolution)return;}
+   else if(!(await ask('Merge "'+item.text+'" into "'+(select.selectedOptions[0]?.textContent||'the chosen item')+'"? Both histories are kept. A merge cannot be undone.',{ok:'Merge',danger:true})))return;
+   await api('/api/items/'+item.id+'/merge',{into:select.value,revision:item.revision,into_revision:target?.revision,resolution});setItemEditing(false);await refreshAfterItemChange();toast('Merged · both histories are kept');});};
   cancel.onclick=()=>{setItemEditing(false);bar.remove();actions.hidden=false;lastTasks='';perform(loadTasks);};bar.append(select,cancel,go);main.append(bar);actions.hidden=true;};
  remove.onclick=()=>perform(()=>deleteItem(item));
  const snooze=el('button','quiet',item.snoozed_until?'Unsnooze':'Snooze'),dismiss=el('button','quiet',item.dismissed?'Restore to My Work':'Hide item');
@@ -2483,7 +2514,7 @@ let proposalFilter='pending';
 // The proposal lists render inside the Inbox view; the nodes are captured once because renderTasks re-parents them on every render.
 const proposalFiltersEl=$('proposal-filters'),proposalListEl=$('proposal-list'),meetingProposalListEl=$('meeting-proposal-list');
 // A meeting mention that may be an existing task: what was said, the suggested task, why, and the result of each choice.
-const MATCH_PRIMARY={existing_mention:['link','Link to this task'],existing_update:['update','Add the update'],proposed_change:['change','Apply the checked changes'],uncertain:['link','Link to the chosen task']};
+const MATCH_PRIMARY={existing_mention:['link','Link to this task'],existing_update:['update','Add the update'],proposed_change:['change','Apply the checked changes'],new_task:['new','Create task'],uncertain:['link','Link to the chosen task']};
 function meetingMatchCard(p,ev){
  const m=p.match,card=el('div','work-proposal meeting-match'),byId=Object.fromEntries(itemsData.items.map(i=>[i.id,i]));
  const top=el('div','proposal-top');top.append(originChip('meeting',meetingLabel(m.meeting_id,itemsData.meetings),()=>openMeeting(m.meeting_id)),el('span','hint',(m.basis==='ai'?'AI suggestion':'Close wording')+' · '+(m.field==='updates'?'update':'task')));
@@ -2491,14 +2522,16 @@ function meetingMatchCard(p,ev){
  if(ev)card.append(...evidenceQuote(ev.quote));
  const review=(action,extra={})=>graphAction('meeting-review',{id:p.id,revision:p.revision,action,...extra});
  const facts=t=>[t.owner||'No owner',AtlantaTasks.STATES[AtlantaTasks.workflow(t)],t.due_date&&'due '+date(t.due_date)].filter(Boolean).join(' · ');
- // The suggested task, or for an uncertain match a choice between the candidates.
- const ids=m.type==='uncertain'?[...new Set([m.task_id,...(m.candidates||[])].filter(id=>byId[id]))]:[m.task_id].filter(id=>byId[id]);
+ // The suggested task, or for an uncertain match a choice between the candidates. The AI's new_task has no
+ // suggested target: Create task is the primary action, and the other-task list is the alternative.
+ const isNew=m.type==='new_task';
+ const ids=isNew?[]:m.type==='uncertain'?[...new Set([m.task_id,...(m.candidates||[])].filter(id=>byId[id]))]:[m.task_id].filter(id=>byId[id]);
  let chosen=ids[0];const targets=el('div','match-targets');
  for(const id of ids){const t=byId[id],row=el('label',ids.length>1?'checkbox match-target':'match-target');
   if(ids.length>1){const radio=el('input');radio.type='radio';radio.name='match-'+p.id;radio.value=id;radio.checked=id===chosen;radio.onchange=()=>{chosen=id;};row.append(radio);}
   const open=btn('quiet small-action','Open task');open.onclick=event=>{event.preventDefault();perform(()=>openTaskPanel(id));};
   row.append(el('span','',(ids.length>1?'':'Suggested task: ')+t.text),el('span','hint',facts(t)),open);targets.append(row);}
- if(!ids.length)targets.append(el('p','hint','The suggested task is no longer available. Choose another task or make a new one.'));
+ if(!ids.length)targets.append(el('p','hint',isNew?'The AI says this is separate work. Create it, or choose an existing task below.':'The suggested task is no longer available. Choose another task or make a new one.'));
  card.append(targets);if(m.reason)card.append(el('p','hint','Why: '+m.reason));
  let update=null;const checks=[];
  if(m.type==='existing_update'){update=el('textarea');update.rows=2;update.value=m.update_text||'';update.setAttribute('aria-label','Update to add');const l=el('label','','Update to add to the task history');l.append(update);card.append(l);}
@@ -2509,12 +2542,13 @@ function meetingMatchCard(p,ev){
  const actions=el('div','work-actions');
  if(p.state==='pending'){
   const [action,label]=MATCH_PRIMARY[m.type]||MATCH_PRIMARY.uncertain;
-  if(ids.length){const primary=btn('primary small-action',label);primary.onclick=()=>perform(async()=>{const t=byId[chosen];
+  if(isNew){const primary=btn('primary small-action',label);primary.onclick=()=>perform(()=>review('new'));actions.append(primary);}
+  else if(ids.length){const primary=btn('primary small-action',label);primary.onclick=()=>perform(async()=>{const t=byId[chosen];
    await review(action,{task_id:t.id,task_revision:t.revision,...(action==='update'?{update_text:update.value}:{}),...(action==='change'?{fields:checks.filter(c=>c.checked).map(c=>c.value)}:{})});});actions.append(primary);
    if(action!=='link'){const plain=btn('secondary small-action','Link only');plain.title='Link the meeting as evidence. Nothing else changes.';plain.onclick=()=>perform(()=>review('link',{task_id:byId[chosen].id,task_revision:byId[chosen].revision}));actions.append(plain);}}
   const other=el('select');other.setAttribute('aria-label','Other task');other.append(option('Other task…',''),...itemsData.items.filter(i=>i.kind==='task'&&i.acceptance_state!=='proposed'&&!i.dismissed&&!ids.includes(i.id)).map(i=>option(i.text.slice(0,90),i.id)));
   other.onchange=()=>{const t=byId[other.value];if(t)perform(()=>review('other',{task_id:t.id,task_revision:t.revision}));};actions.append(other);
-  if(m.field==='tasks')actions.append(actionBtn('secondary small-action','New task',()=>review('new')));
+  if(m.field==='tasks'&&!isNew)actions.append(actionBtn('secondary small-action','New task',()=>review('new')));
   actions.append(actionBtn('quiet small-action','Reject',()=>review('reject')));
  }else if(p.state==='stale'){const open=btn('secondary small-action','Open meeting');open.onclick=()=>perform(()=>openMeeting(m.meeting_id));const dismiss=btn('secondary small-action','Dismiss');dismiss.onclick=()=>perform(()=>review('reject'));actions.append(el('span','hint','The notes changed after this proposal'),open,dismiss);}
  else actions.append(el('span','hint',p.state==='linked'?'Linked':p.state==='accepted'?'New task':p.state));

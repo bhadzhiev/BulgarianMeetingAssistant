@@ -68,6 +68,8 @@ class PeriodTests(unittest.TestCase):
         self.assertEqual((reports.stamp(p['until'])-reports.stamp(p['since'])).total_seconds(),25*3600)
         self.assertEqual(reports.period('2026-10-26','2026-10-27',now)['until'],'2026-10-27T10:30:00Z')
         self.assertEqual(reports.defaults(now)['start'],'2026-10-26')
+        canonical=reports.period('20261025','2026-W43-7',now)
+        self.assertEqual((canonical['start'],canonical['end']),('2026-10-25','2026-10-25'))
         for first,last in [('2026-10-28','2026-10-28'),('2026-10-27','2026-10-26'),('2026-01-01','2026-10-27')]:
             with self.assertRaises(ValueError):reports.period(first,last,now)
 

@@ -5,10 +5,11 @@ function node(tag='',cls='',text=''){return {tag,className:cls,textContent:text,
 // A saved link to an empty Review opens the outcomes, while real pending items still open Review.
 {
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};let opened=0;
- const c=vm.createContext({$:get,detail:{meeting_review_count:0},view:'detail',syncRoute(){},placeActions(){},perform:fn=>fn(),openMeetingReview(){opened++;}});
+ let rendered=0;
+ const c=vm.createContext({$:get,detail:{meeting_review_count:0},view:'detail',syncRoute(){},placeActions(){},renderMeetingTab(){rendered++;},perform:fn=>fn(),openMeetingReview(){opened++;}});
  vm.runInContext("let meetingTab='review';"+slice('function meetingReviewCount(','function markTranscript('),c);
  c.switchTab('review');assert.equal(vm.runInContext('meetingTab',c),'outcomes');assert.equal(opened,0);assert.equal(get('review-panel').hidden,true);
- c.detail.meeting_review_count=2;c.switchTab('review');assert.equal(opened,1);assert.equal(get('review-panel').hidden,false);
+ c.detail.meeting_review_count=2;c.switchTab('review');assert.equal(opened,1);assert.equal(get('review-panel').hidden,false);assert.equal(rendered,2,'each switch builds the panel it opens');
  assert.match(app,/\$\('tab-review'\)\.hidden=!meetingReviewCount\(detail\)/);
 }
 // Stored question flags and topic hits never become visible chores in recording analytics.

@@ -453,7 +453,7 @@ async function suggestTask(button,source){
  // The action ends when the dialog opens (2026-11-22): the dialog shows its own progress, and the page must not
  // show "Suggest a task · in progress" while the person reads and edits. The source stays locked until it closes.
  let opened=null;const release=()=>{taskDraftPending=false;button.disabled=false;};
- try{await ensureTaskModel();itemsData=await api('/api/items');const preview=await api('/api/task-draft/preview',source);opened=openManualTask(null,{source,sourcePreview:preview});}
+ try{await ensureTaskModel();itemsData=await api('/api/items?light=1');const preview=await api('/api/task-draft/preview',source);opened=openManualTask(null,{source,sourcePreview:preview});}
  finally{if(opened)opened.catch(e=>error(e.message)).finally(release);else release();}
 }
 // Improve with AI returns a sharper card as a suggestion; the person reviews it before saving — nothing is written (2026-11-14).
@@ -644,7 +644,7 @@ function syncPageHeader(which){
  slot.append(heading);if(action)heading.append(action);mountedPageHeader={view:which,heading,home,action,actionHome};
 }
 function setConnection(message){const node=$('connection');node.textContent=message;node.title=message;node.setAttribute('aria-label',message);node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
-function show(which) {const changed=view!==which;if(changed)readers.invalidate();view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
+function show(which) {const changed=view!==which;if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
  const library=LIBRARY_VIEWS.includes(which)&&which!=='find'; for(const id of ['setup','recording','detail','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);
  syncPageHeader(which);for(const [id,on] of [['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute(); }
 function renderLibrary() {
@@ -821,8 +821,9 @@ function switchTab(name) {
  if(name==='review'&&!meetingReviewCount(detail))name='outcomes';
  if(name==='daily'&&!detail?.daily_review)name='outcomes';
  for(const [tab,panel] of [['review','review-panel'],['daily','daily-panel'],['transcript','transcript-panel'],['outcomes','outcomes-panel'],['notes','notes-panel'],['team','team-analysis-panel'],['analytics','meeting-analytics-panel']]) { const yes=tab===name; $(panel).hidden=!yes; $('tab-'+tab).classList.toggle('selected',yes); $('tab-'+tab).setAttribute('aria-selected',String(yes)); }
+ const changed=meetingTab!==name;
  meetingTab=name;syncRoute(true);
- if(detail&&view==='detail')placeActions(detail);
+ if(detail&&view==='detail'){placeActions(detail);if(changed)renderMeetingTab();}
  if(name==='review')perform(openMeetingReview);
 }
 function markTranscript() { dirtyTranscript=true; $('save-transcript').disabled=false; $('save-transcript').textContent='Save corrections'; }
@@ -929,11 +930,22 @@ function renderDetail() {
  placeActions(d);
  $('timestamp-note').hidden=!transcriptEditing;
  $('timestamp-note').textContent=d.transcript_metadata?.timestamps==='approximate chunk boundaries'?'Cloud timestamps mark approximate audio chunks. Click a time to listen.':'Consecutive speech is grouped by participant. Click a time to listen; choose Edit transcript to make corrections.';
- renderTranscript(d,busy);
- renderSpeakerLegend();renderSpeakerReview(busy);renderAttention(busy);
- $('detail-markers').hidden=!d.markers?.length; $('detail-markers').replaceChildren();
- if(d.markers?.length){$('detail-markers').append(el('h3','','Moments you marked'));const list=el('div','marker-list');renderMarkerList(list,d.markers,true);$('detail-markers').append(list);}
- $('save-transcript').disabled=!dirtyTranscript||busy;$('save-transcript').textContent='Save corrections';renderTranscriptRefresh(busy); renderSavedDraft(d); renderNotes(busy); renderTeamAnalysis(busy); renderMeetingAnalytics(busy); renderDailyAfter(d,busy);
+ renderAttention(busy);
+ $('save-transcript').disabled=!dirtyTranscript||busy;$('save-transcript').textContent='Save corrections';
+ renderMeetingTab();
+}
+// Only the open tab is built; switching tabs builds its panel (2026-12-07). A refresh used to rebuild all seven.
+function renderMeetingTab(){
+ if(!detail)return;
+ const d=detail,busy=['starting','recording','paused','stopping','processing'].includes(d.status);
+ if(meetingTab==='transcript'){
+  renderTranscript(d,busy);renderSpeakerLegend();renderSpeakerReview(busy);renderTranscriptRefresh(busy);renderSavedDraft(d);
+  $('detail-markers').hidden=!d.markers?.length;$('detail-markers').replaceChildren();
+  if(d.markers?.length){$('detail-markers').append(el('h3','','Moments you marked'));const list=el('div','marker-list');renderMarkerList(list,d.markers,true);$('detail-markers').append(list);}
+ }else if(meetingTab==='notes'||meetingTab==='outcomes')renderNotes(busy);
+ else if(meetingTab==='team')renderTeamAnalysis(busy);
+ else if(meetingTab==='analytics')renderMeetingAnalytics(busy);
+ else if(meetingTab==='daily')renderDailyAfter(d,busy);
 }
 const ACTIONS=['process','correct','summarize','recover','edit-title','generate-title','sync-calendar','followup-email','delete-meeting'];
 // One clear next step is a button; the other actions wait in the More menu.
@@ -979,9 +991,16 @@ function stampSeconds(stamp) { const [h,m,sec]=stamp.split(':').map(Number); ret
 // player bar shows the same position; elsewhere a hidden player reads the meeting's recording.
 const moment={audio:new Audio(),player:null,button:null,render:null,key:'',until:null};
 moment.audio.preload='none';
+// A listen button asks for every meeting it links; the library list is scanned once per state instead of once per button.
+let audioIndex=null;
 function hasRecording(meetingId){
  if(detail?.id===meetingId)return detail.files.includes('recording.wav');
- return !!(state?.meetings?.find(m=>m.id===meetingId)?.has_audio??itemsData?.meetings?.[meetingId]?.has_audio);
+ const meetings=state?.meetings;
+ if(meetings){
+  if(audioIndex?.meetings!==meetings)audioIndex={meetings,byId:new Map(meetings.map(m=>[m.id,!!m.has_audio]))};
+  const known=audioIndex.byId.get(meetingId);if(known!==undefined)return known;
+ }
+ return !!itemsData?.meetings?.[meetingId]?.has_audio;
 }
 function finishMoment(){ if(moment.render)moment.render(false); Object.assign(moment,{player:null,button:null,render:null,key:'',until:null}); }
 function stopMoment(){ const player=moment.player; finishMoment(); if(player&&!player.paused)player.pause(); }
@@ -1674,7 +1693,18 @@ function meetingChips(item,meetings,except) {
  return box;
 }
 // The external sources (Gmail, Chat, GitHub) behind an item, from its saved source quotes.
-function itemSources(item){const graph=itemsData.graph||{},ids=new Set(item.source_evidence||[]),evidence=(graph.source_evidence||[]).filter(e=>ids.has(e.id));return [...new Map(evidence.map(e=>[e.source_id,(graph.sources||[]).find(s=>s.id===e.source_id)])).values()].filter(Boolean);}
+// One index per payload: a row asks for its sources two or three times, and searching every source for each made that quadratic.
+let graphIndex=null;
+function graphIndexFor(data){
+ if(graphIndex?.data===data)return graphIndex;
+ const graph=data?.graph||{};
+ return graphIndex={data,evidence:new Map((graph.source_evidence||[]).map(e=>[e.id,e])),sources:new Map((graph.sources||[]).map(s=>[s.id,s]))};
+}
+function itemSources(item){
+ const index=graphIndexFor(itemsData),found=new Map();
+ for(const id of item.source_evidence||[]){const evidence=index.evidence.get(id),source=evidence&&index.sources.get(evidence.source_id);if(source)found.set(source.id,source);}
+ return [...found.values()];
+}
 function sourceLabel(source){return source.remote?.authority==='github_code'?source.remote.repository+' · code':source.remote?.authority==='github'?source.remote.repository+' #'+source.remote.number:'';}
 function itemProviders(item){return new Set([...(item.created_by==='user'?['manual']:[]),...(item.links.length?['meeting']:[]),...itemSources(item).map(s=>s.provider)]);}
 function sourceChips(item,meetings,{withMeetings=true}={}){const box=withMeetings?meetingChips(item,meetings):el('div','item-meetings');for(const source of itemSources(item))box.append(originChip(source.provider,sourceLabel(source),()=>openSource(source)));return box;}
@@ -1694,7 +1724,7 @@ function historyBlock(item,meetings) {
  }
  box.append(list); return box;
 }
-async function refreshAfterItemChange() { lastTasks=''; if(view==='projects'){ itemsData=await api('/api/items'); await loadWorkspace(); } else if(view==='tasks') await loadTasks(); else if(view==='prepare') await loadPrepare(); else if(view==='detail'&&selected) await openMeeting(selected,true); state=await api('/api/state'); renderState(); }
+async function refreshAfterItemChange() { lastTasks=''; if(view==='projects'){ itemsData=await api('/api/items?light=1'); await loadWorkspace(); } else if(view==='tasks') await loadTasks(); else if(view==='prepare') await loadPrepare(); else if(view==='detail'&&selected) await openMeeting(selected,true); state=await api('/api/state'); renderState(); }
 async function changeWithUndo(item,changes,message,undo){
  if(!validDates($('tasks')))return;
  const saved=await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes});await refreshAfterItemChange();
@@ -2036,7 +2066,7 @@ function decisionRow(item,byId) {
  row.append(el('span'),main);
  const more=el('details','task-more'),trigger=el('summary','overflow-trigger','...');trigger.setAttribute('aria-label','More decision actions');trigger.title='More decision actions';const menuActions=itemActions(item,row,{direct:true});if(item.status!=='proposed')menuActions.prepend(change);more.append(trigger,menuActions);row.append(more); return row;
 }
-async function loadTasks() { const busy=()=>itemEditing||editorDirty.keys().includes('inline-edit');if(busy())return;await ensureTaskModel();const fresh=await api('/api/items'); if(busy())return;const signature=JSON.stringify(fresh); if(signature===lastTasks) return; lastTasks=signature; itemsData=fresh; renderTasks(); refreshSourceTaskMarks(); }
+async function loadTasks() { const busy=()=>itemEditing||editorDirty.keys().includes('inline-edit');if(busy())return;await ensureTaskModel();const fresh=await api('/api/items?light=1'); if(busy())return;const signature=JSON.stringify(fresh); if(signature===lastTasks) return; lastTasks=signature; itemsData=fresh; renderTasks(); refreshSourceTaskMarks(); }
 // Source identity: every item, proposal and inbox row names where it came from.
 const SOURCES={manual:['Manual',''],meeting:['Meeting','src-meeting'],gmail:['Gmail','src-gmail'],google_chat:['Chat','src-chat'],github:['GitHub','src-github'],excerpt:['Excerpt','src-meeting'],agentmail:['AgentMail','src-gmail']};
 function originChip(provider,label,open){
@@ -2194,7 +2224,7 @@ async function loadMail(){
  if(!mailThread)emptyState($('gmail-detail'),mailThreads.length?'Choose a thread above to read it here.':'');
  if(mailTimer)clearTimeout(mailTimer);mailTimer=null;
  // While a job runs, the list updates every 2 s. Otherwise a quiet check each minute; a failed check shows no error.
- if(view==='tasks'&&workTab==='gmail')mailTimer=status.job.running||ai.running?setTimeout(()=>perform(loadMail),2000):setTimeout(()=>loadMail().catch(()=>{}),MAIL_CHECK_MS);
+ if(view==='tasks'&&workTab==='gmail'&&!document.hidden)mailTimer=status.job.running||ai.running?setTimeout(()=>perform(loadMail),2000):setTimeout(()=>loadMail().catch(()=>{}),MAIL_CHECK_MS);
 }
 const MAIL_CHECK_MS=60000,MAIL_STALE_MS=5*60000;
 function mailSyncDue(status,now){
@@ -2290,7 +2320,7 @@ async function loadChat(){
  if(chatSpace)await renderConversation(sync);else emptyState($('chat-detail'),chatSpaces.length?'Choose a conversation above to read it here.':'');
  if(chatWasRunning&&!status.job.running){lastTasks='';await loadTasks();}
  chatWasRunning=status.job.running;
- if(chatTimer)clearTimeout(chatTimer);chatTimer=null;if(status.job.running&&view==='tasks'&&workTab==='chat')chatTimer=setTimeout(()=>perform(loadChat),1500);
+ if(chatTimer)clearTimeout(chatTimer);chatTimer=null;if(status.job.running&&view==='tasks'&&workTab==='chat'&&!document.hidden)chatTimer=setTimeout(()=>perform(loadChat),1500);
 }
 const CHAT_LIST_AGE=10*60000,CHAT_QUIET_DAYS=30;
 // A direct message without activity in the last 30 days is hidden (2026-11-23); a search still finds it.
@@ -2380,7 +2410,7 @@ async function loadGitHub(){
  renderGitHubList();
  if(!ghItem)emptyState($('github-detail'),ghItems.length?'Choose an issue or a pull request above to read it here.':'');
  if(ghWasRunning&&!status.job.running){lastTasks='';await loadTasks();if(ghItem)await openGitHubItem(ghItem);}ghWasRunning=status.job.running;
- if(ghTimer)clearTimeout(ghTimer);ghTimer=null;if(status.job.running&&view==='tasks'&&workTab==='github')ghTimer=setTimeout(()=>perform(loadGitHub),1500);
+ if(ghTimer)clearTimeout(ghTimer);ghTimer=null;if(status.job.running&&view==='tasks'&&workTab==='github'&&!document.hidden)ghTimer=setTimeout(()=>perform(loadGitHub),1500);
 }
 function renderGitHubKinds(){segmentedChoice($('github-kinds'),[['all','All'],['issue','Issues'],['pull_request','PRs']],ghKind,value=>{ghKind=value;renderGitHubKinds();renderGitHubList();});}
 function renderGitHubList(){
@@ -2439,9 +2469,9 @@ async function loadRepoReports(){
  $('report-collect').disabled=!!data.job.running;$('report-cancel').hidden=!data.job.running;
  if(data.job.running||data.job.error)refreshJobs();
  $('report-job-status').textContent=data.error||data.job.error||data.job.status||'';
- if(repoReportId){const selectedId=repoReportId,meta=data.reports.find(r=>r.id===selectedId);if(repoReport?.id===selectedId&&repoReport.revision===meta?.revision){if(data.job.running&&view==='tasks'&&workTab==='github'&&ghSection==='reports')repoTimer=setTimeout(()=>perform(loadRepoReports),1500);return;}const detail=await api('/api/github/reports/detail?id='+encodeURIComponent(selectedId));if(sequence!==repoLoadSequence||selectedId!==repoReportId)return;repoReport=detail;renderRepoReport();syncRoute(true);}
+ if(repoReportId){const selectedId=repoReportId,meta=data.reports.find(r=>r.id===selectedId);if(repoReport?.id===selectedId&&repoReport.revision===meta?.revision){if(data.job.running&&view==='tasks'&&workTab==='github'&&ghSection==='reports'&&!document.hidden)repoTimer=setTimeout(()=>perform(loadRepoReports),1500);return;}const detail=await api('/api/github/reports/detail?id='+encodeURIComponent(selectedId));if(sequence!==repoLoadSequence||selectedId!==repoReportId)return;repoReport=detail;renderRepoReport();syncRoute(true);}
  else $('repo-report-detail').replaceChildren(emptyNote('Choose a repository and period to collect its changes. Collection does not send code to AI.'));
- if(data.job.running&&view==='tasks'&&workTab==='github'&&ghSection==='reports')repoTimer=setTimeout(()=>perform(loadRepoReports),1500);
+ if(data.job.running&&view==='tasks'&&workTab==='github'&&ghSection==='reports'&&!document.hidden)repoTimer=setTimeout(()=>perform(loadRepoReports),1500);
 }
 async function openRepoReport(id){const sequence=++repoLoadSequence;repoReportId=id;$('report-list').value=id;if(!id){repoReport=null;$('repo-report-detail').replaceChildren();return;}const detail=await api('/api/github/reports/detail?id='+encodeURIComponent(id));if(sequence!==repoLoadSequence||id!==repoReportId)return;repoReport=detail;renderRepoReport();syncRoute(true);}
 $('report-list').onchange=()=>perform(()=>openRepoReport($('report-list').value));
@@ -2567,9 +2597,14 @@ function meetingMatchCard(p,ev){
 }
 async function graphAction(action,body){await api('/api/work/'+action,body);await refreshAfterItemChange();}
 function renderWorkGraph(){
+ // The proposals exist only in the Inbox and the questions only in their tab; the other views paid for both on every task change (2026-12-07).
  proposalCursor=-1;
  const graph=itemsData.graph||{},today=state.task_summary?.today||new Date().toLocaleDateString('en-CA');
  const sources=Object.fromEntries((graph.sources||[]).map(s=>[s.id,s])),evidence=Object.fromEntries((graph.source_evidence||[]).map(e=>[e.id,e]));
+ if(itemKind==='task'&&managerView==='inbox')renderProposals(graph,sources,evidence,today);
+ if(workTab==='questions')renderTrackedQuestions();
+}
+function renderProposals(graph,sources,evidence,today){
  proposalFiltersEl.replaceChildren();
  for(const value of ['pending','stale','snoozed','dismissed','all']){const b=el('button',proposalFilter===value?'selected':'',value[0].toUpperCase()+value.slice(1));b.onclick=()=>{proposalFilter=value;renderTasks();};proposalFiltersEl.append(b);}
  meetingProposalListEl.replaceChildren();proposalListEl.replaceChildren();
@@ -2597,6 +2632,8 @@ function renderWorkGraph(){
   if(p.result_id)actions.append(el('span','hint','Item '+p.result_id));
   card.append(actions);proposalListEl.append(card);
  }
+}
+function renderTrackedQuestions(){
  const questions=$('work-questions');questions.replaceChildren();
  const tracked=itemsData.items.filter(i=>i.kind==='question'),open=tracked.filter(q=>q.status!=='answered'),answered=tracked.filter(q=>q.status==='answered');
  if(open.length)questions.append(el('h3','','Open tracked questions'));
@@ -2714,15 +2751,18 @@ function renderTaskFocus(today,archived){
  add.disabled=true;select.onchange=()=>{add.disabled=!select.value;};
  const controls=el('div','task-focus-row');controls.append(select,add);box.append(controls);
 }
+// The debounce keeps one render per pause in typing.
+$('task-search').oninput=()=>{clearTimeout(taskSearchTimer);taskSearchTimer=setTimeout(()=>{store('task-search',$('task-search').value);renderTasks();},200);};
 function renderManagerControls(){
  if(managerSelf&&!(state.people||[]).some(p=>p.id===managerSelf)){managerSelf='';store('manager-self','');}
  const controls=$('manager-controls');controls.replaceChildren();const person=el('select');person.setAttribute('aria-label','This is me');person.append(option('Choose who you are',''),...(state.people||[]).map(p=>option(p.name,p.id)));person.value=managerSelf;
- person.onchange=()=>{managerSelf=person.value;store('manager-self',managerSelf);renderTasks();};const label=el('label','hint manager-identity','This is me');label.append(person);label.hidden=managerView==='inbox';const identity=el('details','manager-identity-details');identity.hidden=label.hidden;identity.append(el('summary','',managerSelf?(state.people||[]).find(p=>p.id===managerSelf)?.name||'My profile':'Choose my profile'),label);const tools=$('work-tools');tools.replaceChildren();tools.hidden=itemKind!=='task';
+ person.onchange=()=>{managerSelf=person.value;store('manager-self',managerSelf);renderTasks();};const label=el('label','hint manager-identity','This is me');label.append(person);label.hidden=managerView==='inbox';const identity=el('details','manager-identity-details');identity.hidden=label.hidden;identity.append(el('summary','',managerSelf?(state.people||[]).find(p=>p.id===managerSelf)?.name||'My profile':'Choose my profile'),label);const tools=$('work-tools');tools.hidden=itemKind!=='task';
  const views=el('div','manager-views');views.setAttribute('role','group');views.setAttribute('aria-label','Task views');
  for(const [key,title] of [['inbox','Inbox'],['mine','My tasks'],['followup','Follow-up'],['all','All tasks']]){const button=btn('manager-view-button'+(managerView===key?' selected':''),title);button.setAttribute('aria-pressed',String(managerView===key));button.onclick=()=>{managerView=key;store('manager-view',key);renderTasks();};views.append(button);}controls.append(views);
- const search=el('input');search.type='search';search.placeholder='Search tasks';search.setAttribute('aria-label','Search tasks');search.value=stored('task-search')||'';search.oninput=()=>{clearTimeout(taskSearchTimer);taskSearchTimer=setTimeout(()=>{store('task-search',search.value);renderTasks();const fresh=$('work-tools')?.querySelector('input[type=search]');if(fresh){fresh.focus();fresh.setSelectionRange(fresh.value.length,fresh.value.length);}},200);};
+ // The search box is static HTML, so a background refresh cannot destroy the field someone is typing in (2026-12-07).
+ const search=$('task-search');if(search.value!==(stored('task-search')||''))search.value=stored('task-search')||'';
  // Search and the profile sit at the right of the section tabs (approved 2026-11-19); the views and the status share one row.
- tools.append(search,identity);
+ $('work-identity').replaceChildren(identity);
  const prompt=$('self-prompt'),ask=itemKind==='task'?selfPrompt(renderTasks):null;prompt.replaceChildren(...(ask?[ask]:[]));prompt.hidden=!ask;
  const filters=$('manager-person-filters');filters.replaceChildren();filters.hidden=itemKind!=='task';
  if(managerView!=='inbox'){
@@ -2792,8 +2832,26 @@ function renderBulkTasks(){
 }
 // Only the Tasks and Decisions tabs show task counts; the other tabs keep their own subtitle.
 function taskSummary(text){if(['task','decision'].includes(workTab))$('tasks-summary').textContent=text;}
+// A re-render replaces the node that had focus. The same control in the same row, or in the row that took its place, gets it back (2026-12-07).
+const FOCUSABLE='button,summary,select,input,a[href],[tabindex]';
+function captureFocus(){
+ const active=document.activeElement;if(!active||active===document.body)return null;
+ const row=active.closest?.('#task-list [data-item-id]');
+ if(row){const rows=[...$('task-list').querySelectorAll('[data-item-id]')],index=[...row.querySelectorAll(FOCUSABLE)].indexOf(active);return index<0?null:{row:row.dataset.itemId,at:rows.indexOf(row),index};}
+ const box=active.closest?.('#status-filter,#source-filter,#manager-controls,#task-bulk-bar,#task-focus');
+ if(!box)return null;const index=[...box.querySelectorAll(FOCUSABLE)].indexOf(active);return index<0?null:{box:box.id,index};
+}
+function restoreFocus(spot){
+ if(!spot)return;
+ let box=null;
+ if(spot.box)box=$(spot.box);
+ else{const list=$('task-list'),rows=list?.querySelectorAll?[...list.querySelectorAll('[data-item-id]')]:[];box=rows.find(row=>row.dataset.itemId===spot.row)||rows[Math.min(spot.at,rows.length-1)];}
+ const target=box?.querySelectorAll&&[...box.querySelectorAll(FOCUSABLE)][spot.index];
+ if(target&&target!==document.activeElement)target.focus({preventScroll:true});
+}
 function renderTasks() {
  if(itemEditing||bulkSaving)return;
+ const spot=captureFocus();
  const untitled=(itemsData.items||[]).filter(untitledTask).length;$('task-titles-open').hidden=!untitled;$('task-titles-open').textContent='Add titles · '+untitled;
  renderWorkGraph();renderManagerControls();$('manager-controls').hidden=itemKind!=='task';
  const today=state.task_summary?.today||new Date().toISOString().slice(0,10), meetings=itemsData.meetings, byId=Object.fromEntries(itemsData.items.map(item=>[item.id,item]));
@@ -2867,6 +2925,7 @@ function renderTasks() {
   if(actions.childNodes.length)box.append(actions);$('task-list').append(box);
  }}
  if(itemKind==='task')rowTarget.append(...renderTaskTree(rows,today,{select:taskSelecting||taskSelection.size>0,showProject:!project.value}));else for(const item of rows)rowTarget.append(decisionRow(item,byId));
+ restoreFocus(spot);
 }
 // My Work shows one section at a time. Tasks and Decisions share one panel; each source loads when its tab opens.
 const WORK_PANELS={task:'items-panel',decision:'items-panel',questions:'questions-panel',review:'review-queue-panel',gmail:'gmail-panel',chat:'chat-panel',github:'github-panel',agentmail:'agentmail-panel'};
@@ -3079,7 +3138,7 @@ async function loadPrepare() {
  if(!prepareScope.project){$('prepare-summary').textContent='Choose a project or a series.';return;}
  const query=prepareScope.series?{series:prepareScope.series}:{project:prepareScope.project};if(prepareScope.type)query.type=prepareScope.type;
  // The tasks of Prepare me use the My Work card, so they need the full work items.
- const [fresh,items]=await Promise.all([api('/api/prepare?'+new URLSearchParams(query)),api('/api/items')]);if(!readers.current(request)||view!=='prepare')return;prepareData=fresh;itemsData=items;
+ const [fresh,items]=await Promise.all([api('/api/prepare?'+new URLSearchParams(query)),api('/api/items?light=1')]);if(!readers.current(request)||view!=='prepare')return;prepareData=fresh;itemsData=items;
  const picker=$('prepare-type');picker.replaceChildren(option('Choose the upcoming meeting type…',''),...(state.meeting_types||[]).map(t=>option(t.label,t.id)));picker.value=prepareData.requires_type?'':prepareScope.type||prepareData.meeting_type;
  if(prepareData.requires_type){$('prepare-summary').textContent='This project contains different meeting types. Choose the upcoming meeting before preparing its agenda.';return;}
  renderPrepare(prepareData);
@@ -4224,7 +4283,7 @@ function evidenceList(r){
   const ref=e.source_ref||{},links=el('div','action-group');row.append(links);
   if(ref.meeting_id&&ref.timestamp)links.append(listenButton(ref.meeting_id,stampSeconds(ref.timestamp),{label:'',className:'chip-listen',title:'Play from '+ref.timestamp}));
   if(ref.url&&/^https:\/\/github\.com\//.test(ref.url)){const open=el('a','quiet small-action button-link','Open on GitHub ');open.append(icon('external'));open.href=ref.url;open.target='_blank';open.rel='noopener noreferrer';links.append(open);}
-  if(ref.item_id)links.append(actionBtn('quiet small-action','Open the work item',async()=>{const item=(await api('/api/items')).items.find(i=>i.id===ref.item_id);if(!item){toast('This work item no longer exists');return;}if(item.kind==='task')return openTaskPanel(item.id);show('tasks');lastTasks='';await loadTasks();showWorkTab(item.kind==='question'?'questions':item.kind);}));
+  if(ref.item_id)links.append(actionBtn('quiet small-action','Open the work item',async()=>{let item=null;try{item=(await api('/api/items/'+ref.item_id)).item;}catch{toast('This work item no longer exists');return;}if(!item){toast('This work item no longer exists');return;}if(item.kind==='task')return openTaskPanel(item.id);show('tasks');lastTasks='';await loadTasks();showWorkTab(item.kind==='question'?'questions':item.kind);}));
   box.append(row);
  }
  return box;
@@ -4364,9 +4423,9 @@ $('team-add').onclick=()=>openTeamDialog('join');
 $('team-project').onchange=renderTeam;
 for(const b of $('team-tabs').querySelectorAll('button'))b.onclick=()=>perform(()=>openTeam(b.dataset.teamTab));
 $('open-team').onclick=()=>perform(()=>openTeam('attention'));
-$('open-projects').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;show('projects');itemsData=await api('/api/items');await loadWorkspace();});
+$('open-projects').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;show('projects');itemsData=await api('/api/items?light=1');await loadWorkspace();});
 $('workspace-project').onchange=()=>perform(async()=>{if(!(await leaveEdits())){$('workspace-project').value=workspaceData?.project_id||'';return;}await loadWorkspace();});
-$('workspace-refresh').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;itemsData=await api('/api/items');await loadWorkspace();});
+$('workspace-refresh').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;itemsData=await api('/api/items?light=1');await loadWorkspace();});
 function askProject(){return new Promise(resolve=>{const dialog=$('project-dialog');$('project-name').value='';$('project-goal').value='';$('project-color').value=PROJECT_PALETTE[projectList().length%PROJECT_PALETTE.length];dialog.returnValue='';dialog.onclose=()=>{resolve(dialog.returnValue==='ok'&&$('project-name').value.trim()?{name:$('project-name').value.trim(),goal:$('project-goal').value.trim(),color:$('project-color').value}:null);};dialog.showModal();$('project-name').focus();});}
 // One way to create a project, from Projects and from Settings → Projects.
 async function createProject(){const spec=await askProject();if(!spec)return null;const created=await api('/api/projects/create',spec);state.projects=created.projects;lastProjects='';syncProjects();return created;}
@@ -4860,14 +4919,22 @@ function taskEditUndo(item,changes){
  return undo;
 }
 function hierarchyTasks(data=itemsData){return (data.items||[]).filter(t=>t.kind==='task'&&t.acceptance_state!=='proposed'&&!t.dismissed);}
+// One pass per payload: the badge used to filter the whole task list three times for every row.
+let hierarchyIndex=null;
+function hierarchyIndexFor(data=itemsData){
+ if(hierarchyIndex?.data===data)return hierarchyIndex;
+ const tasks=hierarchyTasks(data),children=new Map();
+ for(const task of tasks)if(task.parent_task_id){if(!children.has(task.parent_task_id))children.set(task.parent_task_id,[]);children.get(task.parent_task_id).push(task);}
+ return hierarchyIndex={data,byId:new Map(tasks.map(t=>[t.id,t])),children};
+}
 function taskHierarchyBadge(item){
- const tasks=hierarchyTasks(),parent=tasks.find(t=>t.id===item.parent_task_id),children=tasks.filter(t=>t.parent_task_id===item.id);
+ const index=hierarchyIndexFor(),parent=item.parent_task_id&&index.byId.get(item.parent_task_id),children=index.children.get(item.id)||[];
  if(parent)return btn('quiet small-action task-parent-link','↳ '+parent.text,()=>perform(()=>openTaskPanel(parent.id)));
  if(children.length)return btn('quiet small-action task-parent-link',children.filter(t=>AtlantaTasks.workflow(t)==='done').length+' / '+children.length+' subtasks done',()=>perform(()=>openTaskPanel(item.id)));
  return null;
 }
 async function openTaskHierarchy({parentId=null,childIds=[]}={}){
- if(!(await leaveEdits()))return;const data=await api('/api/items'),tasks=hierarchyTasks(data),byId=new Map(tasks.map(t=>[t.id,t]));
+ if(!(await leaveEdits()))return;const data=await api('/api/items?light=1'),tasks=hierarchyTasks(data),byId=new Map(tasks.map(t=>[t.id,t]));
  const dialog=$('task-hierarchy-dialog'),body=$('task-hierarchy-body');body.replaceChildren();let pending=null;
  const root=parentId&&byId.get(parentId);if(parentId&&!root)throw new Error('This main task is no longer available');
  $('task-hierarchy-title').textContent=root?'Add existing subtasks':'Choose a main task';
@@ -4912,20 +4979,38 @@ function taskHierarchySection(item,data,editing,dialog){
  return box;
 }
 const taskTreeCollapsed=new Set();
+// A row is rebuilt only when something it shows changed (2026-12-07): the item itself, or what it reads from the library.
+// A card is about 150 elements with a handler on every control, and one change used to rebuild all of them.
+const rowCache=new Map();
+function rowSignature(item,today,options,projects){
+ const meetings=itemsData.meetings||{},index=hierarchyIndexFor(),parent=item.parent_task_id&&index.byId.get(item.parent_task_id),children=index.children.get(item.id)||[];
+ return JSON.stringify([item,today,options,projects,(item.links||[]).map(link=>meetings[link.meeting_id]||null),itemSources(item),
+  (item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)||null),taskCoAssignees(item),taskSelection.has(item.id),
+  parent?parent.text:null,children.length,children.filter(task=>AtlantaTasks.workflow(task)==='done').length]);
+}
+function cachedTaskRow(item,today,options,projects){
+ const signature=rowSignature(item,today,options,projects),hit=rowCache.get(item.id);
+ if(hit&&hit.signature===signature)return hit.node;
+ const node=globalTaskRow(item,today,options);rowCache.set(item.id,{signature,node});return node;
+}
 function renderTaskTree(rows,today,options){
- const result=[],ids=new Set(rows.map(t=>t.id)),childrenByParent=new Map(),allByParent=new Map();
+ const result=[],ids=new Set(rows.map(t=>t.id)),childrenByParent=new Map(),allByParent=new Map(),projects=JSON.stringify(projectList().map(p=>[p.id,p.name,p.color,p.archived]));
  for(const item of rows){if(item.parent_task_id){const children=childrenByParent.get(item.parent_task_id)||[];children.push(item);childrenByParent.set(item.parent_task_id,children);}}
  for(const item of hierarchyTasks()){if(item.parent_task_id){const children=allByParent.get(item.parent_task_id)||[];children.push(item);allByParent.set(item.parent_task_id,children);}}
  for(const item of rows){if(item.parent_task_id&&ids.has(item.parent_task_id))continue;
-  const children=childrenByParent.get(item.id)||[],card=globalTaskRow(item,today,options);if(!children.length){result.push(card);continue;}
+  const children=childrenByParent.get(item.id)||[],card=cachedTaskRow(item,today,options,projects);if(!children.length){result.push(card);continue;}
   // The subtasks open inside the card of their main task; the chip shows the progress and folds them.
   const all=allByParent.get(item.id)||children,done=all.filter(t=>AtlantaTasks.workflow(t)==='done').length;
   const nested=el('div','task-subtasks'),toggle=btn('quiet task-subtask-toggle','');toggle.append(icon('next'),el('span','',done+'/'+Math.max(all.length,children.length)+' subtasks'));
   const show=open=>{nested.hidden=!open;toggle.setAttribute('aria-expanded',String(open));toggle.classList.toggle('open',open);};
   toggle.onclick=()=>{const open=nested.hidden;if(open)taskTreeCollapsed.delete(item.id);else taskTreeCollapsed.add(item.id);show(open);};show(!taskTreeCollapsed.has(item.id));
-  card.querySelector('.task-parent-link')?.replaceWith(toggle);if(!toggle.isConnected)card.querySelector('.task-tile-tags').append(toggle);
-  for(const child of children)nested.append(globalTaskRow(child,today,{...options,nested:true}));card.querySelector('.tracked-main').append(nested);result.push(card);
- }return result;
+  // A reused card still holds the fold and the subtask rows of the last render; both are replaced.
+  card.querySelector('.task-subtasks')?.remove();
+  card.querySelector('.task-parent-link,.task-subtask-toggle')?.replaceWith(toggle);if(!toggle.isConnected)card.querySelector('.task-tile-tags').append(toggle);
+  for(const child of children)nested.append(cachedTaskRow(child,today,{...options,nested:true},projects));card.querySelector('.tracked-main').append(nested);result.push(card);
+ }
+ for(const id of rowCache.keys())if(!ids.has(id))rowCache.delete(id);
+ return result;
 }
 
 // The task form layout (approved 2026-11-20): a head with the project, the task ID and a close mark; the content on
@@ -4945,7 +5030,10 @@ function taskTabs(defs){
 }
 function taskFormClose(onclick){const mark=btn('quiet icon-action task-panel-close','',onclick,'Close');mark.setAttribute('aria-label','Close');mark.append(icon('close'));return mark;}
 async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
- const sequence=++taskPanelSequence;const data=await api('/api/items');if(sequence!==taskPanelSequence)return;itemsData=data;const item=data.items.find(i=>i.id===id);if(!item)throw new Error('This task is no longer available.');
+ // The editor reads one item in full; the list keeps its light rows and this copy is merged into them.
+ const sequence=++taskPanelSequence;const fresh=await api('/api/items/'+id);if(sequence!==taskPanelSequence)return;
+ const item=fresh.item;if(!item)throw new Error('This task is no longer available.');
+ itemsData??={items:[],meetings:{},graph:{}};const at=(itemsData.items||[]).findIndex(row=>row.id===id);if(at<0)itemsData.items.push(item);else itemsData.items[at]=item;
  const dialog=$('task-panel'),box=$('task-panel-body');
  // The Project field names the current projects, so the editor shows them in one place.
  const currentProjects=(item.effective_project_ids||[]).map(key=>projectList().find(p=>p.id===key)?.name||'Removed project');
@@ -5031,12 +5119,12 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
    await improveWithAI(()=>({text:area.value,details:details.value,completion_criteria:criterion.value}),goal?'Project goal: '+goal:'',result=>{area.value=result.text||area.value;details.value=result.details||details.value;criterion.value=result.completion_criteria||criterion.value;dirty();sectionNotes();area.focus();},improve,()=>dialog.open);});
   improveRow.append(improve,el('span','hint','Suggests sharper wording; you review it before saving.'));}
  const describe=el('div','task-describe');describe.append(label('Description',details),improveRow);
- const hierarchy=typeof taskHierarchySection==='function'?taskHierarchySection(item,data,()=>editing,dialog):null,children=hierarchyTasks(data).filter(t=>t.parent_task_id===item.id);
+ const hierarchy=typeof taskHierarchySection==='function'?taskHierarchySection(item,itemsData,()=>editing,dialog):null,children=hierarchyTasks(itemsData).filter(t=>t.parent_task_id===item.id);
  const tabs=taskTabs([['details','Details',[describe,label('Expected result',criterion),progress,sourcesSection]],...(hierarchy?.childNodes.length?[['subtasks','Subtasks',[hierarchy]]]:[]),['history','History & activity',[historySection]]]);
  if(children.length)tabs.count('subtasks',children.filter(t=>AtlantaTasks.workflow(t)==='done').length+'/'+children.length);
  box.append(taskFormLayout([label('Title',area),tabs.bar,...tabs.panels],[core,el('p','hint','Assigning an owner is saved locally. Atlanta does not send a message or assume the person accepted.'),peopleSection]),footer);
  sectionNotes();
- const sources=el('section','note-section');sources.append(el('h3','','Sources'),sourceChips(item,data.meetings),evidenceBlock(item,data.meetings));for(const edge of data.graph?.relationships||[]){if(!['derives_from','implements'].includes(edge.kind)||edge.from_id!==item.id)continue;const origin=data.items.find(q=>q.id===edge.to_id)||data.derived_sources?.[edge.to_id];if(!origin||!['question','decision'].includes(origin.kind))continue;sources.append(btn('quiet small-action',(origin.kind==='decision'?'Decision: ':'Question: ')+origin.text,()=>perform(async()=>{if(!(await leaveEdits()))return;dialog.close();const createdFrom=(item.history||[]).find(event=>event.event==='created_from_decision'&&event.decision_id===origin.id);const meetingId=createdFrom?.meeting_id||origin.origin?.meeting_id||origin.links?.at(-1)?.meeting_id;if(meetingId&&data.meetings[meetingId]){if(origin.kind==='decision')await openMeetingDecision(origin,meetingId);else await openMeetingQuestion(origin);}else{show('tasks');lastTasks='';await loadTasks();showWorkTab(origin.kind==='question'?'questions':'task');toast('The saved source is kept; its meeting is no longer available.');}})));}const from=el('select');from.setAttribute('aria-label','Evidence channel');from.append(option('Meeting / transcript','meeting'),option('Gmail','gmail'),option('Chat','chat'),option('GitHub','github'));const attach=btn('secondary','Link another source');attach.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before selecting another source.');taskEvidenceTarget={id:item.id,text:item.text};renderTaskEvidenceContext();dialog.close();if(from.value==='meeting')await openConversations();else{show('tasks');lastTasks='';await loadTasks();showWorkTab(from.value);}});sources.append(from,attach);sourcesSection.append(sources);
+ const sources=el('section','note-section');sources.append(el('h3','','Sources'),sourceChips(item,itemsData.meetings),evidenceBlock(item,itemsData.meetings));for(const edge of itemsData.graph?.relationships||[]){if(!['derives_from','implements'].includes(edge.kind)||edge.from_id!==item.id)continue;const origin=itemsData.items.find(q=>q.id===edge.to_id)||itemsData.derived_sources?.[edge.to_id];if(!origin||!['question','decision'].includes(origin.kind))continue;sources.append(btn('quiet small-action',(origin.kind==='decision'?'Decision: ':'Question: ')+origin.text,()=>perform(async()=>{if(!(await leaveEdits()))return;dialog.close();const createdFrom=(item.history||[]).find(event=>event.event==='created_from_decision'&&event.decision_id===origin.id);const meetingId=createdFrom?.meeting_id||origin.origin?.meeting_id||origin.links?.at(-1)?.meeting_id;if(meetingId&&itemsData.meetings[meetingId]){if(origin.kind==='decision')await openMeetingDecision(origin,meetingId);else await openMeetingQuestion(origin);}else{show('tasks');lastTasks='';await loadTasks();showWorkTab(origin.kind==='question'?'questions':'task');toast('The saved source is kept; its meeting is no longer available.');}})));}const from=el('select');from.setAttribute('aria-label','Evidence channel');from.append(option('Meeting / transcript','meeting'),option('Gmail','gmail'),option('Chat','chat'),option('GitHub','github'));const attach=btn('secondary','Link another source');attach.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before selecting another source.');taskEvidenceTarget={id:item.id,text:item.text};renderTaskEvidenceContext();dialog.close();if(from.value==='meeting')await openConversations();else{show('tasks');lastTasks='';await loadTasks();showWorkTab(from.value);}});sources.append(from,attach);sourcesSection.append(sources);
  const github=el('section','note-section'),createIssue=el('button','secondary','Create GitHub issue'),linkIssue=el('button','secondary','Link existing issue / PR');createIssue.type=linkIssue.type='button';createIssue.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before preparing an issue.');await openDraft({kind:'item',id:item.id},'issue');});linkIssue.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before linking an issue.');await openLink({kind:'item',id:item.id});});const linkedActions=githubActions({kind:'item',id:item.id});github.append(el('h3','','GitHub'));if(item.acceptance_state==='proposed')github.append(el('p','hint','Accept this task before creating or linking a GitHub issue.'));else github.append(createIssue,linkIssue,linkedActions);
  const destinations=[...new Set((item.effective_project_ids||[]).flatMap(key=>projectList().find(p=>p.id===key)?.repositories||[]))];if(destinations.length){const repository=el('select');repository.setAttribute('aria-label','Repository readiness');repository.append(...destinations.map(name=>option(name,name)));const readiness=btn('quiet','Check repository access'),result=el('p','hint','Read access and issue publication permissions are separate.');readiness.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits first.');readiness.disabled=true;try{const value=await api('/api/items/'+item.id+'/readiness',{repository:repository.value});if(dialog.open&&sequence===taskPanelSequence)result.textContent=value.repository+' · '+value.account+' · '+(value.archived?'Archived or disabled':!value.issues_enabled?'Issues disabled':value.message);}finally{readiness.disabled=false;}});github.append(repository,readiness,result);}sourcesSection.append(github);
  const links=(itemsData.github_links||[]).filter(link=>link.resource.kind==='item'&&link.resource.id===item.id).length,records=(item.source_evidence||[]).length;
@@ -5046,7 +5134,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   itemsData.github_links=[...(itemsData.github_links||[]).filter(link=>link.resource.kind!=='item'||link.resource.id!==id),...links];const fresh=githubActions({kind:'item',id},links);linkedActions.replaceChildren(...fresh.childNodes);
   [...linkedActions.querySelectorAll('button')].filter(button=>button.textContent==='Check in GitHub').forEach((button,index)=>{button.onclick=()=>perform(async()=>{button.disabled=true;try{const progress=await api('/api/items/'+id+'/github-progress',{link_id:links[index].id});if(options.alive())renderTaskProgress(timeline,progress,item,options);}finally{button.disabled=false;}});});
  }};
- api('/api/items/'+id+'/progress').then(progress=>{if(options.alive()){renderTaskProgress(timeline,progress,item,options);tabs.count('history',String(timeline.querySelectorAll('.task-timeline-event').length||''));if(focusTimeline&&!editing)tabs.show('history');}}).catch(error=>{if(options.alive()){timeline.replaceChildren(el('p','notice','Timeline unavailable. '+error.message),historyBlock(item,data.meetings));}});if(focusUpdate){update.focus();update.scrollIntoView({block:'center'});}
+ api('/api/items/'+id+'/progress').then(progress=>{if(options.alive()){renderTaskProgress(timeline,progress,item,options);tabs.count('history',String(timeline.querySelectorAll('.task-timeline-event').length||''));if(focusTimeline&&!editing)tabs.show('history');}}).catch(error=>{if(options.alive()){timeline.replaceChildren(el('p','notice','Timeline unavailable. '+error.message),historyBlock(item,itemsData.meetings));}});if(focusUpdate){update.focus();update.scrollIntoView({block:'center'});}
 }
 
 // Native close and recovery get only a dirty bit and heartbeat, never editor contents.
@@ -5120,7 +5208,8 @@ $('followup-save').onclick=()=>perform(async()=>{
 });
 // A confirmed AgentMail send or a saved Gmail draft marks the task.
 function emailMark(item){
- const sent=(item.history||[]).findLast(event=>event.event==='email_sent'&&event.email);
+ // A light list row carries the last sent email; the editor's full item still has the history to scan.
+ const sent=item.email_sent!==undefined?item.email_sent:(item.history||[]).findLast(event=>event.event==='email_sent'&&event.email);
  const draft=item.email_draft;if(!sent&&!draft)return null;
  const mark=el('span','email-mark task-link-icon');
  const recipients=(sent?.email||draft).to||[];

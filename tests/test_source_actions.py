@@ -63,7 +63,7 @@ class SourcePollingTests(unittest.TestCase):
         setup=r'''
 const assert=require('node:assert/strict');
 let ghAccount='1',ghItem=0,ghTimer=null,ghWasRunning=false,ghFilter='all',ghItems=[],ghState={},lastTasks='';
-const ghAutoSynced=new Set();const view='tasks',workTab='github',scheduled=[];
+const ghAutoSynced=new Set();const view='tasks',workTab='github',scheduled=[];const document={hidden:false};
 const nodes=new Map();function $(id){if(!nodes.has(id))nodes.set(id,{value:'',replaceChildren(){}});return nodes.get(id);}
 const status={connection:{connected:true,account_id:'1',login:'synthetic'},job:{running:true,status:'syncing'},cached_accounts:[]};
 async function api(path){return path==='/api/github'?status:{items:[],state:{last_sync:1}};}
@@ -73,6 +73,10 @@ function option(){return {};} function setTimeout(fn,delay){scheduled.push({fn,d
 '''
         check="\nloadGitHub().then(()=>{assert.equal(scheduled.length,1);assert.equal(scheduled[0].delay,1500);}).catch(e=>{console.error(e);process.exitCode=1;});"
         result=subprocess.run(['node','-e',setup+function+check],capture_output=True,text=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
+        # A hidden window waits for the next event instead of polling (2026-12-07).
+        hidden=setup.replace('const document={hidden:false}','const document={hidden:true}')+"\nloadGitHub().then(()=>{assert.equal(scheduled.length,0);}).catch(e=>{console.error(e);process.exitCode=1;});"
+        result=subprocess.run(['node','-e',hidden+function],capture_output=True,text=True,timeout=10)
         self.assertEqual(result.returncode,0,result.stderr)
         for payload in ["{items:[{issue_id:1,repository:'synthetic/repository'}],state:{count:1,complete:false}}", "{items:[],state:{}}"]:
             paused=setup.replace("running:true,status:'syncing'", "running:false,status:'paused for recording or processing'")

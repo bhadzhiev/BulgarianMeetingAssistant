@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('nod
 const app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // A source with a task shows a green task mark in its row; the mark opens the task, the row still opens the source.
-const code=slice('function itemSources(','\n')+'\n'+slice('let sourceTaskData=','// The marks follow the tasks');
+const code=slice('let graphIndex=null;','function itemProviders(')+'\n'+slice('let sourceTaskData=','// The marks follow the tasks');
 const opened=[],c=vm.createContext({itemsData:null,perform:fn=>fn(),openTaskPanel:id=>opened.push(id),
  icon:()=>({kind:'icon'}),el:(tag,cls,text)=>{const n={tag,className:cls||'',textContent:text||'',children:[],attrs:{},append(...k){n.children.push(...k);},setAttribute(k,v){n.attrs[k]=v;}};return n;}});
 vm.runInContext(code+';this.sourceTasks=sourceTasks;this.sourceTaskMark=sourceTaskMark;this.sourceTitle=sourceTitle;',c);

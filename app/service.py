@@ -390,7 +390,9 @@ class MeetingService:
                 live = self.live_sessions.get(self.active)
                 active['live'] = live.snapshot() if live else None
                 active['markers'] = read_json(self.library.directory(self.active) / 'markers.json', [])
-            return dict(meetings=[dict(m, has_audio=self._has_audio(m['id'])) for m in self.library.list()], active=active, google=self.google.status(),
+            # The settings a meeting was recorded with stay in its own file; the list only needs what a row shows.
+            meetings = [{**{key: value for key, value in m.items() if key != 'settings'}, 'has_audio': self._has_audio(m['id'])} for m in self.library.list()]
+            return dict(meetings=meetings, active=active, google=self.google.status(),
                 capture_setup=self.capture_setup.public(), storage_errors=self.metadata_errors(), settings_error=self.settings_error, desktop_mode=self.desktop_mode, diarization=diarization.availability(), parakeet=parakeet.availability(), parakeet_sherpa=parakeet_sherpa.availability(),
                 speakers=self.library.speakers(), people_migration=self.library.people_migration, voices=dict(self.voice_job), people=self.people.list(), meeting_types=meeting_types.public(self.templates.list()), trackers=self.library.trackers(), task_summary=self.task_summary(), projects=self.projects.data,
                 settings=self.settings, elevenlabs_api_key_configured=bool(self.elevenlabs_api_key), elevenlabs_key_error=self.elevenlabs_key_error, api_key_configured=bool(self.api_key), **self.local_ai_key_status(), devices=inputs, readiness=self.readiness(),
@@ -2063,7 +2065,7 @@ class MeetingService:
 
     def project_workspace(self, project_id=''):
         with self.lock, self.items.lock, self.projects.lock:
-            data = self.item_list()
+            data = self.item_list(light=True)
             projects = self.projects.data['projects']
             if project_id not in ('', '__none__') and not self.projects.get('projects', project_id):
                 raise ValueError('This project no longer exists. Reload and try again.')
@@ -2717,7 +2719,28 @@ class MeetingService:
                 if p.get('origin') == 'meeting_match' and p.get('state') == 'pending'
                 and isinstance(p.get('match'), dict) and isinstance(p.get('match', {}).get('own_item'), str)}
 
-    def item_list(self):
+    # The store's own bookkeeping: idempotency of a creation, who owns a field, the schema version. No screen reads them.
+    LIST_HIDDEN_FIELDS = ('creation_payload', 'creation_request', 'field_authority', 'task_model_version')
+
+    @staticmethod
+    def _last_update(item):
+        updates = [event for event in item.get('history', []) if event.get('event') == 'progress_update' and event.get('text')]
+        return max(updates, key=lambda event: event.get('at') or '') if updates else None
+
+    @staticmethod
+    def _completed_at(item):
+        def reached_done(value):
+            return isinstance(value, list) and len(value) > 1 and value[1] == 'done'
+        for event in reversed(item.get('history', [])):
+            changes = event.get('changes') or {}
+            if reached_done(changes.get('workflow_state')) or reached_done(changes.get('status')):
+                return event.get('at') or item.get('created') or ''
+        return item.get('created') or ''
+
+    def item_list(self, light: bool = False):
+        """Every visible work item. light drops what a list never shows: the history and the evidence snapshots
+        (a card needs only the last update and the completion time) and the graph's activity and source bodies.
+        The editor reads one item in full through item_detail."""
         with self.lock, self.items.lock:
             self._refresh_items()
             self._migrate_link_reviews()
@@ -2731,10 +2754,23 @@ class MeetingService:
             # not deleted: decisions are text in the notes. Turning the setting on shows them again.
             manual = not self.meeting_task_ai()
             matched = self._matched_proposal_items()
-            rows = [dict(item, effective_project_ids=self.effective_project_ids(item, meetings), review_state=review_state(item,sources))
-                    for item in self.items.items.values()
-                    if not (manual and (item.get('acceptance_state') == 'proposed' or item['kind'] == 'decision'))
-                    and not (item.get('acceptance_state') == 'proposed' and item['id'] in matched)]
+            rows = []
+            for item in self.items.items.values():
+                if (manual and (item.get('acceptance_state') == 'proposed' or item['kind'] == 'decision')) or (item.get('acceptance_state') == 'proposed' and item['id'] in matched):
+                    continue
+                row = {key: value for key, value in item.items() if key not in self.LIST_HIDDEN_FIELDS}
+                row['effective_project_ids'] = self.effective_project_ids(item, meetings)
+                row['review_state'] = review_state(item, sources)
+                if light:
+                    row['last_update'] = self._last_update(item)
+                    row['completed_at'] = self._completed_at(item)
+                    row['email_sent'] = next((event['email'] for event in reversed(item.get('history', []))
+                                              if event.get('event') == 'email_sent' and event.get('email')), None)
+                    row.pop('history', None)
+                    # A question card shows its evidence quotes; a task or decision card does not.
+                    if item['kind'] != 'question':
+                        row.pop('evidence', None)
+                rows.append(row)
             graph = WorkGraph(self.items).snapshot()
             visible_ids = {item['id'] for item in rows}
             derived_sources = {edge['to_id']: copy.deepcopy(self.items.items[edge['to_id']]) for edge in graph['relationships']
@@ -2742,9 +2778,12 @@ class MeetingService:
             if manual:
                 graph['proposals'] = [p for p in graph['proposals'] if p.get('origin') != 'meeting_match']
             conversations = {source['id'] for source in graph['sources'] if source.get('remote',{}).get('authority')=='conversation'}
-            # Pinned conversation bodies are fetched on demand, not with every My Work refresh.
+            # Pinned conversation bodies are fetched on demand, not with every My Work refresh. A light list
+            # carries no source body at all; the reader fetches the message it opens.
             for revision in graph['source_revisions']:
-                if revision['source_id'] in conversations:revision.pop('text',None)
+                if light or revision['source_id'] in conversations:revision.pop('text',None)
+            if light:
+                graph.pop('activity', None)
             # The list needs state, not every cached remote comment; cards load activity on demand.
             github_rows=self.github_links.all()
             for link in github_rows:
@@ -2753,6 +2792,16 @@ class MeetingService:
             # Tasks wait in For review as proposals; decisions keep the link review until they have proposals too.
             return dict(items=rows, derived_sources=derived_sources, pending=[entry for entry in self.pending_links() if entry['kind'] == 'decision' and not manual], meetings=meetings, graph=graph, github_links=github_rows,
                         meeting_questions=self.meeting_questions(meetings))
+
+    def item_detail(self, item_id):
+        """One item in full, for the editor: history, evidence and the store's own fields included."""
+        with self.lock, self.items.lock:
+            self._refresh_items()
+            item = self.items.items.get(item_id)
+            if not item:
+                raise FileNotFoundError('This item is no longer available.')
+            meetings = self._meeting_refs()
+            return dict(item=dict(item, effective_project_ids=self.effective_project_ids(item, meetings), review_state=review_state(item, self.review_sources())))
 
     def meeting_questions(self, meetings):
         """The questions in the notes of every meeting, newest first. A question asked again shows once, with its

@@ -2738,8 +2738,8 @@ class MeetingService:
         return item.get('created') or ''
 
     def item_list(self, light: bool = False):
-        """Every visible work item. light drops what a list never shows: the history and the evidence snapshots
-        (a card needs only the last update and the completion time) and the graph's activity and source bodies.
+        """Every visible work item. light drops what a list never shows: a task's history and evidence snapshots
+        (its card needs only the last update and the completion time) and the graph's activity and source bodies.
         The editor reads one item in full through item_detail."""
         with self.lock, self.items.lock:
             self._refresh_items()
@@ -2764,11 +2764,14 @@ class MeetingService:
                 if light:
                     row['last_update'] = self._last_update(item)
                     row['completed_at'] = self._completed_at(item)
-                    row['email_sent'] = next((event['email'] for event in reversed(item.get('history', []))
+                    # Same shape as the history event, so the card's email mark reads both the same way.
+                    row['email_sent'] = next(({'at': event.get('at'), 'email': event['email']}
+                                              for event in reversed(item.get('history', []))
                                               if event.get('event') == 'email_sent' and event.get('email')), None)
-                    row.pop('history', None)
-                    # A question card shows its evidence quotes; a task or decision card does not.
-                    if item['kind'] != 'question':
+                    # Only the compact task card drops these. Decision and question cards show their
+                    # History and Saved quotes in the list, and there are few of them.
+                    if item['kind'] == 'task':
+                        row.pop('history', None)
                         row.pop('evidence', None)
                 rows.append(row)
             graph = WorkGraph(self.items).snapshot()

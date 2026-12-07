@@ -53,9 +53,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   `task-model.js` (`AtlantaTasks`: pure view/filter logic, unit-tested from JS),
   `ux.js`/`forms.js`/`status.js` helpers. Components are helper functions (`btn`, `actionBtn`,
   `el`, `statusBadge`, `originChip`, `segmentedChoice`), not classes. State flows:
-  `loadTasks()` → `/api/items?light=1` → `itemsData` → `renderTasks()`. A light list row has no history or
-  evidence snapshots (only `last_update`, `completed_at` and `email_sent`); the task editor reads one item in
-  full from `/api/items/<id>`. `renderTasks()` re-renders the list on every change and reuses a row while
+  `loadTasks()` → `/api/items?light=1` → `itemsData` → `renderTasks()`. A light task row has no history or
+  evidence snapshots (only `last_update`, `completed_at` and `email_sent`); decision and question rows keep
+  them for their cards. The task editor reads one item in full from `/api/items/<id>`. `renderTasks()` re-renders the list on every change and reuses a row while
   nothing it shows changed.
 - `desktop/` — Tauri shell; `native/SystemAudio.swift` compiled by `build_native.sh`.
 - `models/` — ggml Whisper binaries (multi-GB, downloaded on first use, not in git).

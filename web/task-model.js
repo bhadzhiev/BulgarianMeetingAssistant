@@ -1,11 +1,14 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.AtlantaTasks=api;})(globalThis,()=>{
  const STATES={todo:'To do',in_progress:'In progress',waiting:'Waiting',done:'Done',cancelled:'Cancelled'};
  const workflow=item=>item.workflow_state||(item.status==='done'?'done':'todo');
+ // The same person and the same search for every row of one render: keep their derived values until the inputs change.
+ let identity={people:null,self:null,names:[]},needle={text:null,value:''};
  function inView(item,view,{self='',people=[],today='',search='',proposalFilter='pending'}={}){
-  if(search&&![item.text,item.details,item.owner].join(' ').toLowerCase().includes(search.toLowerCase()))return false;
+  if(search){if(needle.text!==search)needle={text:search,value:search.toLowerCase()};if(![item.text,item.details,item.owner].join(' ').toLowerCase().includes(needle.value))return false;}
   const proposed=item.acceptance_state==='proposed';if(view==='inbox')return proposalFilter!=='stale'&&proposed&&(proposalFilter==='all'||(proposalFilter==='dismissed'?!!item.dismissed:!item.dismissed&&(proposalFilter==='snoozed'?item.snoozed_until>today:!item.snoozed_until||item.snoozed_until<=today)));
   if(proposed)return false;
-  const me=people.find(p=>p.id===self),names=me?[me.name,...(me.aliases||[])].map(n=>n.toLowerCase()):[];
+  if(identity.people!==people||identity.self!==self){const me=people.find(p=>p.id===self);identity={people,self,names:me?[me.name,...(me.aliases||[])].map(n=>n.toLowerCase()):[]};}
+  const names=identity.names;
   // My tasks include shared tasks: a person who works on a task sees it, not only the accountable owner (2026-11-23).
   const mine=!!self&&(item.owner_person_id===self||(item.assignee_person_ids||[]).includes(self)||!!item.manual?.includes('owner')&&names.includes((item.owner||'').toLowerCase()));
   if(view==='mine')return mine;
@@ -19,6 +22,8 @@
   return !ids.length||ids.some(id=>!archived.has(id));
  };
  function completedAt(item){
+  // A light list row carries the answer; the editor's full item still has the history to scan.
+  if(item.completed_at!==undefined)return item.completed_at;
   const event=[...(item.history||[])].reverse().find(entry=>entry.changes?.workflow_state?.[1]==='done'||entry.changes?.status?.[1]==='done');
   return event?.at||item.created||'';
  }
@@ -37,7 +42,10 @@
   return items.filter(item=>item.due_date&&item.due_date<=horizon)
    .sort((a,b)=>a.due_date.localeCompare(b.due_date)||(priority[a.priority]??2)-(priority[b.priority]??2)||a.id.localeCompare(b.id));
  }
- function lastUpdate(item){return [...(item.history||[])].reverse().filter(e=>e.event==='progress_update'&&e.text).sort((a,b)=>(b.at||'').localeCompare(a.at||''))[0]||null;}
+ function lastUpdate(item){
+  if('last_update' in item)return item.last_update;
+  return [...(item.history||[])].reverse().filter(e=>e.event==='progress_update'&&e.text).sort((a,b)=>(b.at||'').localeCompare(a.at||''))[0]||null;
+ }
  // A deadline said in words that names a clear date: one click applies it as the due date.
  const MONTHS={януари:0,февруари:1,март:2,април:3,май:4,юни:5,юли:6,август:7,септември:8,октомври:9,ноември:10,декември:11};
  const WEEKDAYS={понеделник:1,вторник:2,сряда:3,четвъртък:4,петък:5,събота:6,неделя:0};

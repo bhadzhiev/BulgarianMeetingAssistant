@@ -68,7 +68,7 @@ async function testSendConfirmation() {
         error: message => errors.push(message),
         api: async (url, body) => {
             calls.push([url, body]);
-            return url === '/api/items' ? {items: []} : {ai_available: false};
+            return url.startsWith('/api/items') ? {items: []} : {ai_available: false};
         },
         openManualTask: (_id, options) => {
             assert.equal(options.source.provider, 'agentmail');
@@ -96,7 +96,7 @@ async function testSendConfirmation() {
     await loading;
     await capture;
     assert.ok(scripts.every(script => script.removed));
-    assert.deepEqual(calls.map(([url]) => url), ['/api/items', '/api/task-draft/preview']);
+    assert.deepEqual(calls.map(([url]) => url), ['/api/items?light=1', '/api/task-draft/preview']);
     assert.equal(calls[1][1], source);
     closeDraft(null);
     await new Promise(resolve => setImmediate(resolve));

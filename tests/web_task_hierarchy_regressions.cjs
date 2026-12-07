@@ -11,7 +11,7 @@ class Node{
 const el=(...args)=>new Node(...args),nodes={},$=id=>nodes[id]??=el('div');
 const task=(id,extra={})=>({id,kind:'task',text:'Task '+id,revision:1,status:'open',acceptance_state:'accepted',...extra});
 const data={items:[task('root'),task('a',{parent_task_id:'root'}),task('b'),task('c',{owner:'Maria'}),task('proposal',{acceptance_state:'proposed'}),task('hidden',{dismissed:true})]},requests=[],opened=[];
-const context=vm.createContext({el,$,itemsData:data,AtlantaTasks:require('../web/task-model.js'),Set,Map,btn:(cls,text,fn)=>Object.assign(el('button',cls,text),{onclick:fn}),option:(text,value)=>Object.assign(el('option','',text),{value}),date:v=>v,leaveEdits:async()=>true,toast(){},perform:fn=>fn(),withDialogAction:async(d,fn)=>fn(),editorDirty:{clear(){},set(){}},taskSelection:new Map(),crypto:{randomUUID:()=>'f'.repeat(32)},refreshAfterItemChange:async()=>{},openTaskPanel:async id=>opened.push(id),api:async(path,body)=>{if(!body)return data;requests.push({path,body});return {parent_id:'new'};},icon:name=>el('svg','icon',name),globalTaskRow:(item,today,options={})=>{const card=el('card','',item.id),tags=el('div','task-tile-tags'),main=el('div','tracked-main');card.nested=!!options.nested;card.append(tags,main);card.querySelector=s=>({'.tracked-main':main,'.task-tile-tags':tags})[s]||null;return card;}});
+const context=vm.createContext({el,$,itemsData:data,AtlantaTasks:require('../web/task-model.js'),Set,Map,btn:(cls,text,fn)=>Object.assign(el('button',cls,text),{onclick:fn}),option:(text,value)=>Object.assign(el('option','',text),{value}),date:v=>v,leaveEdits:async()=>true,toast(){},perform:fn=>fn(),withDialogAction:async(d,fn)=>fn(),editorDirty:{clear(){},set(){}},taskSelection:new Map(),crypto:{randomUUID:()=>'f'.repeat(32)},refreshAfterItemChange:async()=>{},openTaskPanel:async id=>opened.push(id),api:async(path,body)=>{if(!body)return data;requests.push({path,body});return {parent_id:'new'};},icon:name=>el('svg','icon',name),projectList:()=>[],itemSources:()=>[],taskCoAssignees:()=>[],globalTaskRow:(item,today,options={})=>{const card=el('card','',item.id),tags=el('div','task-tile-tags'),main=el('div','tracked-main');card.nested=!!options.nested;card.append(tags,main);card.querySelector=s=>({'.tracked-main':main,'.task-tile-tags':tags})[s]||null;return card;}});
 vm.runInContext(src.slice(src.indexOf('function hierarchyTasks('),src.indexOf('async function openTaskPanel(')),context);
 (async()=>{
  await vm.runInContext("openTaskHierarchy({parentId:'root'})",context);
@@ -34,5 +34,12 @@ vm.runInContext(src.slice(src.indexOf('function hierarchyTasks('),src.indexOf('a
  tags.children[0].onclick();assert.equal(nested.hidden,true);assert.equal(tags.children[0].attrs['aria-expanded'],'false');tags.children[0].onclick();
  const filtered=vm.runInContext("renderTaskTree([itemsData.items[1]],'2026-11-16',{})",context);assert.equal(filtered[0].textContent,'a','child stays visible when its parent is filtered out');
  const card=vm.runInContext("taskHierarchyBadge(itemsData.items[0])",context);assert.equal(card.textContent,'0 / 1 subtasks done');
+ // A row is reused while nothing it shows changed, and rebuilt when the item changes (2026-12-07).
+ const first=vm.runInContext("renderTaskTree([itemsData.items[2]],'2026-11-16',{})",context)[0];
+ const again=vm.runInContext("renderTaskTree([itemsData.items[2]],'2026-11-16',{})",context)[0];
+ assert.equal(again,first,'an unchanged row is reused');
+ data.items[2].text='Task b renamed';
+ const changed=vm.runInContext("renderTaskTree([itemsData.items[2]],'2026-11-16',{})",context)[0];
+ assert.notEqual(changed,first,'a changed item is rebuilt');
  console.log('Task hierarchy PASS: eligible picker, search/select, atomic create payload, revision checks and filtered tree.');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -126,5 +126,21 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(json.loads(self.request('/api/items/open-subtasks')[1]),dict(parents=[]))
         for bad in ['/api/items/open-subtasks?ids=../etc','/api/items/open-subtasks?ids='+'a'*65,'/api/items/open-subtasks?ids='+','.join(['a'*32]*201)]:
             self.assertEqual(self.request(bad)[0],400)
+    def test_light_item_list_carries_what_a_card_shows_and_the_editor_reads_one_item(self):
+        project=self.service.create_project('Platform')['id']
+        task=self.service.create_task(dict(text='Провери Kubernetes backup',project_id=project,request_id=uuid.uuid4().hex))
+        self.service.update_item(task['id'],task['text'],dict(update_note='Started the restore'))
+        full=json.loads(self.request('/api/items')[1])['items'][0]
+        light=json.loads(self.request('/api/items?light=1')[1])['items'][0]
+        for field in ('creation_payload','creation_request','field_authority','task_model_version'):
+            self.assertNotIn(field,full);self.assertNotIn(field,light)
+        self.assertTrue(full['history']);self.assertNotIn('history',light);self.assertNotIn('evidence',light)
+        self.assertEqual(light['last_update']['text'],'Started the restore')
+        self.assertEqual(light['completed_at'],task['created'])
+        self.assertEqual(light['effective_project_ids'],full['effective_project_ids'])
+        # The editor still sees the history, and a missing item is a 404, not a broken page.
+        status,body,_=self.request('/api/items/'+task['id'])
+        self.assertEqual(status,200);self.assertTrue(json.loads(body)['item']['history'])
+        self.assertEqual(self.request('/api/items/'+'a'*32)[0],404)
     def test_calendar_list_requires_connection(self):
         self.assertEqual(self.request('/api/calendar/calendars')[0],400)

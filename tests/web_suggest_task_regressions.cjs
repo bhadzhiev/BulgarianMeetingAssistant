@@ -8,12 +8,12 @@ const code=app.slice(at,app.indexOf('\n// Improve with AI',at));
  let close;const calls=[],toasts=[],errors=[];
  const c=vm.createContext({taskDraftPending:false,taskEvidenceTarget:null,itemsData:null,toast:m=>toasts.push(m),error:m=>errors.push(m),
   ensureTaskModel:async()=>{},
-  api:async(path)=>{calls.push(path);return path==='/api/items'?{items:[]}:{ai_available:true};},
+  api:async(path)=>{calls.push(path);return path.startsWith('/api/items')?{items:[]}:{ai_available:true};},
   openManualTask:()=>new Promise(resolve=>close=resolve)});
  vm.runInContext(code+';this.suggestTask=suggestTask;',c);
  const button={disabled:false};
  await c.suggestTask(button,{provider:'github',id:1,revision:'r'});
- assert.deepEqual(Array.from(calls),['/api/items','/api/task-draft/preview']);
+ assert.deepEqual(Array.from(calls),['/api/items?light=1','/api/task-draft/preview']);
  assert.equal(c.taskDraftPending,true);assert.equal(button.disabled,true);
  await c.suggestTask({disabled:false},{provider:'github',id:2,revision:'r'});
  assert.deepEqual(Array.from(toasts),['Finish the current task draft first']);

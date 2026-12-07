@@ -2,6 +2,7 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Atlanta</title><link rel="icon" href="/atlanta-icon.png" type="image/png"><link rel="stylesheet" href="/style.css"><script src="/ux.js" defer></script><script src="/status.js" defer></script><script src="/forms.js" defer></script><script src="/date-picker.js" defer></script><script src="/draft-buffer.js" defer></script><script src="/task-model.js" defer></script><script src="/task-progress.js" defer></script><script src="/app.js" defer></script><script src="/prompt-editor.js" defer></script></head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <aside class="sidebar">
   <a class="brand" href="/" aria-label="Atlanta home"><span class="brand-icon has-image"><img src="/atlanta-icon.png" alt=""></span><span><strong>ATLANTA</strong><small>MEETING ASSISTANT</small></span></a>
   <button id="new-meeting" class="primary wide"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New meeting</button>
@@ -19,8 +20,8 @@
   <nav id="library" aria-label="Meeting library"></nav>
   <footer><span class="dot"></span> Saved on this Mac<button id="settings-open" class="quiet">Settings</button></footer>
 </aside>
-<main>
-  <div class="topbar"><span class="topbar-left"><span class="history-buttons"><button id="history-back" class="quiet" type="button" title="Back (⌘[)" aria-label="Back">‹</button><button id="history-forward" class="quiet" type="button" title="Forward (⌘])" aria-label="Forward">›</button></span></span><div id="page-header" class="page-header" hidden></div><span id="connection" role="status" tabindex="0" aria-label="Connecting…" title="Connecting…">Connecting…</span></div><div id="header-action-home" hidden><button id="header-import" class="secondary" type="button">Import…</button></div>
+<main id="main-content" tabindex="-1">
+  <div class="topbar"><span class="topbar-left"><span class="history-buttons"><button id="history-back" class="quiet" type="button" title="Back (⌘[)" aria-label="Back">‹</button><button id="history-forward" class="quiet" type="button" title="Forward (⌘])" aria-label="Forward">›</button></span></span><div id="page-header" class="page-header" hidden></div><span id="connection" role="status" aria-atomic="true" title="Connecting…">Connecting…</span></div><div id="header-action-home" hidden><button id="header-import" class="secondary" type="button">Import…</button></div>
   <div id="task-evidence-context" class="notice task-evidence-context" hidden></div>
   <div id="library-tabs" class="tabs library-tabs" role="tablist" aria-label="Library" hidden><button type="button" role="tab" data-library="conversations">Conversations</button><button type="button" role="tab" data-library="calendar">Calendar</button><button type="button" role="tab" data-library="find">Search &amp; ask</button><button type="button" role="tab" data-library="analytics">Analytics</button></div>
   <div id="recording-bar" class="recording-bar" role="region" aria-label="Active recording" hidden>
@@ -71,12 +72,12 @@
     <div id="live-card" class="card live-card">
       <div class="card-heading"><h2>Live transcript</h2><span class="badge">DRAFT · BULGARIAN</span></div>
       <p id="live-status" class="hint" role="status">Preparing live captions…</p>
-      <div id="live-transcript" class="live-transcript" role="log" aria-label="Live meeting transcript" aria-live="polite" aria-relevant="additions text"></div>
+      <div id="live-transcript" class="live-transcript" role="region" aria-label="Live meeting transcript"></div>
       <p class="live-disclaimer">Provisional text may change. The full recording is used for the final transcript.</p>
     </div>
     <p id="recording-next-step" class="below-card"></p>
   </section>
-  <section id="conversations" hidden>
+  <section id="conversations" role="tabpanel" hidden>
     <div class="heading"><h1>Conversations</h1><p class="subheading">Meetings, email and Chat in one place.</p></div>
     <form id="conversation-filters" class="card conversation-filters">
       <div class="library-source-row"><label>Source<select id="conversation-source"><option value="meeting">Meetings</option><option value="all">All cached sources</option><option value="gmail">Gmail threads</option><option value="google_chat">Chat conversations</option><option value="attached">Saved project conversations &amp; excerpts</option></select></label></div>
@@ -118,7 +119,7 @@
     <details id="workspace-browser"><summary>Browse projects</summary><div id="workspace-cards" class="project-cards"></div></details>
     <div id="workspace-content" class="card"></div>
   </section>
-  <section id="calendar" hidden aria-labelledby="calendar-title">
+  <section id="calendar" role="tabpanel" hidden aria-labelledby="calendar-title">
     <div class="heading"><h1 id="calendar-title">Calendar</h1><p class="subheading">Your saved meetings, by the day they took place.</p></div>
     <div class="card calendar-controls"><label>Project<select id="calendar-project"></select></label><div class="work-actions"><button id="calendar-prev" type="button" class="secondary" aria-label="Previous month"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="calendar-month"></h2><button id="calendar-next" type="button" class="secondary" aria-label="Next month"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button id="calendar-today" type="button" class="secondary">Today</button></div></div>
     <div class="calendar-layout"><div class="card calendar-month-panel"><div class="calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div id="calendar-days" class="calendar-days" role="group" aria-label="Choose a day"></div></div>
@@ -126,7 +127,7 @@
     <p id="calendar-notice" class="hint"></p>
   </section>
   <section id="tasks" hidden>
-    <div class="heading"><h1>My Work</h1><p id="tasks-summary" class="subheading">Your tasks and decisions from every meeting and source.</p><button id="new-task" type="button" class="primary">＋ New task</button><button id="task-titles-open" type="button" class="secondary" hidden>Add titles</button></div>
+    <div class="heading"><h1>My Work</h1><p id="tasks-summary" class="subheading" role="status">Your tasks and decisions from every meeting and source.</p><button id="new-task" type="button" class="primary">＋ New task</button><button id="task-titles-open" type="button" class="secondary" hidden>Add titles</button></div>
     <div class="work-tabs-row"><div id="work-tabs" class="tabs work-tabs" role="tablist" aria-label="My Work sections"><button type="button" role="tab" data-work-tab="task" data-kind="task">Tasks</button><button type="button" role="tab" data-work-tab="decision" data-kind="decision">Decisions</button><button type="button" role="tab" data-work-tab="questions">Questions</button><button type="button" role="tab" data-work-tab="review">Meetings to review <span id="review-queue-count" class="count-badge review" hidden></span></button><button type="button" role="tab" data-work-tab="sources">Sources</button></div><div id="work-tools" class="work-tools"><input id="task-search" type="search" placeholder="Search tasks" aria-label="Search tasks"><div id="work-identity"></div></div></div>
     <div id="source-tabs" class="tabs source-tabs" role="tablist" aria-label="Sources" hidden><button type="button" role="tab" data-work-tab="gmail"><i class="tab-dot src-gmail"></i>Gmail</button><button type="button" role="tab" data-work-tab="chat"><i class="tab-dot src-chat"></i>Chat</button><button type="button" role="tab" data-work-tab="github"><i class="tab-dot src-github"></i>GitHub</button><button type="button" role="tab" data-work-tab="agentmail"><i class="tab-dot src-gmail"></i>AgentMail</button></div>
     <div class="card work-panel" id="items-panel" role="tabpanel">
@@ -162,8 +163,8 @@
         </div>
       </form>
       <div class="source-work" id="agentmail-content" hidden>
-        <div id="agentmail-list" class="source-list" role="listbox" aria-label="AgentMail messages"></div>
-        <div id="agentmail-detail" class="reader" aria-live="polite"></div>
+        <div id="agentmail-list" class="source-list" role="group" aria-label="AgentMail messages"></div>
+        <div id="agentmail-detail" class="reader"></div>
       </div>
     </div>
     <div class="card work-panel source-panel" id="gmail-panel" role="tabpanel" hidden>
@@ -176,8 +177,8 @@
       <div class="source-connect"><h3>Connect Gmail to see the threads that need you</h3><p class="hint">Read-only access. Atlanta reads recent Inbox and Sent threads from the last 30 days and keeps them on this Mac.</p><button id="gmail-connect" class="primary" type="button">Connect Gmail read-only</button><a id="gmail-auth-link" hidden target="_blank" rel="noopener noreferrer">Continue Google sign-in <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></div>
       <div class="source-work">
         <div class="source-filters"><div id="gmail-filters" class="segmented" role="group" aria-label="Show threads"></div><input id="gmail-search" type="search" placeholder="Filter by sender or subject" aria-label="Filter threads"></div>
-        <div id="gmail-threads" class="source-list" role="listbox" aria-label="Email threads"></div>
-        <div id="gmail-detail" class="reader" aria-live="polite"></div>
+        <div id="gmail-threads" class="source-list" role="group" aria-label="Email threads"></div>
+        <div id="gmail-detail" class="reader"></div>
       </div>
       <details class="source-about"><summary>About Gmail in Atlanta</summary>
         <p class="hint">Read-only. Recent Inbox/Sent threads, last 30 days, up to 200 initially. Message text stays on this Mac unless you approve AI analysis of a selected message. The configured AI endpoint may be remote. Sync never writes email. Follow-up email saves only a Gmail draft, with its own permission. The "Needs reply" and "Waiting for" filters follow the last message direction, not a confirmed commitment.</p>
@@ -195,8 +196,8 @@
       <div class="source-connect"><h3>Connect Google Chat to read your conversations here</h3><p class="hint">Read-only access. Atlanta keeps the last 30 days of the conversations that you open on this Mac.</p><button id="chat-connect" class="primary" type="button">Connect Chat read-only</button><a id="chat-auth-link" hidden target="_blank" rel="noopener noreferrer">Continue Google sign-in <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></div>
       <div class="source-work">
         <div class="source-filters"><input id="chat-search" type="search" placeholder="Filter conversations by name" aria-label="Filter conversations"></div>
-        <div id="chat-spaces" class="source-list" role="listbox" aria-label="Conversations"></div>
-        <div id="chat-detail" class="reader chat-reader" aria-live="polite"></div>
+        <div id="chat-spaces" class="source-list" role="group" aria-label="Conversations"></div>
+        <div id="chat-detail" class="reader chat-reader"></div>
       </div>
       <details class="source-about"><summary>About Google Chat in Atlanta</summary>
         <p class="hint">Read-only. Recent window: 30 days, up to 200 messages per conversation. Messages stay on this Mac unless you approve a task draft with the shown AI provider. Review and edit the draft before creating a local task. No Chat message writes. Edits and deletions outside this window need an individual message refresh. Empty DMs and system messages may not be listed.</p>
@@ -215,8 +216,8 @@
       <div class="work-actions source-work github-sections" role="group" aria-label="GitHub views"><button id="github-show-items" class="secondary" type="button">Open issues &amp; PRs</button><button id="github-show-reports" class="secondary" type="button">Changes by period</button></div>
       <div class="source-work" id="github-open-items">
         <div class="source-filters"><div id="github-filters" class="segmented" role="group" aria-label="Whose items"></div><div id="github-kinds" class="segmented" role="group" aria-label="Item kind"></div><select id="github-repo-filter" aria-label="Repository"></select><input id="github-search" type="search" placeholder="Filter by title or number" aria-label="Filter issues"></div>
-        <div id="github-items" class="source-list" role="listbox" aria-label="Open issues and pull requests"></div>
-        <div id="github-detail" class="reader" aria-live="polite"></div>
+        <div id="github-items" class="source-list" role="group" aria-label="Open issues and pull requests"></div>
+        <div id="github-detail" class="reader"></div>
       </div>
       <section id="repo-reports" class="source-work repo-reports" hidden>
         <h3>Changes by period</h3><p class="hint">Collect a read-only snapshot first, then approve the AI endpoint before code is sent. Private repositories need Contents and Pull requests read-only access.</p>
@@ -229,7 +230,7 @@
         <p class="hint">Europe/Sofia · up to 31 days. Today ends at the current moment. Merged PRs use merge time; other commits use committer time, which does not prove when code was pushed or deployed.</p>
         <div class="work-actions"><span id="report-job-status" role="status"></span><button id="report-cancel" class="quiet" type="button" hidden>Stop report job</button></div>
         <label for="report-list">Saved reports on this Mac</label><select id="report-list"></select>
-        <div id="repo-report-detail" class="report-detail" aria-live="polite"></div>
+        <div id="repo-report-detail" class="report-detail"></div>
       </section>
       <details class="source-about"><summary>About GitHub in Atlanta</summary>
         <p class="hint">Sync is read-only. GitHub.com only. Atlanta reads the open issues and pull requests that the token can see, up to 300 per filter, newest change first. Sync uses GET requests. The app cannot introspect every token permission. Publishing an issue or comment is a separate POST after you approve its account, repository and text. GitHub status stays separate from the local task status. Repository reports send only an explicitly approved snapshot to the shown AI endpoint. Collecting reports does not write to GitHub.</p>
@@ -239,7 +240,7 @@
       </details>
     </div>
   </section>
-  <section id="find" hidden>
+  <section id="find" role="tabpanel" hidden>
     <div class="heading"><p class="eyebrow">FIND THE ANSWER</p><h1>Search &amp; ask</h1><p class="subheading">Words also find their other forms. Put "exact words" in quotes.</p></div>
     <form id="find-form" class="card find-card"><div class="input-row"><input id="find-query" type="search" maxlength="500" placeholder="What did we decide about the backup internet?" aria-label="Search or ask"><button class="primary" type="submit">Search</button><button id="find-ask" class="secondary" type="button">Answer from sources</button></div>
       <div class="task-filters"><div id="find-kinds" class="segmented" role="group" aria-label="Show only"></div><select id="find-project" aria-label="Project"></select></div></form>
@@ -262,7 +263,7 @@
     </div>
     <p class="below-card">Built from saved notes, tasks, decisions and markers, not from a new AI run. Each line links to its meeting and moment.</p>
   </section>
-  <section id="analytics" hidden>
+  <section id="analytics" role="tabpanel" hidden>
     <div class="heading"><p class="eyebrow">CONVERSATION INTELLIGENCE</p><h1>Conversation analytics</h1><p id="analytics-summary" class="subheading">Speaking time from saved recordings.</p></div>
     <div class="card">
       <div class="analytics-filters"><label>From<input id="analytics-from" type="date"></label><label>To<input id="analytics-to" type="date"></label><label>Speaker<select id="analytics-speaker"><option value="">All speakers</option></select></label><label hidden>Topic<select id="analytics-topic"><option value="">All topics</option></select></label><div class="analytics-filter-actions"><button id="analytics-apply" class="secondary" type="button">Apply</button><button id="analytics-reset" class="quiet" type="button">Reset</button></div></div>
@@ -281,15 +282,15 @@
     <section id="attention" class="attention" aria-label="Review after the meeting" hidden></section>
     <details id="processing-details" class="processing-details"><summary>Processing details</summary><p id="processing-time" class="hint" role="status" hidden></p></details><button id="cancel-processing" class="secondary" type="button" hidden>Cancel processing</button>
     <div id="playback" class="card playback-card"><label id="audio-source-label" for="audio-source" hidden>Playback audio</label><select id="audio-source" aria-label="Playback audio" hidden><option value="recording.wav">Original recording</option></select><audio id="audio" controls preload="metadata"></audio><p id="audio-unavailable" class="hint" hidden>Recover the saved audio to enable playback.</p></div>
-        <div class="tabs" role="tablist"><button id="tab-review" role="tab" aria-selected="false">Review</button><button id="tab-daily" role="tab" aria-selected="false" hidden>After the daily</button><button id="tab-transcript" class="selected" role="tab" aria-selected="true">Transcript</button><button id="tab-outcomes" role="tab" aria-selected="false">Tasks &amp; decisions</button><button id="tab-notes" role="tab" aria-selected="false">Notes</button><button id="tab-team" role="tab" aria-selected="false">Team analysis</button><button id="tab-analytics" role="tab" aria-selected="false">Analytics</button></div>
-    <div id="review-panel" class="card" hidden><div class="card-heading"><h2>Review meeting</h2></div><p class="hint">Confirm saves your review on this Mac. Publishing to GitHub requires a separate preview and approval.</p><div id="meeting-review-body"></div></div>
-    <section id="daily-panel" class="card daily-panel" hidden></section>
-    <div id="transcript-panel" class="card"><div class="card-heading"><h2 id="transcript-heading">Transcript</h2><button id="edit-transcript" type="button" class="secondary">Edit transcript</button><button id="task-from-selection" hidden class="secondary" type="button">Task from selection</button><button id="save-excerpt" hidden class="secondary" type="button">Attach excerpt to project</button><button id="save-transcript" class="primary" hidden disabled>Save corrections</button></div><p id="timestamp-note" class="hint"></p><p id="audio-preparation-status" class="hint" hidden></p><p id="correction-status" class="notice" hidden></p><div id="detail-markers" class="detail-markers" hidden></div><details id="speaker-review-container" class="speaker-review-container"><summary>Participants · <span id="speaker-review-count"></span></summary><div id="speaker-review" class="speaker-review"></div><div id="speaker-legend" class="speaker-legend" aria-label="Speakers in this meeting" hidden></div></details><div id="transcript-refresh-status" hidden></div>
+        <div class="tabs" id="detail-tabs" role="tablist" aria-label="Meeting sections"><button id="tab-review" role="tab" aria-selected="false">Review</button><button id="tab-daily" role="tab" aria-selected="false" hidden>After the daily</button><button id="tab-transcript" class="selected" role="tab" aria-selected="true">Transcript</button><button id="tab-outcomes" role="tab" aria-selected="false">Tasks &amp; decisions</button><button id="tab-notes" role="tab" aria-selected="false">Notes</button><button id="tab-team" role="tab" aria-selected="false">Team analysis</button><button id="tab-analytics" role="tab" aria-selected="false">Analytics</button></div>
+    <div id="review-panel" class="card" role="tabpanel" hidden><div class="card-heading"><h2>Review meeting</h2></div><p class="hint">Confirm saves your review on this Mac. Publishing to GitHub requires a separate preview and approval.</p><div id="meeting-review-body"></div></div>
+    <section id="daily-panel" class="card daily-panel" role="tabpanel" hidden></section>
+    <div id="transcript-panel" class="card" role="tabpanel"><div class="card-heading"><h2 id="transcript-heading">Transcript</h2><button id="edit-transcript" type="button" class="secondary">Edit transcript</button><button id="task-from-selection" hidden class="secondary" type="button">Task from selection</button><button id="save-excerpt" hidden class="secondary" type="button">Attach excerpt to project</button><button id="save-transcript" class="primary" hidden disabled>Save corrections</button></div><p id="timestamp-note" class="hint"></p><p id="audio-preparation-status" class="hint" hidden></p><p id="correction-status" class="notice" hidden></p><div id="detail-markers" class="detail-markers" hidden></div><details id="speaker-review-container" class="speaker-review-container"><summary>Participants · <span id="speaker-review-count"></span></summary><div id="speaker-review" class="speaker-review"></div><div id="speaker-legend" class="speaker-legend" aria-label="Speakers in this meeting" hidden></div></details><div id="transcript-refresh-status" hidden></div>
         <div id="transcript"></div><div id="saved-live-draft" hidden></div></div>
-    <div id="outcomes-panel" class="card" hidden><div class="card-heading"><h2>Decisions, tasks and next steps</h2><div class="note-actions"><button id="edit-outcomes" class="secondary" type="button">Edit</button><button id="cancel-outcomes" class="quiet" type="button" hidden>Cancel</button><button id="save-outcomes" class="primary" type="button" hidden disabled>Save changes</button></div></div><div id="outcomes"></div></div>
-    <div id="notes-panel" class="card" hidden><div class="card-heading"><h2>Notes</h2><div class="note-actions"><button id="edit-notes" class="secondary" type="button">Edit</button><button id="cancel-notes" class="quiet" type="button" hidden>Cancel</button><button id="save-notes" class="primary" type="button" hidden disabled>Save notes</button></div></div><div id="notes"></div></div>
-    <div id="team-analysis-panel" class="card" hidden><div class="card-heading"><div><p class="eyebrow">PRIVATE · NOT IN NOTES OR EXPORTS</p><h2>Team analysis</h2></div><button id="team-analysis-run" class="secondary" type="button">Analyze</button></div><div id="team-analysis-content"></div></div>
-    <div id="meeting-analytics-panel" class="card" hidden><div class="card-heading"><div><p class="eyebrow">SPEAKING TIME</p><h2>Conversation analytics</h2></div><button id="reanalyze" class="secondary">Reanalyze</button></div><p id="diarization-status" class="notice warning" hidden></p><p id="meeting-analytics-error" class="notice warning" hidden></p><div id="meeting-analytics-content"></div><p class="hint">Speaking time comes from offline speaker intervals and excludes silence. Speech intervals are not conversational turns.</p></div>
+    <div id="outcomes-panel" class="card" role="tabpanel" hidden><div class="card-heading"><h2>Decisions, tasks and next steps</h2><div class="note-actions"><button id="edit-outcomes" class="secondary" type="button">Edit</button><button id="cancel-outcomes" class="quiet" type="button" hidden>Cancel</button><button id="save-outcomes" class="primary" type="button" hidden disabled>Save changes</button></div></div><div id="outcomes"></div></div>
+    <div id="notes-panel" class="card" role="tabpanel" hidden><div class="card-heading"><h2>Notes</h2><div class="note-actions"><button id="edit-notes" class="secondary" type="button">Edit</button><button id="cancel-notes" class="quiet" type="button" hidden>Cancel</button><button id="save-notes" class="primary" type="button" hidden disabled>Save notes</button></div></div><div id="notes"></div></div>
+    <div id="team-analysis-panel" class="card" role="tabpanel" hidden><div class="card-heading"><div><p class="eyebrow">PRIVATE · NOT IN NOTES OR EXPORTS</p><h2>Team analysis</h2></div><button id="team-analysis-run" class="secondary" type="button">Analyze</button></div><div id="team-analysis-content"></div></div>
+    <div id="meeting-analytics-panel" class="card" role="tabpanel" hidden><div class="card-heading"><div><p class="eyebrow">SPEAKING TIME</p><h2>Conversation analytics</h2></div><button id="reanalyze" class="secondary">Reanalyze</button></div><p id="diarization-status" class="notice warning" hidden></p><p id="meeting-analytics-error" class="notice warning" hidden></p><div id="meeting-analytics-content"></div><p class="hint">Speaking time comes from offline speaker intervals and excludes silence. Speech intervals are not conversational turns.</p></div>
   </section>
 </main>
 <dialog id="excerpt-dialog" aria-labelledby="excerpt-title"><form id="excerpt-form" class="card">
@@ -371,14 +372,14 @@
   <p id="github-link-error" class="error" role="alert" hidden></p>
   <label for="github-link-repo">Repository</label><select id="github-link-repo"></select>
   <label for="github-link-ref">Issue or pull request</label><input id="github-link-ref" placeholder="#123, owner/name#123, a GitHub URL, or words of the title" autocomplete="off">
-  <div id="github-link-results" class="source-list link-results" role="listbox" aria-label="Matching issues"></div>
+  <div id="github-link-results" class="source-list link-results" role="group" aria-label="Matching issues"></div>
   <div class="review-footer"><button id="github-link-cancel" class="secondary dismiss-action" type="button">Cancel</button><button class="primary" type="submit">Save link</button></div>
 </form></dialog>
 <dialog id="conversation-reader" aria-label="Conversation"><div class="card"><div class="dialog-dismiss-row"><button id="conversation-reader-close" class="dialog-close" type="button" aria-label="Close conversation">×</button></div><div id="conversation-reader-body"></div></div></dialog>
 <dialog id="viewer-dialog" aria-labelledby="viewer-title"><div class="card-heading"><div><p class="eyebrow">PREVIEW</p><h2 id="viewer-title"></h2></div><span class="viewer-actions"><button id="viewer-copy" class="quiet" type="button" hidden>Copy</button><a id="viewer-download" class="quiet"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>Download</a><button id="viewer-close" class="quiet" type="button" aria-label="Close preview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div><div id="viewer-body" class="markdown"></div></dialog>
 <dialog id="manual-task-dialog" aria-labelledby="manual-task-title"><div id="manual-task-body"></div></dialog>
 <dialog id="task-panel" aria-labelledby="task-panel-title"><div id="task-panel-body"></div></dialog>
-<dialog id="ask-dialog" aria-describedby="ask-message"><form id="ask-form" method="dialog"><p id="ask-message" class="ask-message"></p><textarea id="ask-input" rows="1" maxlength="160" aria-label="Name" hidden></textarea><div class="review-footer"><button id="ask-extra" class="secondary" value="extra" hidden></button><button id="ask-cancel" class="secondary" value="cancel">Cancel</button><button id="ask-ok" class="primary" value="ok">OK</button></div></form></dialog>
+<dialog id="ask-dialog" aria-labelledby="ask-message"><form id="ask-form" method="dialog"><p id="ask-message" class="ask-message"></p><textarea id="ask-input" rows="1" maxlength="160" aria-label="Name" hidden></textarea><div class="review-footer"><button id="ask-extra" class="secondary" value="extra" hidden></button><button id="ask-cancel" class="secondary" value="cancel">Cancel</button><button id="ask-ok" class="primary" value="ok">OK</button></div></form></dialog>
 <dialog id="project-dialog" aria-labelledby="project-dialog-title"><form id="project-form" method="dialog"><h2 id="project-dialog-title">New project</h2><label for="project-name">Project name</label><input id="project-name" maxlength="80" placeholder="For example DevOps or Client X" required><label for="project-goal">Project goal (optional)</label><textarea id="project-goal" maxlength="500" rows="3" placeholder="What this project exists to deliver, in one or two sentences"></textarea><p class="hint">The goal goes with the project name when the AI matches work to projects. You can change it later in Settings → Projects.</p><label for="project-color">Project color</label><input id="project-color" type="color" value="#5b8def" aria-label="Project color"><p class="hint">The color marks this project on cards and headings. You can change it later in Settings → Projects.</p><div class="review-footer"><button id="project-cancel" class="secondary" type="button">Cancel</button><button id="project-ok" class="primary" value="ok">Create project</button></div></form></dialog>
 <dialog id="scope-dialog" aria-labelledby="scope-title"><form id="scope-form">
 <div class="card-heading"><div><p class="eyebrow">GROUP MEETINGS</p><h2 id="scope-title">Project and series</h2></div><button id="scope-close" class="quiet" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -566,10 +567,10 @@
 </tbody></table>
 <div class="editor-actions"><button id="shortcuts-close" class="primary" type="button">Close</button></div></dialog>
 <datalist id="known-speakers"></datalist>
-<div id="activity-status" role="status" aria-live="polite" popover="manual" hidden></div>
-<div id="jobs-panel" popover="auto" role="dialog" aria-label="Background jobs"></div>
+<button id="activity-status" type="button" popover="manual" hidden><span id="activity-status-text" role="status" aria-live="polite"></span></button>
+<div id="jobs-panel" popover="auto" role="dialog" aria-label="Background jobs" tabindex="-1"></div>
 <div id="toast" role="status" hidden></div>
-<div id="activity" role="progressbar" aria-label="Working…" hidden></div>
+<div id="activity" aria-hidden="true" hidden></div>
 </body></html>
 
 <dialog id="draft-review-dialog" aria-labelledby="draft-review-title"><h2 id="draft-review-title">Review regenerated draft</h2><p class="hint">The current text is preserved until you explicitly replace it.</p><div class="draft-comparison"><section><h3>Your current draft</h3><div id="draft-review-current" class="markdown compact draft-compare"></div></section><section><h3>New generated draft</h3><div id="draft-review-generated" class="markdown compact draft-compare"></div></section></div><div class="editor-actions"><button id="draft-review-cancel" class="secondary" type="button">Keep my edits</button><button id="draft-review-apply" class="primary" type="button">Replace with generated text</button></div></dialog>

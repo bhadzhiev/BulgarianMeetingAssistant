@@ -313,7 +313,7 @@ function actionLabel(trigger){
 let foregroundShown=false,backgroundJob=null;
 function paintActivity(){
  const status=$('activity-status'),text=foregroundShown?(activityLabel||'Working')+' · in progress…':backgroundJob?backgroundJob.text:'';
- status.textContent=text;status.hidden=!text;status.classList?.toggle('background',!foregroundShown&&!!backgroundJob);status.classList?.toggle('failed',!foregroundShown&&backgroundJob?.tone==='failed');
+ $('activity-status-text').textContent=text;status.hidden=!text;status.classList?.toggle('background',!foregroundShown&&!!backgroundJob);status.classList?.toggle('failed',!foregroundShown&&backgroundJob?.tone==='failed');
  status.title=!foregroundShown&&backgroundJob?'Show the background jobs':'';
  try{if(text){if(status.showPopover&&!status.matches(':popover-open'))status.showPopover();}else if(status.hidePopover&&status.matches(':popover-open'))status.hidePopover();}catch{}
 }
@@ -380,8 +380,10 @@ function renderJobsPanel(){
 }
 function toggleJobsPanel(open){
  const panel=$('jobs-panel');if(!panel?.showPopover)return;
- try{if(open&&!panel.matches(':popover-open')){renderJobsPanel();panel.showPopover();}else if(!open&&panel.matches(':popover-open'))panel.hidePopover();}catch{}
+ try{if(open&&!panel.matches(':popover-open')){renderJobsPanel();panel.showPopover();panel.focus({preventScroll:true});}else if(!open&&panel.matches(':popover-open'))panel.hidePopover();}catch{}
 }
+// The jobs list is a dialog: it takes the focus while it is open and gives it back to the pill when it closes (2026-12-07).
+if(typeof document.getElementById==='function'&&document.getElementById('jobs-panel'))document.getElementById('jobs-panel').addEventListener('toggle',event=>{if(event.newState)return;const pill=document.getElementById('activity-status');if(pill&&!pill.hidden&&(document.activeElement===document.body||event.target.contains?.(document.activeElement)))pill.focus({preventScroll:true});});
 async function perform(fn) {
  // Nested and later calls do not take the control of the first press.
  const trigger=actionTrigger;actionTrigger=null;
@@ -416,12 +418,12 @@ function unsavedNames(){
 // The desktop window (WKWebView) does not show confirm() or prompt(): they return "no" at once. This dialog works everywhere.
 let askQueue=Promise.resolve();
 // With extra, a third button answers 'extra'.
-function ask(message,{ok='OK',cancel='Cancel',danger=false,value=null,extra=null,multiline=false}={}) {
+function ask(message,{ok='OK',cancel='Cancel',danger=false,value=null,extra=null,multiline=false,label=null}={}) {
  const open=()=>new Promise(resolve=>{
   const dialog=$('ask-dialog'), input=$('ask-input');
   $('ask-message').textContent=message; $('ask-ok').textContent=ok; $('ask-cancel').textContent=cancel; $('ask-ok').className=danger?'danger':'primary';
   $('ask-extra').hidden=!extra; $('ask-extra').textContent=extra||'';
-  dialog.classList?.toggle('ask-multiline',multiline);input.rows=multiline?7:1;input.maxLength=multiline?10000:160;input.setAttribute?.('aria-label',multiline?'Answer':'Name');
+  dialog.classList?.toggle('ask-multiline',multiline);input.rows=multiline?7:1;input.maxLength=multiline?10000:160;input.setAttribute?.('aria-label',label||(multiline?'Answer':'Name'));
   input.hidden=value===null; input.value=value??''; dialog.returnValue='';
   dialog.onclose=()=>{ if(extra&&dialog.returnValue==='extra'){resolve('extra');return;} const yes=dialog.returnValue==='ok'; resolve(value===null?yes:yes?input.value:null); };
   dialog.showModal(); if(value===null) $(danger?'ask-cancel':'ask-ok').focus(); else { input.focus(); input.select(); }
@@ -503,7 +505,7 @@ function offerVocabulary(rows){
 }
 function showCreatedTask(id,linked=false){const box=$('toast');box.replaceChildren(document.createTextNode(linked?'Evidence linked. ':'Task created. '));const open=el('button','quiet','Open task');open.onclick=()=>perform(()=>openTaskPanel(id));box.append(open);box.hidden=false;setTimeout(()=>{if(box.contains(open))box.hidden=true;},15000);}
 function contextProject(){if(view==='projects'){const key=$('workspace-project').value;return key&&key!=='__none__'?key:'';}return view==='detail'?detail?.project_id||'':$('record-project').value||'';}
-async function askDate(message,initial){let current=AtlantaUX.display(initial);for(;;){const value=await ask(message,{ok:'Apply date',value:current});if(value===null)return null;const iso=AtlantaUX.inputISO(value);if(iso)return iso;current=value;message='Enter a valid date as dd.mm.yyyy.';}}
+async function askDate(message,initial){let current=AtlantaUX.display(initial);for(;;){const value=await ask(message,{ok:'Apply date',value:current,label:'Date'});if(value===null)return null;const iso=AtlantaUX.inputISO(value);if(iso)return iso;current=value;message='Enter a valid date as dd.mm.yyyy.';}}
 async function leaveEdits() {
  if(editorDirty.keys().some(key=>key==='saving'||key.startsWith('dialog-save:'))){toast('Wait for the current save to finish');return false;}
  const edited=hasEdits();
@@ -538,6 +540,7 @@ function renderRecordingBar(){
 function stored(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
 function store(key,value){try{localStorage.setItem(key,value);}catch{}}
 // Before Start: what the next recording needs, in plain words.
+let readinessSignature='';
 function renderReadiness(){
  if(!state)return;const r=state.readiness||{},online=document.querySelector('input[name=mode]:checked')?.value==='online',box=$('readiness');
  const chip=(ok,label,title)=>{const item=el('span','ready-chip '+(ok===true?'ok':ok===false?'bad':'wait'),label);if(title)item.title=title;return item;};
@@ -546,6 +549,9 @@ function renderReadiness(){
  if(online)items.push(chip(r.system_audio?null:false,r.system_audio?'System audio · macOS asks once':'System audio helper missing','Online meetings record all Mac audio. macOS asks for Screen & System Audio Recording permission on the first use.'));
  if(r.model)items.push(chip(r.model.ready?true:null,r.model.label));
  if(r.disk_free!==undefined){const gb=r.disk_free/1e9;items.push(chip(r.disk_hours>=4?true:r.disk_hours>=1?null:false,'Disk · '+(gb>=10?Math.round(gb):gb.toFixed(1))+' GB free',`About ${Math.floor(r.disk_hours)} hours of recording`));}
+ // A state event every few seconds must not rewrite the live region when nothing changed.
+ const signature=JSON.stringify([state.device_error,state.devices.length,mic,$('microphone').value,online,r.system_audio,r.model?.ready,r.model?.label,r.disk_free,r.disk_hours]);
+ if(signature===readinessSignature)return;readinessSignature=signature;
  box.replaceChildren(...items);
 }
 // The choices under More options, in one line, so a closed section still shows what will happen.
@@ -643,10 +649,14 @@ function syncPageHeader(which){
  const action=which==='projects'?$('workspace-new'):LIBRARY_VIEWS.includes(which)?$('header-import'):null,actionHome=action?.parentElement;
  slot.append(heading);if(action)heading.append(action);mountedPageHeader={view:which,heading,home,action,actionHome};
 }
-function setConnection(message){const node=$('connection');node.textContent=message;node.title=message;node.setAttribute('aria-label',message);node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
+// The status line is a live region: write it only when the message changes, so a state event does not repeat it (2026-12-07).
+function setConnection(message){const node=$('connection');if(node.textContent===message)return;node.textContent=message;node.title=message;node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
 function show(which) {const changed=view!==which;if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
  const library=LIBRARY_VIEWS.includes(which)&&which!=='find'; for(const id of ['setup','recording','detail','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);
- syncPageHeader(which);for(const [id,on] of [['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute(); }
+ syncPageHeader(which);for(const [id,on] of [['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute();
+ // A view change is a page change for the keyboard and the screen reader: the new heading takes the focus (2026-12-07).
+ // The compact views keep their heading in the top bar, so it is looked up there first.
+ if(changed&&document.activeElement){const heading=$('page-header')?.querySelector?.('h1')||$(which)?.querySelector?.('h1');if(heading){heading.tabIndex=-1;heading.focus?.({preventScroll:true});}} }
 function renderLibrary() {
  const query='';
  const meetings=state.meetings;
@@ -656,7 +666,7 @@ function renderLibrary() {
  const signature=JSON.stringify([rows,selected,view]); if(signature===lastLibrary) return; lastLibrary=signature;
  $('library').replaceChildren();
  $('library').classList.toggle('empty',!rows.length);if(!rows.length) $('library').append(el('p','empty-library',query||filter?'No matching meetings.':'No recent meetings.'));
- for(const m of rows.slice(0,5)) { const button=el('button','meeting-item'+(m.id===selected&&view==='detail'?' current':'')); button.append(el('strong','',m.title),el('small','',(m.title.includes(date(m.created))?'':date(m.created)+' · ')+(statusNames[m.status]||m.status)+(m.done?' · Done':''))); button.onclick=()=>perform(()=>openMeeting(m.id)); $('library').append(button); }
+ for(const m of rows.slice(0,5)) { const button=el('button','meeting-item'+(m.id===selected&&view==='detail'?' current':''));if(m.id===selected&&view==='detail')button.setAttribute('aria-current','true'); button.append(el('strong','',m.title),el('small','',(m.title.includes(date(m.created))?'':date(m.created)+' · ')+(statusNames[m.status]||m.status)+(m.done?' · Done':''))); button.onclick=()=>perform(()=>openMeeting(m.id)); $('library').append(button); }
  const all=btn('quiet library-all','All meetings →');all.title='Open every meeting in the Library';all.onclick=()=>perform(openConversations);if(meetings.length)$('library').append(all);
 }
 async function openMeeting(id,force=false) {
@@ -781,7 +791,7 @@ function renderLive(active) {
  const lag=Math.max(0,(active.duration||0)-(live?.processed_until||0));
  if(active.status==='recording'&&(live?.status==='listening'||live?.status==='transcribing')) message += lag>15?' · Catching up ('+Math.round(lag)+' seconds behind).':' · Updates every few seconds';
  if(live?.error) message += ' '+live.error;
- $('live-status').textContent=message;
+ if($('live-status').textContent!==message)$('live-status').textContent=message;
  const signature=JSON.stringify([live?.segments,live?.partial,disabled]);
  if(signature===liveSignature)return;
  liveSignature=signature;
@@ -817,6 +827,39 @@ function privacy(s) { let text=s.transcription==='elevenlabs'?'Audio and vocabul
  if(s.meeting_task_ai&&s.summarizer==='local'&&remoteAPI(s.local_ai_base_url)&&s.task_matching_target===s.local_ai_base_url)text+=' Titles and short updates of similar existing tasks are sent to '+apiHost(s.local_ai_base_url)+' for task matching.';
  if(s.calendar_enabled)text+=' Meeting titles, times and local links are saved in Google Calendar.';return text; }
 function meetingReviewCount(d){return d?.meeting_review_count||0;}
+// One behaviour for every tab strip (2026-12-07): arrows move, Home and End jump, only the open tab is a tab stop,
+// and a tab names the panel it controls. The strips set aria-selected in many places, so the tab stop follows the attribute.
+function tabStops(bar){
+ const all=[...bar.querySelectorAll('[role=tab]')],open=all.find(tab=>!tab.hidden&&tab.getAttribute('aria-selected')==='true')||all.find(tab=>!tab.hidden);
+ for(const tab of all)tab.tabIndex=tab===open?0:-1;
+}
+function labelPanels(bar){
+ // Two tabs can share one panel (Tasks and Decisions): the open one names it, and a hidden tab never does.
+ for(const tab of bar.querySelectorAll('[role=tab]')){
+  const panel=bar.__panels?.get(tab);if(!panel?.id||tab.hidden)continue;
+  if(tab.getAttribute('aria-selected')==='true'||!panel.getAttribute('aria-labelledby'))panel.setAttribute('aria-labelledby',tab.id);
+ }
+}
+function wireTablist(bar,panelFor){
+ if(!bar||bar.dataset.tablist==='wired')return;bar.dataset.tablist='wired';
+ bar.__panels=new Map();
+ [...bar.querySelectorAll('[role=tab]')].forEach((tab,index)=>{
+  if(!tab.id)tab.id=bar.id+'-tab-'+(tab.dataset.tab||tab.dataset.settingsGroup||tab.dataset.teamTab||tab.dataset.section||tab.dataset.library||tab.dataset.workTab||index);
+  const panel=panelFor?.(tab);if(panel?.id){tab.setAttribute('aria-controls',panel.id);bar.__panels.set(tab,panel);}
+ });
+ labelPanels(bar);
+ const previous=bar.onkeydown;
+ bar.onkeydown=event=>{
+  previous?.(event);
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+  const tabs=[...bar.querySelectorAll('[role=tab]')].filter(tab=>!tab.hidden),at=tabs.indexOf(document.activeElement);
+  if(at<0)return;
+  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(at+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
+  event.preventDefault();for(const tab of tabs)tab.tabIndex=tab===tabs[next]?0:-1;tabs[next].focus();tabs[next].click();
+ };
+ tabStops(bar);
+ if(typeof MutationObserver==='function')new MutationObserver(()=>{tabStops(bar);labelPanels(bar);}).observe(bar,{attributes:true,subtree:true,attributeFilter:['aria-selected','hidden']});
+}
 function switchTab(name) {
  if(name==='review'&&!meetingReviewCount(detail))name='outcomes';
  if(name==='daily'&&!detail?.daily_review)name='outcomes';
@@ -1967,7 +2010,7 @@ function renderLinkResults(){
  const query=$('github-link-ref').value.trim().toLocaleLowerCase(),repo=$('github-link-repo').value,list=$('github-link-results');
  const rows=query&&!/^#?\d+$|github\.com|\/.+#/.test(query)?linkCandidates.filter(r=>(!repo||r.repository===repo)&&(r.title+' #'+r.number).toLocaleLowerCase().includes(query)).slice(0,30):[];
  list.replaceChildren(...rows.map(r=>sourceRow(false,[el('span','row-tag '+(r.kind==='issue'?'issue':'pr'),r.kind==='issue'?'Issue':'PR'),el('span','row-who',r.repository.split('/')[1]),el('span','row-number','#'+r.number),el('strong','row-title',r.title),el('span','row-when',r.state)],async()=>{$('github-link-ref').value=r.repository+'#'+r.number;renderLinkResults();})));
- list.hidden=!rows.length;
+ list.hidden=!rows.length;listTabStop(list);
 }
 $('github-link-ref').oninput=$('github-link-repo').onchange=renderLinkResults;
 $('github-link-close').onclick=()=>$('github-link-dialog').close();
@@ -1999,7 +2042,7 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  dueFact.append(icon('calendar'),el('span','task-due-date',item.due_date?(nested?date(item.due_date).slice(0,5):date(item.due_date)):label));
  if(item.due_date&&relative)dueFact.append(el('span','task-due-relative',nested?relative:'('+relative+')'));
  const priority=item.priority||'normal',priorityLabel=({critical:'Critical',high:'High',normal:'Normal',low:'Low'})[priority]||'Normal';
- const priorityBadge=el('span','task-fact task-priority '+priority,priorityLabel);priorityBadge.setAttribute('aria-label','Priority: '+priorityLabel);priorityBadge.prepend(icon('flag'));
+ const priorityBadge=el('span','task-fact task-priority '+priority,priorityLabel);priorityBadge.prepend(el('span','sr-only','Priority: '),icon('flag'));
  meta.append(stateFact,priorityBadge,ownerFact);
  const head=el('div','entity-top task-tile-head'),tags=el('div','task-tile-tags'),chips=el('div','entity-chips'),tools=el('div','task-tile-tools');
  if(showProject&&!nested)for(const project of projects){const chip=projectChip(project);chip.title=project.name;chip.querySelector('.project-dot').style.background='currentColor';chips.append(chip);}
@@ -2042,7 +2085,7 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
 // A short due fact for the card: the date and how far away it is (6d overdue, today, in 3d).
 function dueShort(item,today){if(item.status==='done')return 'done';if(!item.due_date)return '';const days=daysBetween(today,item.due_date);return days<0?(-days)+'d overdue':days===0?'today':'in '+days+'d';}
 const TASK_ORIGINS={meeting:['Meeting','video'],gmail:['Gmail thread','mail'],google_chat:['Chat','update'],github:['GitHub','branch'],agentmail:['AgentMail','mail']};
-function missingLink(name,label){const mark=el('span','task-link-icon inactive');mark.title=label;mark.setAttribute('aria-label',label);mark.append(icon(name));return mark;}
+function missingLink(name,label){const mark=el('span','task-link-icon inactive');mark.title=label;mark.setAttribute('role','img');mark.setAttribute('aria-label',label);mark.append(icon(name));return mark;}
 function taskDescription(text){const node=el('p','task-description',text);node.title=text;return node;}
 // Secondary tools share one disclosure; content and the current action stay outside it.
 function cardDetails(...parts){const box=el('details','card-details');box.append(el('summary','','More details'));for(const part of parts)if(part)box.append(part);return box;}
@@ -2091,10 +2134,12 @@ function sourceState(name,connected,parts,problem){
  $(name+'-status').textContent=connected?parts.filter(Boolean).join(' · '):'Not connected';
  $(name+'-notice').hidden=!problem;$(name+'-notice').textContent=problem||'';
 }
+// A plain button in a labelled group, not a listbox option: the open row says so with aria-current and is the one tab stop (2026-12-07).
 function sourceRow(selected,cells,onopen){
- const row=btn('source-row'+(selected?' selected':''));row.setAttribute('role','option');row.setAttribute('aria-selected',String(selected));
+ const row=btn('source-row'+(selected?' selected':''));if(selected)row.setAttribute('aria-current','true');row.tabIndex=selected?0:-1;
  row.append(...cells);row.onclick=()=>perform(onopen);return row;
 }
+function listTabStop(list){const rows=[...list.querySelectorAll('.source-row')];if(rows.length&&!rows.some(row=>row.tabIndex===0))rows[0].tabIndex=0;}
 // A source that already has a task shows a green task mark in its row (2026-11-22). The mark opens the task;
 // the rest of the row still opens the source. Hidden (dismissed) tasks do not count.
 let sourceTaskData=null,sourceTaskMap=new Map();
@@ -2117,10 +2162,12 @@ function refreshSourceTaskMarks(){
  else if(workTab==='chat')for(const row of document.querySelectorAll('#chat-detail .chat-msg[data-name]')){row.querySelector(':scope>.row-task-link')?.remove();const mark=sourceTaskMark(sourceTasks('google_chat',row.dataset.name));if(mark)row.append(mark);}
 }
 // Arrow keys move through a source list like in a mail client.
-function listKeys(list){list.onkeydown=event=>{if(event.key!=='ArrowDown'&&event.key!=='ArrowUp')return;const rows=[...list.querySelectorAll('.source-row')],at=rows.indexOf(document.activeElement),next=rows[Math.max(0,Math.min(rows.length-1,at+(event.key==='ArrowDown'?1:-1)))];if(next){event.preventDefault();next.focus();next.click();}};}
+function listKeys(list){list.onkeydown=event=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;const rows=[...list.querySelectorAll('.source-row')],at=rows.indexOf(document.activeElement);if(at<0)return;const next=event.key==='Home'?rows[0]:event.key==='End'?rows.at(-1):rows[Math.max(0,Math.min(rows.length-1,at+(event.key==='ArrowDown'?1:-1)))];if(next){event.preventDefault();for(const row of rows)row.tabIndex=row===next?0:-1;next.focus();next.click();}};listTabStop(list);}
 function emptyState(box,text){box.replaceChildren(el('p','source-empty',text));}
+// Opening a thread is a content change, not a status message: the reader's heading takes the focus (2026-12-07).
+function readerFocus(box){const head=box?.querySelector?.('h3');if(head){head.tabIndex=-1;head.focus({preventScroll:true});}}
 function segmentedChoice(box,choices,current,choose){
- box.replaceChildren(...choices.map(([value,label])=>{const b=btn(value===current?'selected':'',label);b.onclick=()=>choose(value);return b;}));
+ box.replaceChildren(...choices.map(([value,label])=>{const b=btn(value===current?'selected':'',label);b.setAttribute('aria-pressed',String(value===current));b.onclick=()=>choose(value);return b;}));
 }
 function cacheAccounts(select,button,accounts,running){
  const old=select.value;select.replaceChildren(...accounts.map(([label,value])=>option(label,value)));
@@ -2163,6 +2210,7 @@ function renderAgentMailList(){
  list.replaceChildren(...agentMailRows.map(row=>sourceRow(row.id===agentMailId,
   [el('strong','row-title',row.subject),el('span','hint',row.sender)],()=>openAgentMail(row.id,agentMailInbox))));
  if(!agentMailRows.length)emptyState(list,'No incoming messages in this inbox.');
+ listTabStop(list);
 }
 async function openAgentMail(id,inbox,saved=null){
  const request=readers.start('agentmail-message'),box=$('agentmail-detail');
@@ -2239,7 +2287,7 @@ function renderMailList(){
  if(focused)list.querySelector('.selected')?.focus();
  if(!rows.length)emptyState(list,mailThreads.length?'No thread matches this filter.':'No threads in this view. Choose Sync to fetch the latest page.');
 }
-$('gmail-search').oninput=renderMailList;listKeys($('gmail-threads'));
+$('gmail-search').oninput=renderMailList;listKeys($('gmail-threads'));listKeys($('agentmail-list'));listKeys($('github-link-results'));
 async function openMail(key){
  const request=readers.start('mail'),thread=await api('/api/gmail/thread?id='+encodeURIComponent(key));if(!readers.current(request)||view!=='tasks'||workTab!=='gmail')return;const box=$('gmail-detail');mailThread=key;syncRoute(true);renderMailList();
  const head=el('div','reader-head'),attach=actionBtn('secondary small-action','Attach to project',()=>attachExternal('gmail',thread.id));showReaderProjects('gmail',thread.id,attach,request);
@@ -2259,7 +2307,7 @@ async function openMail(key){
   }
   body.append(card);
  }
- box.replaceChildren(head,body);renderMailAI();body.scrollTop=body.scrollHeight;
+ box.replaceChildren(head,body);renderMailAI();body.scrollTop=body.scrollHeight;readerFocus(box);
 }
 function mailAIResultText(ai){const count=ai.proposal_ids?.length||0;return count?AtlantaUX.count(count,'AI suggestion')+(count===1?' is':' are')+' waiting in Suggestions.':'Analysis complete. No supported task commitments were found; no suggestions were created.';}
 function renderMailAI(){
@@ -2343,11 +2391,11 @@ async function renderConversation(sync){
   const stamp=m.date*1000,today=dayLabel(stamp);
   if(today!==day){day=today;body.append(el('div','chat-day',today));previous=null;}
   const grouped=previous&&previous.sender===m.sender&&stamp-previous.date*1000<5*60000;
-  const row=el('div','chat-msg'+(grouped?' grouped':'')+(m.sender===chatSelf?' mine':'')+(m.name===chatMessage?' selected':'')+(m.available?'':' gone'));row.tabIndex=0;row.dataset.name=m.name;
+  const row=el('div','chat-msg'+(grouped?' grouped':'')+(m.sender===chatSelf?' mine':'')+(m.name===chatMessage?' selected':'')+(m.available?'':' gone'));row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-pressed',String(m.name===chatMessage));row.dataset.name=m.name;
   const text=m.available&&m.body?sourceText(m.body):el('p','message-text',m.available?'No plain text. Cards and attachments are not fetched.':'This message is unavailable or deleted.');
   if(grouped)row.append(el('span','chat-time',new Date(stamp).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})),text);
   else{const top=el('div','message-top');top.append(el('strong','',m.sender),el('span','hint',new Date(stamp).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})));const main=el('div');main.append(top,text);row.append(avatar(m.sender),main);}
-  row.onclick=event=>{const picked=chatPick(messages,messages.indexOf(m),event.shiftKey);chatPicked=picked.map(p=>p.name);chatMessage=chatPicked[0];const names=new Set(chatPicked);for(const other of body.querySelectorAll('.chat-msg'))other.classList.toggle('selected',names.has(other.dataset.name));renderChatActions(picked);};
+  row.onclick=event=>{const picked=chatPick(messages,messages.indexOf(m),event.shiftKey);chatPicked=picked.map(p=>p.name);chatMessage=chatPicked[0];const names=new Set(chatPicked);for(const other of body.querySelectorAll('.chat-msg')){const on=names.has(other.dataset.name);other.classList.toggle('selected',on);other.setAttribute('aria-pressed',String(on));}renderChatActions(picked);};
   row.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();row.click();}};
   if(m.identity)row.append(senderIdentityButton(m.identity,m.sender));
   const taskMark=sourceTaskMark(sourceTasks('google_chat',m.name));if(taskMark)row.append(taskMark);
@@ -2357,8 +2405,8 @@ async function renderConversation(sync){
  const actions=el('div','reader-actions');
  // A pick survives a refresh while its messages are still there; a link to one message picks only that message.
  const kept=chatPicked[0]===chatMessage?messages.filter(m=>chatPicked.includes(m.name)):[];const picked=kept.length===chatPicked.length&&kept.length?kept:messages.filter(m=>m.name===chatMessage);chatPicked=picked.map(m=>m.name);
- for(const row of body.querySelectorAll('.chat-msg'))row.classList.toggle('selected',chatPicked.includes(row.dataset.name));
- box.replaceChildren(head,body,actions);renderChatActions(picked);
+ for(const row of body.querySelectorAll('.chat-msg')){const on=chatPicked.includes(row.dataset.name);row.classList.toggle('selected',on);row.setAttribute('aria-pressed',String(on));}
+ box.replaceChildren(head,body,actions);renderChatActions(picked);readerFocus(box);
  const chosen=body.querySelector('.chat-msg.selected');if(chosen)chosen.scrollIntoView({block:'center'});else body.scrollTop=body.scrollHeight;
 }
 // A click picks the whole burst: consecutive messages of one sender less than 5 minutes apart (2026-11-23), because
@@ -2434,7 +2482,7 @@ async function openGitHubItem(key){
  actions.append(el('span','reader-quote','Local task status stays independent of GitHub.'),suggest,refresh,link);
  const linked=await api('/api/github/links?'+new URLSearchParams({repository:r.repository,number:String(r.number)}));
  if(linked.length){const box=el('div','linked-in-atlanta');box.append(el('h4','','Linked in Atlanta · on this Mac'));for(const l of linked)box.append(el('p','profile-row',(l.resource_kind==='deleted'?'':l.resource_kind+' · ')+l.resource_text));body.prepend(box);}
- if(readers.current(request)&&view==='tasks'&&workTab==='github')$('github-detail').replaceChildren(head,body,actions);
+ if(readers.current(request)&&view==='tasks'&&workTab==='github'){$('github-detail').replaceChildren(head,body,actions);readerFocus($('github-detail'));}
 }
 $('github-connect').onclick=()=>perform(async()=>{const token=$('github-token').value.trim();try{await api('/api/github/connect',{token});await loadGitHub();await loadRepoReports();}finally{$('github-token').value='';}});
 $('github-disconnect').onclick=()=>perform(async()=>{if(!(await ask('Remove the GitHub token from this Mac? The token stays valid on GitHub until you revoke it there.',{ok:'Disconnect',danger:true})))return;await api('/api/github/disconnect',{});await loadGitHub();repoReport=null;repoReportId='';$('repo-report-detail').replaceChildren();});
@@ -2875,7 +2923,7 @@ function renderTasks() {
  const noKindItems=!itemsData.items.some(item=>item.kind===itemKind);
  $('manager-all-filters').hidden=noKindItems||inbox;$('source-filter').hidden=noKindItems||inbox;$('status-filter').hidden=noKindItems||inbox;
  const filter=itemKind==='task'&&managerView==='inbox'?'all':statusFilter[itemKind];
- $('status-filter').replaceChildren(...STATUS_FILTERS[itemKind].map(([key,label])=>{const button=btn(key===filter?'selected':'',label);
+ $('status-filter').replaceChildren(...STATUS_FILTERS[itemKind].map(([key,label])=>{const button=btn(key===filter?'selected':'',label);button.setAttribute('aria-pressed',String(key===filter));
   // Open and Overdue carry their counts as a mark next to the label.
   const count=itemKind==='task'?({open:open.length,overdue:late.length})[key]:undefined;if(count!==undefined){button.dataset.count=String(count);button.dataset.filter=key;}button.onclick=()=>{statusFilter[itemKind]=key;if(itemKind==='task'){store('tasks-status',key);taskWorkflow='';store('tasks-workflow','');}renderTasks();};return button;}));
  segmentedChoice($('source-filter'),[['','All sources'],['manual','Manual'],['meeting','Meetings'],['gmail','Gmail'],['agentmail','AgentMail'],['google_chat','Chat'],['github','GitHub']],sourceFilter,value=>{sourceFilter=value;store('tasks-source',value);renderTasks();});
@@ -2943,6 +2991,7 @@ function showWorkTab(tab){
  for(const id of new Set(Object.values(WORK_PANELS)))$(id).hidden=id!==WORK_PANELS[tab];
  for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;
  if(tab==='task'||tab==='decision'){itemKind=tab;renderTasks();}
+ else if(tab==='questions')renderTrackedQuestions();
  else if(tab==='review')perform(loadReviewQueue);
  else if(tab==='agentmail')perform(loadAgentMail);
  else if(tab==='gmail')perform(loadMail);else if(tab==='chat')perform(loadChat);else if(tab==='github')perform(async()=>{await loadGitHub();showGitHubSection(ghSection);});
@@ -4432,6 +4481,15 @@ async function createProject(){const spec=await askProject();if(!spec)return nul
 $('workspace-new').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;const created=await createProject();if(!created)return;fillProjects($('workspace-project'),created.id,'All projects',[option('Unassigned','__none__')]);await loadWorkspace();});
 $('settings-new-project').onclick=()=>perform(async()=>{if(await createProject())renderProjectSettings();});
 for(const b of $('workspace-tabs').querySelectorAll('button'))b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;workspaceSection=b.dataset.section;renderWorkspace();syncRoute(true);});
+// Every tab strip gets the same keyboard behaviour and the same single tab stop (2026-12-07).
+wireTablist($('work-tabs'),tab=>$(WORK_PANELS[tab.dataset.workTab]));
+wireTablist($('source-tabs'),tab=>$(WORK_PANELS[tab.dataset.workTab]));
+wireTablist($('team-tabs'),tab=>$('team-'+tab.dataset.teamTab+'-panel'));
+wireTablist($('workspace-tabs'));
+wireTablist($('library-tabs'),tab=>$(tab.dataset.library));
+wireTablist($('detail-tabs'),tab=>$({review:'review-panel',daily:'daily-panel',transcript:'transcript-panel',outcomes:'outcomes-panel',notes:'notes-panel',team:'team-analysis-panel',analytics:'meeting-analytics-panel'}[tab.id.replace('tab-','')]));
+wireTablist(document.querySelector('.settings-groups'));
+wireTablist(document.querySelector('.settings-tabs'),tab=>document.querySelector('.settings-panel[data-tab="'+tab.dataset.tab+'"]'));
 
 const CONVERSATION_LABELS={meeting:'Meeting',excerpt:'Transcript excerpt',gmail:'Gmail',google_chat:'Google Chat',attached:'Saved snapshot'};
 let conversationPage=null,conversationOffset=0,conversationSequence=0;

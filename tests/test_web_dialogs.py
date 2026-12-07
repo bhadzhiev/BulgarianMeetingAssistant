@@ -17,6 +17,6 @@ class WebDialogTests(unittest.TestCase):
         page, code = (WEB / 'index.html').read_text(), (WEB / 'app.js').read_text()
         self.assertNotIn('meeting-review-dialog', page + code)
         self.assertIn('id="tab-review"', page)
-        self.assertIn('<div id="review-panel" class="card" hidden>', page)
+        self.assertIn('<div id="review-panel" class="card" role="tabpanel" hidden>', page)
         self.assertIn("['review','review-panel']", code)
         self.assertIn("['review','daily','outcomes','notes','team','analytics'].includes(tab)", code)

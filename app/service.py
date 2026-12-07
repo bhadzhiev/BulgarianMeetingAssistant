@@ -3354,6 +3354,15 @@ class MeetingService:
                 result['vocabulary_suggestions'] = self.vocabulary_suggestions(text, clean['text'])
             return result
 
+    def open_subtask_parents(self, item_ids):
+        """The ids that still have an unfinished subtask: completing a main task needs a yes or no per task, not the list."""
+        from .task_hierarchy import unfinished
+        if not isinstance(item_ids, list) or len(item_ids) > 200 or any(
+                not isinstance(value, str) or not re.fullmatch(r'[a-f0-9]{1,64}', value) for value in item_ids):
+            raise ValueError('Invalid item ids')
+        with self.lock, self.items.lock:
+            return dict(parents=[value for value in dict.fromkeys(item_ids) if unfinished(self.items.items, value)])
+
     def vocabulary_suggestions(self, old, new):
         """Terms that a text correction teaches, which the vocabulary and the known names do not have yet."""
         from .vocabulary import suggestions

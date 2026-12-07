@@ -10,10 +10,10 @@
   <a href="/?view=team" id="open-team" class="tasks-link sidebar-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-6 6.5-6s5.9 2.4 6.5 6M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.4c2 .8 3.2 2.9 3.5 5.6"/></svg>Team</a>
   <a href="/?view=conversations" id="open-conversations" class="tasks-link sidebar-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4v16H5zM10 4h4v16h-4zM15 5l4 1-3 14-4-1z"/></svg>Library</a>
   <a href="/?view=projects" id="open-projects" class="tasks-link sidebar-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3zM3 7V5h6l2 2"/></svg>Projects</a>
+  <a href="/?view=prepare" id="open-prepare" class="tasks-link sidebar-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8M6 8h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM9 13h6M9 16h4"/></svg>Prepare me</a>
+  <a href="/?view=find" id="open-find" class="tasks-link sidebar-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Search &amp; ask</a>
   </nav>
   <button id="open-analytics" class="secondary wide tasks-link" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Conversation analytics</button>
-  <button id="open-prepare" class="secondary wide tasks-link" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8M6 8h12a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM9 13h6M9 16h4"/></svg>Prepare me</button>
-  <button id="open-find" class="secondary wide tasks-link" hidden><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Search &amp; ask</button>
   <p class="search-label">Recent meetings</p><label class="recent-filter-label" for="project-filter">Filter recent meetings</label>
   <select id="project-filter" class="project-filter" aria-label="Filter recent meetings by project"></select>
   <nav id="library" aria-label="Meeting library"></nav>
@@ -549,10 +549,22 @@
 <p id="prompt-target" class="hint" role="status"></p><details id="prompt-request" hidden><summary>Full test messages and schema</summary><pre id="prompt-messages" class="prompt-preview"></pre></details><pre id="prompt-result" class="prompt-preview" aria-live="polite"></pre>
 <p id="prompt-error" class="error" role="alert" hidden></p>
 </div>
-<div class="settings-panel" data-tab="help" role="tabpanel" hidden><h3>Help and diagnostics</h3><p class="hint">Copy technical diagnostics when reporting a problem. Credentials and transcript text are excluded.</p><button id="copy-diagnostics" type="button" class="quiet diagnostics-button">Copy diagnostics</button></div>
+<div class="settings-panel" data-tab="help" role="tabpanel" hidden><h3>Help and diagnostics</h3><p class="hint">Copy technical diagnostics when reporting a problem. Credentials and transcript text are excluded.</p><div class="work-actions"><button id="shortcuts-open" type="button" class="quiet">Keyboard shortcuts</button><button id="copy-diagnostics" type="button" class="quiet diagnostics-button">Copy diagnostics</button></div></div>
 <div class="settings-panel" data-tab="backup" role="tabpanel" hidden><p class="hint">Archives include every meeting with its audio, transcripts, notes and versions, plus known speakers and topic trackers. A recording in progress is left out. Folder: <code id="backup-folder"></code></p><p class="hint">After each archive, the app restores it into a temporary folder, compares every file with its checksum and opens every meeting. Only an archive that passes is kept.</p><button id="backup-now" class="secondary" type="button">Archive library now</button><p id="backup-status" class="hint" role="status"></p><div id="backup-list" class="backup-list"></div><p class="hint">Restore adds missing meetings. If a metadata file needs recovery, choose an archive containing that file. Atlanta preserves the damaged original as a .corrupt-*.json copy before recovery. Healthy metadata keeps its existing entries.</p></div>
 </div>
 <div class="settings-footer"><div id="settings-privacy" class="notice"></div><p class="hint">Processing and retries use these settings. Active recordings keep the settings they started with.</p><div class="review-footer"><button id="settings-cancel" class="secondary dismiss-action" type="button">Cancel</button><button id="settings-save" class="primary" type="submit">Save settings</button></div></div></form></dialog>
+<dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title"><h2 id="shortcuts-title">Keyboard shortcuts</h2>
+<table class="shortcuts"><tbody>
+<tr><td><kbd>⌘N</kbd></td><td>New meeting <span class="hint">⌥⌘N in a browser</span></td></tr>
+<tr><td><kbd>⌘,</kbd></td><td>Settings</td></tr>
+<tr><td><kbd>⌘F</kbd></td><td>Search &amp; ask</td></tr>
+<tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd></td><td>Back and forward <span class="hint">or ⌥← ⌥→</span></td></tr>
+<tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>While recording: Important, Decision, Check later</td></tr>
+<tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>In the Inbox: next and previous proposal</td></tr>
+<tr><td><kbd>a</kbd> <kbd>s</kbd> <kbd>d</kbd> <kbd>r</kbd></td><td>In the Inbox: accept, snooze, dismiss, restore</td></tr>
+<tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
+</tbody></table>
+<div class="editor-actions"><button id="shortcuts-close" class="primary" type="button">Close</button></div></dialog>
 <datalist id="known-speakers"></datalist>
 <div id="activity-status" role="status" aria-live="polite" popover="manual" hidden></div>
 <div id="jobs-panel" popover="auto" role="dialog" aria-label="Background jobs"></div>

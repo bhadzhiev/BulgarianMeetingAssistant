@@ -2,10 +2,15 @@
 
 ## Find your way around
 
-- **Sidebar:** New meeting, My Work, Library and Projects. **Library** holds Conversations, Search & ask
-  and Analytics as tabs. **Prepare me** opens from a project (**Projects → Prepare me**) or from the
+- **Sidebar:** New meeting, My Work, Team, Library, Projects, Prepare me and Search & ask. **Library**
+  opens Conversations and holds Calendar, Search & ask and Analytics as tabs. **Prepare me** opens from
+  the sidebar, from a project (**Projects → Prepare me**) or from the
   project chip of a meeting. Without a chosen project, it starts with the project of the newest meeting
   that has one, or asks you to choose.
+- **Keyboard shortcuts:** press **?** for the list (⌘N, ⌘,, ⌘F, ⌘[ and ⌘], 1 2 3 while recording,
+  j k a s d r in the Inbox). Settings → Help opens the same window.
+- **Unsaved text:** a typed meeting name, a pasted transcript and a marker note count as edits, so
+  leaving the view asks before they are lost.
 - **Back and Forward:** every view and tab has its own address. Use the ‹ › buttons in the top bar,
   ⌘[ and ⌘], or Alt+← and Alt+→. A reload keeps the view, the tab and the selected project.
 - **Recording bar:** while a meeting records, a bar stays at the top of every other view. It shows the

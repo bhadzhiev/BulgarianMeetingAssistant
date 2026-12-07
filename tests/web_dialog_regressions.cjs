@@ -20,7 +20,7 @@ function fixture(){
 (async()=>{
  const f=fixture(),policies=JSON.parse(vm.runInContext('JSON.stringify(dialogPolicies)',f.c));
  const ids=[...html.matchAll(/<dialog id="([^"]+)"/g)].map(m=>m[1]);
- assert.deepEqual(Object.keys(policies).sort(),ids.sort(),'Every actual modal needs an explicit policy');assert.equal(ids.length,27);
+ assert.deepEqual(Object.keys(policies).sort(),ids.sort(),'Every actual modal needs an explicit policy');assert.equal(ids.length,28);
  const htmlIds=new Set([...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]));
  for(const p of Object.values(policies))for(const id of [p.close,p.cancel,p.form,...(p.actions||[]),...(p.otherClose||[])].filter(Boolean))assert(htmlIds.has(id),'Missing dialog control '+id);
  for(const [id,p] of Object.entries(policies)){
@@ -89,5 +89,5 @@ function fixture(){
  vm.runInContext(source.split('\n').find(line=>line.startsWith("$('ask-input').onkeydown=")),q);
  let prevented=false;nodes['ask-input'].onkeydown({key:'Enter',preventDefault(){prevented=true;}});assert(!prevented);assert(nodes['ask-dialog'].open);
  nodes['ask-input'].value='First paragraph\nSecond paragraph';nodes['ask-dialog'].close('ok');assert.equal(await multiline,'First paragraph\nSecond paragraph');
- console.log('Dialogs PASS: all 17 policies, close/Escape parity, queued confirmations, save exclusion, error recovery and dirty cleanup.');
+ console.log('Dialogs PASS: every policy, close/Escape parity, queued confirmations, save exclusion, error recovery and dirty cleanup.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -669,6 +669,28 @@ speaker model separates the speakers, and the Scribe word timestamps assign each
 a speaker. Live captions continue using local Whisper. Scribe Realtime and importing a transcript from an
 ElevenLabs editor URL are not part of this integration.
 
+### MAI Transcribe 2.5 through OpenRouter
+
+In **Settings → Recording → Transcription**, choose **Cloud · MAI Transcribe 2.5 · OpenRouter**.
+Create a key at https://openrouter.ai/settings/keys, paste it into **OpenRouter API key**, then
+save settings. The app saves the key in the shared Atlanta Keychain item (`openrouter:default`).
+**Forget OpenRouter key** removes it. Alternatively, set `OPENROUTER_API_KEY` before launching; the
+app uses it and does not save it. This key is only for transcription. The configured API keeps its
+own key, even when it also points to OpenRouter, so one provider never receives another's key.
+
+The model is `microsoft/mai-transcribe-2.5` (added 2026-12-12). OpenRouter accepts at most 25 MB in
+one upload, so the app sends the recording in ten-minute WAV parts. Each part ends at a quiet moment.
+An interrupted job resumes from the last finished part. The app asks for word timestamps
+(`verbose_json`); when a response has none, it uses segment times, then the part's start and end.
+The vocabulary is sent as `keyterms` (up to 1000 terms, the same limits as Scribe).
+
+The app sends no language code. The model detects the language and handles code switching.
+OpenRouter does not list the MAI languages, so a fixed `bg` could make every request fail.
+Compare a representative Bulgarian recording with Whisper or Scribe before you change your default.
+
+Speaker separation stays local, as with Scribe. The configured AI correction runs after MAI
+Transcribe, because MAI has no built-in transcript edit. Live captions continue using local Whisper.
+
 **Vocabulary & names** is the single dictionary shared by speech recognition, transcript
 correction and meeting notes. Existing comma-, semicolon- or newline-separated lists still work.
 Optionally enter a preferred spelling with phonetic variants, one entry per line:

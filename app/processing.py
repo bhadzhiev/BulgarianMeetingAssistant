@@ -98,6 +98,11 @@ def transcribe(directory: Path, settings: dict, progress, api_key: str = '', spe
         # Scribe v3 edits the transcript in the same request instead of the per-part AI correction (2026-11-13).
         edit = scribe.edit_instruction(settings.get('whisper_vocabulary', ''), speakers) \
             if settings.get('transcript_correction', 'none') != 'none' else ''
+    if provider == 'mai':
+        from . import mai_transcribe as mai
+        if not api_key:
+            raise ValueError('Add an OpenRouter API key in Settings before transcription.')
+        prompt = mai.keyterms(settings.get('whisper_vocabulary', ''))
     if provider == 'openai' and not api_key:
         raise ValueError('Add an OpenAI API key in Settings before processing with cloud transcription.')
     if provider == 'local':
@@ -132,8 +137,8 @@ def transcribe(directory: Path, settings: dict, progress, api_key: str = '', spe
             from . import vad as voice
             detector, reason = voice.load(Path(settings['models_dir']), progress)
             vad = voice.LABEL if detector else reason
-    word_alignment = provider == 'elevenlabs' or provider in {'local', 'parakeet', 'parakeet_sherpa'} and settings.get('diarization_enabled', True)
-    model_name = parakeet.MODEL_NAME if provider in {'parakeet', 'parakeet_sherpa'} else settings['local_model'] if provider == 'local' else scribe.MODEL if provider == 'elevenlabs' else settings['cloud_model']
+    word_alignment = provider in {'elevenlabs', 'mai'} or provider in {'local', 'parakeet', 'parakeet_sherpa'} and settings.get('diarization_enabled', True)
+    model_name = parakeet.MODEL_NAME if provider in {'parakeet', 'parakeet_sherpa'} else settings['local_model'] if provider == 'local' else scribe.MODEL if provider == 'elevenlabs' else mai.MODEL if provider == 'mai' else settings['cloud_model']
     segments = []
     audio_path = directory / 'recording.wav'
     try:
@@ -153,6 +158,7 @@ def transcribe(directory: Path, settings: dict, progress, api_key: str = '', spe
         signature = hashlib.sha256(json.dumps(dict(version=2, word_alignment=word_alignment, backend_version=backend_version, audio=audio_digest(audio_path),
             provider=provider, model=model_name,
             model_file=model_stat, vad=vad_state, prompt=prompt, preparation=preparation,
+            **({'chunk_seconds': mai.CHUNK_SECONDS} if provider == 'mai' else {}),
             **({'request': 'whole recording', 'edit': hashlib.sha256(edit.encode()).hexdigest()[:16]} if provider == 'elevenlabs' else {}),
             **({'hotwords_score': parakeet.HOTWORDS_SCORE, 'length_reward': parakeet.LENGTH_REWARD} if provider == 'parakeet_sherpa' else {}),
             **({'model_revision': parakeet.MODEL_REVISION} if provider in {'parakeet', 'parakeet_sherpa'} else {})), sort_keys=True).encode()).hexdigest()
@@ -184,14 +190,16 @@ def transcribe(directory: Path, settings: dict, progress, api_key: str = '', spe
                     edit_result = dict(provider='scribe_transcript_edit', model=scribe.MODEL,
                                        changed=edit_changed, rejected=edit_rejected)
                 cursor = total
+            # MAI Transcribe gets ten-minute chunks: more context per request, still under the 25 MB upload limit.
+            chunk_frames = rate * (mai.CHUNK_SECONDS if provider == 'mai' else 60)
             while cursor < total:
                 # Bound memory and cloud request size. Prefer a quiet boundary in the last 5s.
-                raw = source.readframes(min(rate * 60, total - cursor))
+                raw = source.readframes(min(chunk_frames, total - cursor))
                 samples = np.frombuffer(raw, dtype=np.int16)
                 count = len(samples)
                 if count == 0:
                     break
-                if count == rate * 60 and cursor + count < total:
+                if count == chunk_frames and cursor + count < total:
                     tail = samples[-rate * 5:].astype(np.float32).reshape(-1, 1600)
                     energies = np.mean(tail ** 2, axis=1)
                     count = count - rate * 5 + (int(np.argmin(energies)) + 1) * 1600
@@ -227,13 +235,16 @@ def transcribe(directory: Path, settings: dict, progress, api_key: str = '', spe
                         chunk.setsampwidth(2)
                         chunk.setframerate(rate)
                         chunk.writeframes(samples.tobytes())
-                    response = upload_audio(buffer.getvalue(), api_key, settings['cloud_model'])
-                    text = response.get('text')
-                    if not isinstance(text, str):
-                        raise ValueError('Cloud transcription returned no text')
-                    if text.strip():
-                        # Cloud text has chunk timestamps, not fabricated word alignment.
-                        segments.append(TranscriptSegment(start, end, text.strip()))
+                    if provider == 'mai':
+                        segments.extend(TranscriptSegment(**unit) for unit in mai.transcribe(buffer.getvalue(), api_key, prompt, start, end, timeout=300))
+                    else:
+                        response = upload_audio(buffer.getvalue(), api_key, settings['cloud_model'])
+                        text = response.get('text')
+                        if not isinstance(text, str):
+                            raise ValueError('Cloud transcription returned no text')
+                        if text.strip():
+                            # Cloud text has chunk timestamps, not fabricated word alignment.
+                            segments.append(TranscriptSegment(start, end, text.strip()))
                 cursor += count
                 atomic_json(directory / 'transcript.partial.json', [asdict(s) for s in segments])
                 atomic_json(checkpoint, dict(signature=signature, cursor=cursor, segments=[asdict(s) for s in segments]))
@@ -261,14 +272,14 @@ def transcribe(directory: Path, settings: dict, progress, api_key: str = '', spe
         save_transcript(directory, segments)
         if units:
             atomic_json(directory / 'transcript.alignment.json', dict(version=1, source_revision=revision([asdict(s) for s in segments]),
-                method=parakeet.ALIGNMENT_METHOD if provider in {'parakeet', 'parakeet_sherpa'} else scribe.ALIGNMENT_METHOD if provider == 'elevenlabs' else 'whisper.cpp experimental word boundaries', units=units))
+                method=parakeet.ALIGNMENT_METHOD if provider in {'parakeet', 'parakeet_sherpa'} else scribe.ALIGNMENT_METHOD if provider == 'elevenlabs' else mai.ALIGNMENT_METHOD if provider == 'mai' else 'whisper.cpp experimental word boundaries', units=units))
         if preparation['profile'] == 'light':
             os.replace(audio_path, directory / 'transcription.wav')
         else:
             (directory / 'transcription.wav').unlink(missing_ok=True)
         metadata = dict(provider=provider,
             model=model_name,
-            timestamps='word' if provider == 'elevenlabs' else 'segment' if provider in {'local', 'parakeet', 'parakeet_sherpa'} else 'approximate chunk boundaries',
+            timestamps='word' if provider in {'elevenlabs', 'mai'} else 'segment' if provider in {'local', 'parakeet', 'parakeet_sherpa'} else 'approximate chunk boundaries',
             audio_preparation=preparation, resumed_from_seconds=resumed_from)
         if provider == 'elevenlabs':
             metadata.update(language='bg', secondary_languages=['en'], vocabulary_applied=bool(prompt), word_boundaries=True, speaker_recognition='local')
@@ -276,6 +287,9 @@ def transcribe(directory: Path, settings: dict, progress, api_key: str = '', spe
                 metadata['correction'] = edit_result
             if edit_error:
                 metadata['correction_error'] = edit_error
+        if provider == 'mai':
+            metadata.update(language='auto', vocabulary_applied=bool(prompt), word_boundaries=True, speaker_recognition='local',
+                            chunk_seconds=mai.CHUNK_SECONDS)
         if provider == 'local':
             metadata.update(vad=vad is True, prompt=prompt or None, word_boundaries=bool(units))
             if isinstance(vad, str):

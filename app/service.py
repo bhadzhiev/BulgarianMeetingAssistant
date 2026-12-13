@@ -103,6 +103,8 @@ class MeetingService:
         self.api_key = os.environ.get('OPENAI_API_KEY', '')
         self.elevenlabs_api_key = os.environ.get('ELEVENLABS_API_KEY', '')
         self.elevenlabs_key_error = None
+        self.openrouter_api_key = os.environ.get('OPENROUTER_API_KEY', '')
+        self.openrouter_key_error = None
         # The key of the configured (OpenAI-compatible) API, for example a cloud endpoint. A local server needs none.
         self.local_ai_api_key = os.environ.get('LOCAL_AI_API_KEY', '')
         self.local_ai_key_error = None
@@ -125,6 +127,16 @@ class MeetingService:
                 self.elevenlabs_api_key = saved.get('api_key', '') if isinstance(saved, dict) else ''
             except Exception:
                 self.elevenlabs_key_error = 'The ElevenLabs key could not be read from Keychain. Unlock Keychain or enter the key again.'
+        # The OpenRouter key is only for MAI Transcribe. The configured API keeps its own key, even on OpenRouter.
+        self.openrouter_marker = root / 'openrouter.json'
+        from .mai_transcribe import KeyStore as OpenRouterKeyStore
+        self.openrouter_store = OpenRouterKeyStore()
+        if not self.openrouter_api_key and self.openrouter_marker.exists():
+            try:
+                saved = self.openrouter_store.get()
+                self.openrouter_api_key = saved.get('api_key', '') if isinstance(saved, dict) else ''
+            except Exception:
+                self.openrouter_key_error = 'The OpenRouter key could not be read from Keychain. Unlock Keychain or enter the key again.'
         self.lock = threading.RLock()
         self.active = None
         self.start_thread = None
@@ -225,7 +237,7 @@ class MeetingService:
                              f"{int(PROMPT_TOKENS + MIN_PART_CHARS / CHARS_PER_TOKEN)} tokens below the model context.")
         if values['local_ai_format'] not in {'json_schema', 'json_object', 'text'}:
             raise ValueError('Invalid API response format')
-        if (values['transcription'] not in {'local', 'parakeet', 'parakeet_sherpa', 'openai', 'elevenlabs'} or values['summarizer'] not in {'none', 'local', 'openai'}
+        if (values['transcription'] not in {'local', 'parakeet', 'parakeet_sherpa', 'openai', 'elevenlabs', 'mai'} or values['summarizer'] not in {'none', 'local', 'openai'}
                 or values['transcript_correction'] not in {'none', 'local', 'openai'}):
             raise ValueError('Invalid processing provider')
         vocabulary = values['whisper_vocabulary']
@@ -236,6 +248,9 @@ class MeetingService:
         if values['transcription'] == 'elevenlabs':
             from .scribe import keyterms
             keyterms(vocabulary)
+        if values['transcription'] == 'mai':
+            from .mai_transcribe import keyterms as mai_keyterms
+            mai_keyterms(vocabulary)
         for field in ['auto_process', 'live_transcription', 'whisper_vad', 'diarization_enabled', 'auto_title', 'meeting_task_ai', 'calendar_enabled']:
             if type(values[field]) is not bool:
                 raise ValueError(f'{field} must be true or false')
@@ -262,6 +277,9 @@ class MeetingService:
             elevenlabs_key = values.pop('elevenlabs_api_key', None)
             if elevenlabs_key is not None and (not isinstance(elevenlabs_key, str) or len(elevenlabs_key) > 1000 or any(ord(c) < 32 for c in elevenlabs_key)):
                 raise ValueError('Invalid ElevenLabs API key')
+            openrouter_key = values.pop('openrouter_api_key', None)
+            if openrouter_key is not None and (not isinstance(openrouter_key, str) or len(openrouter_key) > 1000 or any(ord(c) < 32 for c in openrouter_key)):
+                raise ValueError('Invalid OpenRouter API key')
             key = values.pop('api_key', None)
             if key is not None and (not isinstance(key, str) or len(key) > 1000 or '\n' in key):
                 raise ValueError('Invalid API key')
@@ -300,9 +318,12 @@ class MeetingService:
                 self.api_key = key.strip()
             if elevenlabs_key is not None:
                 self._save_elevenlabs_key(elevenlabs_key.strip())
+            if openrouter_key is not None:
+                self._save_openrouter_key(openrouter_key.strip())
             if local_key is not None:
                 self._save_local_ai_key(local_key.strip())
-            return dict(elevenlabs_api_key_configured=bool(self.elevenlabs_api_key), elevenlabs_key_error=self.elevenlabs_key_error, settings=self.settings, api_key_configured=bool(self.api_key), google=self.google.status(),
+            return dict(elevenlabs_api_key_configured=bool(self.elevenlabs_api_key), elevenlabs_key_error=self.elevenlabs_key_error,
+                        openrouter_api_key_configured=bool(self.openrouter_api_key), openrouter_key_error=self.openrouter_key_error, settings=self.settings, api_key_configured=bool(self.api_key), google=self.google.status(),
                         **self.local_ai_key_status())
 
     def local_ai_key_status(self):
@@ -315,7 +336,7 @@ class MeetingService:
         return self.api_key if provider == 'openai' else self.local_ai_api_key if provider == 'local' else ''
 
     def redact(self, message):
-        for secret in (self.api_key, self.local_ai_api_key, self.elevenlabs_api_key):
+        for secret in (self.api_key, self.local_ai_api_key, self.elevenlabs_api_key, self.openrouter_api_key):
             if secret:
                 message = message.replace(secret, '[redacted]')
         return message
@@ -350,11 +371,32 @@ class MeetingService:
                                          'The ElevenLabs key could not be removed from Keychain.')
         self.elevenlabs_api_key = key
 
+    def _save_openrouter_key(self, key):
+        """Keep the key in Keychain; an empty key forgets it. Settings stay saved if Keychain refuses."""
+        try:
+            if key:
+                self.openrouter_store.set(dict(api_key=key))
+                atomic_json(self.openrouter_marker, dict(saved=True))
+            else:
+                self.openrouter_store.delete()
+                self.openrouter_marker.unlink(missing_ok=True)
+            self.openrouter_key_error = None
+        except Exception:
+            self.openrouter_key_error = ('The OpenRouter key is kept only until the app closes: Keychain refused it.' if key else
+                                         'The OpenRouter key could not be removed from Keychain.')
+        self.openrouter_api_key = key
+
+    def transcription_key(self, provider):
+        """The key of one speech provider. A key never goes to another provider."""
+        return dict(elevenlabs=self.elevenlabs_api_key, mai=self.openrouter_api_key, openai=self.api_key).get(provider, '')
+
     def readiness(self):
         """What the next recording needs, checked without downloading or opening devices."""
         provider = self.settings['transcription']
         if provider == 'elevenlabs':
             model = dict(ready=bool(self.elevenlabs_api_key), label='Scribe v3 key set' if self.elevenlabs_api_key else 'Add an ElevenLabs key in Settings')
+        elif provider == 'mai':
+            model = dict(ready=bool(self.openrouter_api_key), label='MAI Transcribe key set' if self.openrouter_api_key else 'Add an OpenRouter key in Settings')
         elif provider == 'openai':
             model = dict(ready=bool(self.api_key), label='OpenAI key set' if self.api_key else 'Add an OpenAI key in Settings')
         elif provider == 'parakeet_sherpa':
@@ -395,7 +437,7 @@ class MeetingService:
             return dict(meetings=meetings, active=active, google=self.google.status(),
                 capture_setup=self.capture_setup.public(), storage_errors=self.metadata_errors(), settings_error=self.settings_error, desktop_mode=self.desktop_mode, diarization=diarization.availability(), parakeet=parakeet.availability(), parakeet_sherpa=parakeet_sherpa.availability(),
                 speakers=self.library.speakers(), people_migration=self.library.people_migration, voices=dict(self.voice_job), people=self.people.list(), meeting_types=meeting_types.public(self.templates.list()), trackers=self.library.trackers(), task_summary=self.task_summary(), projects=self.projects.data,
-                settings=self.settings, elevenlabs_api_key_configured=bool(self.elevenlabs_api_key), elevenlabs_key_error=self.elevenlabs_key_error, api_key_configured=bool(self.api_key), **self.local_ai_key_status(), devices=inputs, readiness=self.readiness(),
+                settings=self.settings, elevenlabs_api_key_configured=bool(self.elevenlabs_api_key), elevenlabs_key_error=self.elevenlabs_key_error, openrouter_api_key_configured=bool(self.openrouter_api_key), openrouter_key_error=self.openrouter_key_error, api_key_configured=bool(self.api_key), **self.local_ai_key_status(), devices=inputs, readiness=self.readiness(),
                 device_error=device_error, preview_level=self.preview_level,
                 preview_active=self.preview is not None,
                 system_audio_available=(self.project / 'bin/SystemAudio').exists())
@@ -857,15 +899,17 @@ class MeetingService:
                 raise ValueError('Transcribe or import a meeting before running analytics')
             # Capture the keys for this job; they are never persisted in metadata.
             key = self.api_key
-            elevenlabs_key = self.elevenlabs_api_key
+            speech_key = self.transcription_key(settings['transcription'])
             local_key = self.local_ai_api_key
             from .local_ai import is_remote
             uses_local = (action in {'all', 'summarize', 'correct_summarize'} and settings['summarizer'] == 'local'
                           or action in {'correct', 'correct_summarize'} and settings['transcript_correction'] == 'local')
             if uses_local and is_remote(settings.get('local_ai_base_url')) and not local_key:
                 raise ValueError('Add the API key of the configured API in Settings first. Your recording is saved.')
-            if action in {'all', 'transcribe'} and settings['transcription'] == 'elevenlabs' and not elevenlabs_key:
+            if action in {'all', 'transcribe'} and settings['transcription'] == 'elevenlabs' and not speech_key:
                 raise ValueError('Add an ElevenLabs API key in Settings first. Your recording is saved.')
+            if action in {'all', 'transcribe'} and settings['transcription'] == 'mai' and not speech_key:
+                raise ValueError('Add an OpenRouter API key in Settings first. Your recording is saved.')
             if (action in {'all', 'transcribe'} and settings['transcription'] == 'openai' or
                 action in {'all', 'summarize','correct_summarize'} and settings['summarizer'] == 'openai' or
                 (action in {'correct','correct_summarize'} or imported_all or action in {'all', 'transcribe'} and settings['transcription'] != 'elevenlabs')
@@ -881,7 +925,7 @@ class MeetingService:
                                 processing_timings={}, processing_elapsed=0)
             if self.active and self.active in self.live_sessions:
                 self.live_sessions[self.active].request_stop('Live captions paused to process a saved meeting. Audio recording continues.')
-            thread = threading.Thread(target=self._process, args=(meeting_id, action, settings, key, elevenlabs_key, imported_all, local_key), daemon=True)
+            thread = threading.Thread(target=self._process, args=(meeting_id, action, settings, key, speech_key, imported_all, local_key), daemon=True)
             self.processing_threads[meeting_id] = thread
             thread.start()
             return {'id': meeting_id, 'status': 'processing'}
@@ -911,7 +955,7 @@ class MeetingService:
         from .worker import execute
         return execute(action, directory, settings, progress, key, speakers, trackers)
 
-    def _process(self, meeting_id, action, settings, key, elevenlabs_key='', auto_correct=False, local_key=''):
+    def _process(self, meeting_id, action, settings, key, speech_key='', auto_correct=False, local_key=''):
         # Each AI step gets the key of its own provider: OpenAI or the configured API.
         step_key = lambda provider: key if provider == 'openai' else local_key if provider == 'local' else ''
         cancel = self.cancel_events.setdefault(meeting_id, threading.Event())
@@ -933,7 +977,7 @@ class MeetingService:
                     self.library.update(meeting_id, duration=duration)
             if action in {'all', 'transcribe'}:
                 with job.step('Transcription'):
-                    self._execute('transcribe', directory, settings, progress, elevenlabs_key if settings['transcription'] == 'elevenlabs' else key, self.library.speakers())
+                    self._execute('transcribe', directory, settings, progress, speech_key, self.library.speakers())
                     if settings['transcription'] == 'elevenlabs':
                         metadata = read_json(directory / 'transcript.metadata.json', {})
                         self.library.update(meeting_id, correction_error=metadata.get('correction_error'))

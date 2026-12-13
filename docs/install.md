@@ -82,9 +82,9 @@ brew install ffmpeg
 
 The browser talks only to `127.0.0.1`. The server uses a random session credential,
 checks request origins, and does not expose a network listener to other computers.
-OpenAI and ElevenLabs keys can be supplied separately in Settings or through
-`OPENAI_API_KEY` and `ELEVENLABS_API_KEY`. An OpenAI key entered in the interface stays in
-process memory. An ElevenLabs key entered in the interface is saved in macOS Keychain. Keys are
+OpenAI, ElevenLabs and OpenRouter keys can be supplied separately in Settings or through
+`OPENAI_API_KEY`, `ELEVENLABS_API_KEY` and `OPENROUTER_API_KEY`. An OpenAI key entered in the interface stays in
+process memory. ElevenLabs and OpenRouter keys entered in the interface are saved in macOS Keychain. Keys are
 never returned by the API or stored in meeting files, and can be forgotten in Settings. A key
 supplied in the environment is loaded again on restart and is not saved.
 Do not share the launch URL: it grants access to this local app session.

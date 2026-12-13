@@ -9,6 +9,6 @@ Migration is lazy on the first credential read. A missing provider slot is copie
 
 During initial migration macOS may request access to the old Google/GitHub records as well as the shared Atlanta record. Afterward Always Allow applies to the shared item for that signed application identity. Ad-hoc signing still changes the identity on rebuild: consolidation does not eliminate that OS-level limitation. Stable signing remains the long-term fix.
 
-The ElevenLabs key uses one slot for all libraries (`elevenlabs:default`) and has no legacy item. Each library keeps an `elevenlabs.json` file with no secret. The app reads Keychain at start only when this file exists.
+The ElevenLabs key uses one slot for all libraries (`elevenlabs:default`) and has no legacy item. Each library keeps an `elevenlabs.json` file with no secret. The app reads Keychain at start only when this file exists. The OpenRouter key for MAI Transcribe works the same way (`openrouter:default`, `openrouter.json`).
 
 Automated tests use memory-only credentials and cover migration verification, denied/corrupt storage, provider/library isolation, disconnect and concurrent updates. Real credentials are migrated only when the updated app accesses them, using normal macOS authorization dialogs.

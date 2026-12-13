@@ -40,6 +40,7 @@ def validate(service,keys,action):
     providers.append(('Analytics','local' if semantic else 'on_device'))
     if any(provider=='openai' for _,provider in providers) and not service.api_key:raise ValueError('Add an OpenAI key before starting cloud processing')
     if any(provider=='elevenlabs' for _,provider in providers) and not service.elevenlabs_api_key:raise ValueError('Add an ElevenLabs key before starting cloud processing')
+    if any(provider=='mai' for _,provider in providers) and not service.openrouter_api_key:raise ValueError('Add an OpenRouter key before starting cloud processing')
     from .local_ai import is_remote
     if any(provider=='local' for _,provider in providers) and is_remote(settings.get('local_ai_base_url')) and not service.local_ai_api_key:
         raise ValueError('Add the API key of the configured API before starting cloud processing')
@@ -48,7 +49,7 @@ def validate(service,keys,action):
         if key==service.active or key in service.busy or meeting.get('title_status')=='generating':raise ValueError('A selected meeting is busy. Try later.')
         if not (directory/'transcript.json').exists():raise ValueError('A saved transcript is required')
         if action=='audio' and not (directory/'recording.wav').exists():raise ValueError('Audio is unavailable. Choose processing from the saved transcript.')
-    return [dict(operation=label,provider=provider,destination='ElevenLabs cloud' if provider=='elevenlabs' else 'OpenAI cloud' if provider=='openai' else service.settings.get('local_ai_base_url','') if provider=='local' else 'On this Mac') for label,provider in providers]
+    return [dict(operation=label,provider=provider,destination='ElevenLabs cloud' if provider=='elevenlabs' else 'OpenRouter cloud (MAI Transcribe)' if provider=='mai' else 'OpenAI cloud' if provider=='openai' else service.settings.get('local_ai_base_url','') if provider=='local' else 'On this Mac') for label,provider in providers]
 
 
 def preview(service,body):

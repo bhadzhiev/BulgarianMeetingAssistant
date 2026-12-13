@@ -10,7 +10,7 @@ Bulgarian speech. It also makes notes, tasks and decisions that you can edit and
 ## What it does
 
 - **Records** a microphone, an online call (system audio) or both. It also imports audio files.
-- **Transcribes** Bulgarian speech on the Mac with Whisper or Parakeet. ElevenLabs Scribe and OpenAI are optional.
+- **Transcribes** Bulgarian speech on the Mac with Whisper or Parakeet. ElevenLabs Scribe, MAI Transcribe (through OpenRouter) and OpenAI are optional.
 - **Separates speakers** and suggests names from voices in earlier meetings. You confirm each name.
 - **Makes notes:** summary, decisions, tasks and open questions. Each statement links to its moment in the recording.
 - **Collects work in My Work:** tasks from meetings, Gmail, Google Chat and GitHub, in one list.

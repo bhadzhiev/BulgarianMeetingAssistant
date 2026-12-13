@@ -2461,3 +2461,7 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .increment-mention q{color:var(--ink)}.increment-mention .hint{margin:0;grid-column:4}
 .increment-date,.increment-person{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:760px){.increment-mention{grid-template-columns:1fr auto}.increment-mention q{grid-column:1/-1}}
+.increment-report-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 8px}.increment-report-head h3{margin:0}.increment-report-head .notice{margin:0}
+.increment-report-text{width:100%;min-height:420px;font:13px/1.6 var(--mono,ui-monospace,Menlo,monospace);resize:vertical;margin:4px 0 10px}
+.increment-signals{margin-bottom:8px}.increment-signal .entity-meta{flex-wrap:wrap}
+#team-increments-panel>.segmented{margin:0 0 18px}

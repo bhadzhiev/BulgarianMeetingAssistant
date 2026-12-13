@@ -22,7 +22,7 @@ from contextlib import contextmanager, nullcontext
 FORMAT = 'meeting-assistant-backup'
 SHARED = ('commit-journal.json', 'capture-setup.json', 'ai-prompts.json', 'settings.json', 'speakers.json', 'trackers.json', 'projects.json', 'items.json', 'repo-reports.json', 'people.json', 'github-links.json', 'meeting-templates.json', 'increments.json')
 ARCHIVE_NAME = re.compile(r'meetings-\d{8}-\d{6}(?:-[a-f0-9]{8})?\.tar\.gz')
-MEMBER = re.compile(r'(?:commit-journal|capture-setup|ai-prompts|settings|speakers|trackers|projects|items|repo-reports|people|github-links|meeting-templates|increments|manifest)\.json|[a-f0-9]{32}(?:/[^/]+)*|team-reviews/[a-f0-9]{12}/[a-f0-9]{12}/(?:review\.md|conversation-notes\.md|metadata\.json|evidence\.json|agreements\.json|review-context\.json|private-preparation\.md)')
+MEMBER = re.compile(r'(?:commit-journal|capture-setup|ai-prompts|settings|speakers|trackers|projects|items|repo-reports|people|github-links|meeting-templates|increments|manifest)\.json|[a-f0-9]{32}(?:/[^/]+)*|increment-reports/[a-f0-9]{12}\.json|team-reviews/[a-f0-9]{12}/[a-f0-9]{12}/(?:review\.md|conversation-notes\.md|metadata\.json|evidence\.json|agreements\.json|review-context\.json|private-preparation\.md)')
 MEETING_ID = re.compile(r'[a-f0-9]{32}')
 # Derived from recording.wav and the saved settings; large, and not needed to restore a meeting.
 DERIVED = {'transcription.wav'}
@@ -55,6 +55,11 @@ def _library_files(root: Path, skip):
             if (path.is_file() and not path.is_symlink() and path.name not in DERIVED
                     and not any(part.startswith('.') for part in relative.parts)):
                 yield relative.as_posix(), path
+    reports = root / 'increment-reports'
+    if reports.is_dir() and not reports.is_symlink():
+        for path in sorted(reports.glob('*.json')):
+            if re.fullmatch(r'[a-f0-9]{12}\.json', path.name) and path.is_file() and not path.is_symlink():
+                yield f'increment-reports/{path.name}', path
     reviews = root / 'team-reviews'
     if reviews.is_dir() and not reviews.is_symlink():
         for person in sorted(reviews.iterdir()):
@@ -236,6 +241,12 @@ def restore(archive_file: Path, library, merge=None, guard=None, validate=None) 
             # Increments are one sequence of periods: a library that has its own keeps it; an empty one gets the saved.
             if (staging / 'increments.json').is_file() and not (library.root / 'increments.json').exists():
                 shutil.copy2(staging / 'increments.json', library.root / 'increments.json')
+                # Its reports belong to those increments, so they come with it; an edited report is never replaced.
+                for path in sorted((staging / 'increment-reports').glob('*.json')) if (staging / 'increment-reports').is_dir() else []:
+                    target = library.root / 'increment-reports' / path.name
+                    if not target.exists():
+                        target.parent.mkdir(exist_ok=True)
+                        shutil.copy2(path, target)
             if merge:
                 merge(staging, set(restored))  # data that the service owns: projects and the task registry
             try:

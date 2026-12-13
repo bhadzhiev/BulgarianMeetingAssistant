@@ -4087,7 +4087,7 @@ function openReviewAgreements(rows){
 }
 // Increments (2026-12-13): the period between two team discussions. Atlanta reads the work of each daily from its
 // transcript once, on request, and groups the same work across the dailies. Each row keeps its quote and moment.
-let incrementId='',incrementList=null,incrementData=null,incrementJob=null,incrementTimer=null,incrementShowAll=false;
+let incrementId='',incrementList=null,incrementData=null,incrementJob=null,incrementTimer=null,incrementShowAll=false,incrementView='work',incrementReport=null,incrementReportJob=null,incrementReportTimer=null;
 const INCREMENT_STATES={planned:'Planned',started:'Started',continues:'Continues',done:'Done',blocked:'Blocked',waiting:'Waiting'};
 async function loadIncrements(sequence){
  const panel=$('team-increments-panel');
@@ -4098,8 +4098,10 @@ async function loadIncrements(sequence){
  const list=await api('/api/increments');
  if(!list.increments.some(row=>row.id===incrementId))incrementId=list.increments.at(-1)?.id||'';
  const detail=incrementId?await api('/api/increments/detail?id='+incrementId):null;
+ const report=incrementId&&incrementView==='report'?await api('/api/increments/report?id='+incrementId):null;
  if(sequence!==teamSequence||view!=='team'||teamTab!=='increments')return;
- incrementList=list;incrementData=detail;
+ incrementList=list;incrementData=detail;incrementReport=report;
+ if(report?.job?.running&&report.job.increment_id===incrementId&&!incrementReportJob?.running){incrementReportJob=report.job;pollIncrementReport();}
  if(detail?.job?.running&&detail.job.increment_id===incrementId){incrementJob=detail.job;pollIncrementJob();}
  renderIncrements();
 }
@@ -4158,13 +4160,77 @@ function incrementThread(thread){
  for(const row of thread.mentions)evidence.append(incrementMention(row));
  main.append(evidence);card.append(main);return card;
 }
+// The report back to the team (2026-12-13): the facts come from code; one confirmed AI request drafts the text from them,
+// and the person edits it before it goes to a meeting or an email. Names are allowed; the text judges work, not people.
+const INCREMENT_SIGNALS={stuck:'Open in many dailies',no_task:'No task',came_back:'Came back after done',waits_for_person:'The team waits for a person',waits_outside:'Waits outside the team'};
+async function draftIncrementReport(){
+ const preview=await api('/api/increments/report/preview',{increment_id:incrementId});
+ const where=preview.base_url?apiHost(preview.base_url):'OpenAI',cloud=!preview.base_url||remoteAPI(preview.base_url);
+ const again=incrementReport?.report?' It replaces the saved draft and your edits to it.':'';
+ const text='Draft the team report with '+preview.model+' at '+where+'? One request sends the facts below: the numbers, '+AtlantaUX.count(preview.signals,'problem signal')+' and their quotes with names ('+preview.characters.toLocaleString()+' characters)'+(cloud?' to this cloud service':'')+'. No transcript is sent. The draft stays on this Mac until you copy it.'+again;
+ if(!(await ask(text,{ok:'Draft report',cancel:'Cancel',danger:!!again})))return;
+ incrementReportJob=await api('/api/increments/report/start',{increment_id:incrementId});renderIncrements();pollIncrementReport();
+}
+function pollIncrementReport(){
+ clearTimeout(incrementReportTimer);
+ incrementReportTimer=setTimeout(async()=>{
+  if(!incrementReportJob)return;
+  try{incrementReportJob=await api('/api/increments/report/status?job='+incrementReportJob.id);}catch{incrementReportJob=null;}
+  if(incrementReportJob?.running){if(view==='team'&&teamTab==='increments')renderIncrements();pollIncrementReport();return;}
+  if(incrementReportJob?.error)error('The report draft failed: '+incrementReportJob.error);
+  else if(incrementReportJob?.status==='Ready'){editorDirty.clear('increment-report');toast('The report draft is ready · read and edit it before you share it');}
+  if(view==='team'&&teamTab==='increments')await loadTeam();
+ },1500);
+}
+function incrementSignal(row){
+ const card=el('article','entity-card increment-signal'),main=el('div','entity-main'),meta=el('div','entity-meta');
+ main.append(el('strong','entity-title',(row.kind[0]==='waits_for_person'||row.kind[0]==='waits_outside'?'Waiting on ':'')+row.title));
+ for(const kind of row.kind)meta.append(el('span','increment-chip',INCREMENT_SIGNALS[kind]||kind));
+ meta.append(el('span','',AtlantaUX.count(row.dailies,'daily','dailies')+' · '+date(row.first)+(row.last!==row.first?' – '+date(row.last):'')));
+ if(row.people.length)meta.append(el('span','',row.people.join(', ')));
+ main.append(meta);
+ const evidence=el('details','increment-evidence');evidence.append(el('summary','',AtlantaUX.count(row.mentions.length,'quote')));
+ for(const mention of row.mentions)evidence.append(incrementMention(mention));
+ main.append(evidence);card.append(main);return card;
+}
+function downloadIncrementReport(text){
+ const row=incrementList.increments.find(r=>r.id===incrementId),link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([text],{type:'text/markdown'}));link.download='increment-'+row.number+'-'+row.start+'.md';
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+function renderIncrementReport(panel){
+ const data=incrementReport;if(!data){panel.append(el('p','hint','Loading the report…'));return;}
+ const f=data.facts,report=data.report,running=!!incrementReportJob?.running;
+ if(!f.numbers.read){panel.append(el('p','hint','Read the dailies of this increment first. The report is built from the work found in them.'));return;}
+ const n=f.numbers,p=f.previous?.numbers,metric=(value,label,key)=>{const box=el('div','metric');box.append(el('strong','',value==null?'—':String(value)),el('span','',label+(p&&p[key]!=null?' · before: '+p[key]:'')));return box;};
+ const grid=el('div','metric-grid');grid.append(metric(n.dailies,'Dailies','dailies'),metric(n.done,'Done in the dailies','done'),metric(n.waiting,'Waiting or blocked','waiting'),metric(n.unplanned==null?null:n.unplanned+'%','Unplanned work','unplanned'));
+ panel.append(el('h3','','The numbers'),grid);
+ panel.append(el('h3','','Where the work stops'),el('p','hint','Found by Atlanta from the read dailies and the tasks, without AI. Most dailies, days and people first. Check the quotes: speaker names of automatic transcripts are often mixed.'));
+ const list=el('div','entity-list increment-signals');for(const row of f.problems)list.append(incrementSignal(row));
+ if(!f.problems.length)list.append(el('p','hint','No work stops in this increment: nothing waits in several dailies.'));
+ panel.append(list);
+ const head=el('div','increment-report-head');head.append(el('h3','','Report for the team'));
+ if(running)head.append(el('p','notice',incrementReportJob.status+'…'));
+ else head.append(actionBtn(report?'secondary':'primary',report?'Draft again with AI…':'Draft the report with AI…',draftIncrementReport));
+ panel.append(head);
+ if(!report){panel.append(el('p','hint','The AI writes the text in Bulgarian from the facts above: what happened, what went well, up to three problems with a question for the team each, and the numbers. You edit it before you share it.'));return;}
+ if(report.stale)panel.append(el('p','notice','The dailies changed after this draft. Draft again to use the new work, or keep your text.'));
+ panel.append(el('p','hint','Drafted '+dateTime(report.created_at)+' with '+report.model+(report.edited_at?' · edited '+dateTime(report.edited_at):'')+'. Read it before you share it: it names people.'));
+ const area=el('textarea','increment-report-text');area.value=report.text;area.setAttribute('aria-label','Report for the team');area.rows=24;
+ area.oninput=()=>editorDirty.set('increment-report',area.value!==report.text);
+ const actions=el('div','work-actions');
+ actions.append(actionBtn('primary','Save',async()=>{const saved=await api('/api/increments/report/save',{increment_id:incrementId,text:area.value,revision:report.revision});Object.assign(report,saved,{text:area.value});editorDirty.clear('increment-report');toast('Report saved');renderIncrements();}),
+  btn('secondary','Copy',()=>perform(async()=>{await copyText(area.value);toast('Copied · paste it into the email or the meeting notes');})),
+  btn('quiet','Download .md',()=>downloadIncrementReport(area.value)));
+ panel.append(area,actions);
+}
 function renderIncrements(){
  const panel=$('team-increments-panel'),rows=incrementList?.increments||[];panel.replaceChildren();
  const intro=el('p','hint','An increment is the period between two team discussions. Atlanta reads the work of each daily from its transcript, groups the same work across the dailies and shows where it waits. Each line keeps its quote and moment, so you can check it before you share anything.');
  if(!rows.length){panel.append(intro,actionBtn('primary','Start the first increment…',startIncrement));return;}
  const bar=el('div','work-actions team-filters'),select=el('select');select.setAttribute('aria-label','Increment');
  for(const row of [...rows].reverse()){const option=el('option','','Increment '+row.number+' · '+incrementPeriod(row));option.value=row.id;select.append(option);}
- select.value=incrementId;select.onchange=()=>perform(async()=>{incrementId=select.value;incrementData=null;incrementShowAll=false;await loadTeam();});
+ select.value=incrementId;select.onchange=()=>perform(async()=>{if(editorDirty.keys().includes('increment-report')&&!(await ask('Leave the report without saving your edits?',{ok:'Leave',danger:true}))){select.value=incrementId;return;}editorDirty.clear('increment-report');incrementId=select.value;incrementData=incrementReport=null;incrementShowAll=false;await loadTeam();});
  bar.append(select,actionBtn('secondary','Start next increment…',startIncrement));
  const current=rows.find(row=>row.id===incrementId);
  if(current&&current.id===rows.at(-1).id)bar.append(btn('quiet','Remove',()=>perform(()=>removeIncrement(current))));
@@ -4177,8 +4243,11 @@ function renderIncrements(){
  else if(toRead)status.append(actionBtn('secondary','Read dailies with AI…',readIncrementDailies));
  panel.append(status);
  if(!c.total){panel.append(el('p','hint','No daily stand-up in this period yet. Record a meeting of the type Daily stand-up.'));return;}
+ const choice=el('div','segmented');choice.setAttribute('role','group');choice.setAttribute('aria-label','Show');
+ segmentedChoice(choice,[['work','Work across dailies'],['report','Report']],incrementView,value=>perform(async()=>{if(value===incrementView)return;if(editorDirty.keys().includes('increment-report')&&!(await ask('Leave the report without saving your edits?',{ok:'Leave',danger:true})))return;editorDirty.clear('increment-report');incrementView=value;await loadTeam();}));
+ panel.append(choice);
+ if(incrementView==='report'){renderIncrementReport(panel);return;}
  const repeated=data.threads.filter(thread=>thread.dailies>1),shown=incrementShowAll?data.threads:repeated;
- panel.append(el('h3','','Work across dailies'));
  if(!data.threads.length){panel.append(el('p','hint',c.ready||c.stale?'No work was found in the read dailies.':'Read the dailies to see the work.'));return;}
  const list=el('div','entity-list increment-threads');for(const thread of shown)list.append(incrementThread(thread));
  if(!shown.length)list.append(el('p','hint','No work appears in more than one daily yet.'));

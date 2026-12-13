@@ -187,7 +187,22 @@ so the name is the speaker in the transcript, not a verified fact: listen to the
 earlier ones, so the model can reuse a name when work continues. Otherwise two lines join only
 through a shared system, and a system that many dailies name (for example SAP) also needs a
 similar rest of the name. Work in more than one daily comes first; **Show all** lists the rest.
-The team report, its problems and the lines for each person come in a later version.
+**Report** builds the report of the increment back to the team. Atlanta finds the facts
+itself, without AI: the numbers (compared with the previous increment) and where the work
+stops. A signal is work that stays open in three or more dailies, open work in three or more
+dailies with no task, work that is open a week or more after it was called done, and a person
+or an outside party that the team waits for in two or more dailies. The signals with the most
+dailies, days and people come first, each with its quotes.
+
+**Draft the report with AI…** shows the model, the address and the size first. One request
+sends the numbers, the signals and their quotes with names; no transcript is sent. The AI writes
+the text in Bulgarian: what happened, what went well, up to three problems with a question for
+the team each, and questions for the discussion. It may only choose among the signals, and every
+statement must cite its quotes; Atlanta drops the rest and builds the Markdown with the numbers.
+The draft stays in `increment-reports/` on this Mac. Edit it, **Save**, then **Copy** it into
+the email or **Download .md** for the meeting. A new draft replaces the saved text. The report
+names people, as the team decided, but it describes work and its conditions, not people. Lines
+for each person come in a later version.
 
 ### Reliable editing and a consistent workspace
 

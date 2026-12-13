@@ -70,6 +70,8 @@ mentions: всяка работа, за която човек говори в т
 - state: planned (ще го прави), started (започнато), continues (продължава), done (готово), blocked (човекът казва,
   че не може да продължи), waiting (чака някого или нещо). Състоянието е по думите на човека в тази среща.
 - waiting_on: човекът, екипът, доставчикът или системата, които работата чака; иначе null.
+- waiting_on_person: ако работата чака участник от списъка, името му точно както е в списъка; иначе null.
+  Прякорите („Веско“, „Калата“) свържи с участника само когато е ясно от срещата.
 - unplanned: true за поддръжка, инцидент, заявка от колега или прекъсване; иначе false.
 - evidence_timestamp: моментът на репликата.
 - quote: дословен откъс от репликата в този момент, до 25 думи. Не поправяй думите, дори да са сбъркани.
@@ -247,10 +249,12 @@ def schema(stamps: list[str]) -> dict:
     entry = dict(type='object', additionalProperties=False, required=['text', 'evidence_timestamp'],
                  properties=dict(text=dict(type='string'), evidence_timestamp=moment))
     mention = dict(type='object', additionalProperties=False,
-                   required=['person', 'reported_by', 'work', 'systems', 'state', 'waiting_on', 'unplanned', 'evidence_timestamp', 'quote'],
+                   required=['person', 'reported_by', 'work', 'systems', 'state', 'waiting_on', 'waiting_on_person', 'unplanned',
+                             'evidence_timestamp', 'quote'],
                    properties=dict(person=person, reported_by=dict(type=['string', 'null']), work=dict(type='string'),
                                    systems=dict(type='array', items=dict(type='string')), state=dict(type='string', enum=list(STATES)),
-                                   waiting_on=dict(type=['string', 'null']), unplanned=dict(type='boolean'),
+                                   waiting_on=dict(type=['string', 'null']), waiting_on_person=dict(type=['string', 'null']),
+                                   unplanned=dict(type='boolean'),
                                    evidence_timestamp=moment, quote=dict(type='string')))
     return dict(type='object', additionalProperties=False, required=['mentions', 'decisions', 'open_questions', 'notes'],
                 properties=dict(mentions=dict(type='array', items=mention), decisions=dict(type='array', items=entry),
@@ -317,6 +321,8 @@ def clean(result, segments, stamps, people) -> dict:
         systems = list(dict.fromkeys(s for s in (_text(x, 60) for x in row.get('systems') or [] if isinstance(x, str)) if s))[:8]
         mentions.append(dict(person=person or None, known_person=person in names, reported_by=reported if reported != person else None,
                              work=work, systems=systems, state=row['state'], waiting_on=_text(row.get('waiting_on'), 120) or None,
+                             # Only a participant counts: "who the team waits for" must not rest on a guessed name.
+                             waiting_on_person=row.get('waiting_on_person') if row.get('waiting_on_person') in names else None,
                              unplanned=row.get('unplanned') is True, evidence_timestamp=stamp, quote=quote))
     entries = lambda key: [dict(text=_text(e.get('text')), evidence_timestamp=e.get('evidence_timestamp') if e.get('evidence_timestamp') in known else None)
                            for e in (result.get(key) if isinstance(result.get(key), list) else []) if isinstance(e, dict) and _text(e.get('text'))][:40]

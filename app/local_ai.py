@@ -247,6 +247,13 @@ def complete_json(settings, messages, schema, name, timeout=600, api_key='', max
     # level of Kimi K3.1 Pro spent a whole 16,384-token budget and 9.5 minutes before any JSON (2026-11-13).
     if reasoning == 'default' and name == 'team_analysis' and is_remote(base_url):
         reasoning = 'low'
+    # Reading the work of one daily is a long extraction, not a judgment: on a cloud API it gets low thinking, so
+    # the output limit goes to the answer; a thinking local Qwen3.5 gets none, as for the notes (2026-12-13).
+    if reasoning == 'default' and name == 'daily_work':
+        if is_remote(base_url):
+            reasoning = 'low'
+        elif isinstance(model, str) and re.search(r'(?:^|/)qwen3\.5(?:-|$)', model, re.I):
+            reasoning = 'none'
     payload = dict(model=model, messages=messages, stream=False, max_tokens=max_tokens)
     # Some cloud models accept only their own temperature (Kimi K3: only 1). "server" leaves it to them.
     if settings.get('local_ai_temperature', 'zero') == 'zero':

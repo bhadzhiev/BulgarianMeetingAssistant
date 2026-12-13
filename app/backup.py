@@ -20,9 +20,9 @@ import uuid
 from contextlib import contextmanager, nullcontext
 
 FORMAT = 'meeting-assistant-backup'
-SHARED = ('commit-journal.json', 'capture-setup.json', 'ai-prompts.json', 'settings.json', 'speakers.json', 'trackers.json', 'projects.json', 'items.json', 'repo-reports.json', 'people.json', 'github-links.json', 'meeting-templates.json')
+SHARED = ('commit-journal.json', 'capture-setup.json', 'ai-prompts.json', 'settings.json', 'speakers.json', 'trackers.json', 'projects.json', 'items.json', 'repo-reports.json', 'people.json', 'github-links.json', 'meeting-templates.json', 'increments.json')
 ARCHIVE_NAME = re.compile(r'meetings-\d{8}-\d{6}(?:-[a-f0-9]{8})?\.tar\.gz')
-MEMBER = re.compile(r'(?:commit-journal|capture-setup|ai-prompts|settings|speakers|trackers|projects|items|repo-reports|people|github-links|meeting-templates|manifest)\.json|[a-f0-9]{32}(?:/[^/]+)*|team-reviews/[a-f0-9]{12}/[a-f0-9]{12}/(?:review\.md|conversation-notes\.md|metadata\.json|evidence\.json|agreements\.json|review-context\.json|private-preparation\.md)')
+MEMBER = re.compile(r'(?:commit-journal|capture-setup|ai-prompts|settings|speakers|trackers|projects|items|repo-reports|people|github-links|meeting-templates|increments|manifest)\.json|[a-f0-9]{32}(?:/[^/]+)*|team-reviews/[a-f0-9]{12}/[a-f0-9]{12}/(?:review\.md|conversation-notes\.md|metadata\.json|evidence\.json|agreements\.json|review-context\.json|private-preparation\.md)')
 MEETING_ID = re.compile(r'[a-f0-9]{32}')
 # Derived from recording.wav and the saved settings; large, and not needed to restore a meeting.
 DERIVED = {'transcription.wav'}
@@ -233,6 +233,9 @@ def restore(archive_file: Path, library, merge=None, guard=None, validate=None) 
             except (OSError, ValueError, TypeError, AttributeError):
                 pass
             reviews = restore_reviews(staging, library.root)
+            # Increments are one sequence of periods: a library that has its own keeps it; an empty one gets the saved.
+            if (staging / 'increments.json').is_file() and not (library.root / 'increments.json').exists():
+                shutil.copy2(staging / 'increments.json', library.root / 'increments.json')
             if merge:
                 merge(staging, set(restored))  # data that the service owns: projects and the task registry
             try:

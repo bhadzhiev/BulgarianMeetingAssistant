@@ -181,6 +181,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, self.server.service.team_ai.preview(parse_qs(url.query).get('id', [''])[0]))
         if url.path == '/api/team/review/ai/status':
             return self.respond(200, self.server.service.team_ai.status(parse_qs(url.query).get('job', [''])[0]))
+        if url.path == '/api/increments':
+            from app import increments
+            return self.respond(200, dict(increments=increments.increments(self.server.service),
+                                          first_daily=next((increments._when(m) for m in increments.dailies(self.server.service)), None),
+                                          today=increments._today()))
+        if url.path == '/api/increments/detail':
+            from app import increments
+            return self.respond(200, increments.detail(self.server.service, parse_qs(url.query).get('id', [''])[0]))
+        if url.path == '/api/increments/status':
+            return self.respond(200, self.server.service.increment_job.status(parse_qs(url.query).get('job', [''])[0]))
         if url.path == '/api/team-analysis/status':
             return self.respond(200, self.server.service.team_analysis_job.status(parse_qs(url.query).get('job', [''])[0]))
         if url.path == '/api/team/review/prepare':
@@ -452,6 +462,15 @@ class Handler(BaseHTTPRequestHandler):
                 action = path.rsplit('/', 1)[-1]
                 result = (followup_email.prepare(service, body) if action == 'prepare' else
                           followup_email.generate(service, body) if action == 'generate' else followup_email.save_draft(service, body))
+            elif path in {'/api/increments/create', '/api/increments/remove', '/api/increments/preview'}:
+                from app import increments
+                action = path.rsplit('/', 1)[1]
+                result = (increments.create(service, body) if action == 'create' else
+                          increments.remove(service, body) if action == 'remove' else increments.preview(service, body))
+            elif path == '/api/increments/start':
+                result = service.increment_job.start(body)
+            elif path == '/api/increments/stop':
+                result = service.increment_job.stop(body.get('job'))
             elif path == '/api/team-analysis/preview':
                 from app import team_analysis
                 result = team_analysis.preview(service, body)

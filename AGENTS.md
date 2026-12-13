@@ -44,7 +44,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 
 - `app/` — backend package. Entry: `desktop_app.py` (server + browser UI). Key modules:
   `service.py` (HTTP API surface, item_list, task matching orchestration), `items.py`
-  (Registry: tasks/decisions/questions, text-similarity candidate matching), `work_graph.py`
+  (Registry: tasks/decisions/questions, text-similarity candidate matching), `increments.py` (team increments:
+  the work of each daily read from its transcript, grouped across dailies), `work_graph.py`
   (source-backed proposals: accept/link/dismiss/snooze, meeting matches, supersede),
   `meeting_proposals.py` (meeting-mention proposals), `meeting_email.py` (public meeting-sharing draft, participant recipients and sender exclusion), `storage.py` + `WorkItemStore`
   (work-items.sqlite3 with optimistic concurrency — writes carry `revision`, conflicts raise
@@ -76,6 +77,10 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   parallel requests, one background job) per Analyze, the result only in `team-analysis.json`, never in notes,
   exports, search or emails. Selected observations may be used in private 1:1 preparation only: the manager chooses them, opts context into the AI preview, and approves that destination. This output stays in `private-preparation.md`, separate from exported `review.md`. The private observations of the notes
   still never judge a person.
+- **Increments read dailies only on request** (`app/increments.py`, since 2026-12-13): Team → Increments shows the
+  model, address and size, and sends one request per daily only after the person confirms. The result stays in the
+  meeting folder (`daily-work.json`); a mention stays only with its quote at its moment. A later team report from it
+  may name people (the manager decided so); its "to improve" lines for a person are 1:1-only by default.
 - **Nothing changes until the person decides:** AI proposals stay proposals until accepted or
   linked; meetings, owners, states the person edited are never overwritten by AI
   (`keep_confirmed` reviews in `meeting_review.py`).

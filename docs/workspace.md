@@ -163,6 +163,32 @@ accountable for it. Record **I promised to help** and **Mark help provided**
 in the daily review. The dashboard and agenda use saved local records without
 requesting another AI analysis.
 
+### Increments: the work of the team between two discussions
+
+Open **Team → Increments**. An increment is the period between two team discussions.
+It runs from its start date to the start of the next increment; the newest one runs until
+today. Choose **Start the first increment…** or **Start next increment…** and a date. Dailies
+from that date belong to the new increment. Only the newest increment can be removed; its
+dailies then belong to the increment before it.
+
+**Read dailies with AI…** shows the model, the address and the size of the requests first.
+Nothing is sent before you confirm. Atlanta then reads each daily of the increment, oldest
+first, with one request to the configured Notes & AI provider. Each daily is read once. It is
+read again only when its transcript changes or the built-in instructions change. The result
+stays in the meeting folder (`daily-work.json`). A stop or a failure keeps the dailies that
+were already read.
+
+Each line of work has the person, the state (planned, started, continues, done, blocked,
+waiting), what it waits for, its systems, and a short quote. A line stays only when its quote
+is in the transcript at its moment. Speaker labels of automatic transcripts are often mixed,
+so the name is the speaker in the transcript, not a verified fact: listen to the moment.
+
+**Work across dailies** groups the same work. Each later daily gets the work names of the
+earlier ones, so the model can reuse a name when work continues. Otherwise two lines join only
+through a shared system, and a system that many dailies name (for example SAP) also needs a
+similar rest of the name. Work in more than one daily comes first; **Show all** lists the rest.
+The team report, its problems and the lines for each person come in a later version.
+
 ### Reliable editing and a consistent workspace
 
 Dates are shown/entered as **dd.mm.yyyy** (date/time: **dd.mm.yyyy · HH:MM**, Europe/Sofia), while API and archive date-only fields retain ISO values. The compact Library keeps Search, Project and Period visible, with additional filters under More filters. Filters stay in session state when returning to the Library.

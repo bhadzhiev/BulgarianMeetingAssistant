@@ -2444,3 +2444,20 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .shortcuts td:first-child{white-space:nowrap;padding-right:18px}
 .shortcuts tr:last-child td{border-bottom:0}
 .shortcuts kbd{font-family:var(--mono);font-size:12px;padding:2px 6px;border:1px solid var(--line-strong);border-radius:5px;background:var(--field)}
+
+/* Increments: the work of the dailies between two team discussions (2026-12-13) */
+.increment-coverage{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:4px 0 18px}.increment-coverage p{margin:0;font-size:13px}.increment-coverage .notice{margin:0}
+.increment-threads{margin-top:8px}.increment-thread .entity-meta{flex-wrap:wrap}
+.increment-chip{font-size:11px;padding:1px 7px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted)}
+.increment-strip{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 2px}
+.increment-state{font-size:10px;font-weight:600;letter-spacing:.3px;border-radius:5px;padding:2px 7px;white-space:nowrap;background:var(--line-soft);color:var(--muted)}
+.increment-state.state-done{background:var(--ok-soft);color:var(--ok)}
+.increment-state.state-waiting,.increment-state.state-blocked{background:var(--warn-soft);color:var(--warn-ink)}
+.increment-state.state-blocked{border:1px solid var(--warn-line)}
+.increment-state.state-continues,.increment-state.state-started{background:var(--accent-soft);color:var(--ink)}
+.increment-waiting{margin:6px 0 0;font-size:12px;color:var(--warn-ink)}
+.increment-evidence{margin-top:8px}.increment-evidence summary{font-size:12px;color:var(--muted);cursor:pointer}
+.increment-mention{display:grid;grid-template-columns:70px 130px 80px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line-soft);font-size:12px}
+.increment-mention q{color:var(--ink)}.increment-mention .hint{margin:0;grid-column:4}
+.increment-date,.increment-person{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){.increment-mention{grid-template-columns:1fr auto}.increment-mention q{grid-column:1/-1}}

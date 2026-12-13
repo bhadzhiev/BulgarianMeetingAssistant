@@ -592,7 +592,7 @@ async function applyRoute(){
    if(project&&![...select.options].some(o=>o.value===project))select.append(option(project,project));select.value=project;
    workspaceSection=q.get('section')||'overview';workspaceWorkKind=['task','decision','question'].includes(q.get('kind'))?q.get('kind'):'';await $('open-projects').onclick();
   }
-  else if(target==='team'){const review=q.get('review');if(review&&/^[a-f0-9]{12}$/.test(review))await openTeamReview(review);else if(q.get('person'))await openTeamPerson(q.get('person'));else await openTeam(['reviews','members','attention'].includes(q.get('tab'))?q.get('tab'):'attention');}
+  else if(target==='team'){const review=q.get('review');if(review&&/^[a-f0-9]{12}$/.test(review))await openTeamReview(review);else if(q.get('person'))await openTeamPerson(q.get('person'));else await openTeam(['reviews','members','attention','increments'].includes(q.get('tab'))?q.get('tab'):'attention');}
   else if(target==='prepare')await perform(()=>openPrepare(q.get('project')||'',q.get('series')||'',q.get('type')||''));
   else if(target==='importing')await openImport();
   else if(target==='calendar')await openCalendar(q.get('day'),q.get('project')||'');
@@ -3999,6 +3999,8 @@ async function openTeam(tab){
 }
 async function loadTeam(){
  const sequence=++teamSequence;
+ if(teamTab==='increments'){await loadIncrements(sequence);return;}
+ $('team-increments-panel').hidden=true;
  if(teamTab==='attention'){
   const panel=$('team-attention-panel');panel.replaceChildren(el('p','hint','Loading what needs your attention…'));
   $('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-review-panel').hidden=true;panel.hidden=false;
@@ -4038,7 +4040,7 @@ function renderTeam(){
  if(!teamData)return;
  $('team-attention-panel').hidden=true;
  for(const b of $('team-tabs').querySelectorAll('button')){const on=b.dataset.teamTab===teamTab;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));}
- $('team-members-panel').hidden=teamTab!=='members';$('team-reviews-panel').hidden=teamTab!=='reviews';syncRoute(true);
+ $('team-members-panel').hidden=teamTab!=='members';$('team-reviews-panel').hidden=teamTab!=='reviews';$('team-increments-panel').hidden=true;syncRoute(true);
  const people=new Map((state.people||[]).map(p=>[p.id,p])),members=teamData.members.filter(m=>people.has(m.id)),active=members.filter(m=>m.active).length;
  fillProjects($('team-project'),$('team-project').value,'All projects');
  segmentedChoice($('team-status'),[['active','Active · '+active],['former','Former · '+(members.length-active)]],teamStatus,value=>{teamStatus=value;renderTeam();});
@@ -4082,6 +4084,106 @@ function openReviewAgreements(rows){
  const seen=new Set(),out=[];
  for(const r of currentReviewRows(rows))for(const a of r.agreements||[]){if(seen.has(a.id))continue;seen.add(a.id);if(a.status==='open')out.push({...a,review_id:r.id});}
  return out;
+}
+// Increments (2026-12-13): the period between two team discussions. Atlanta reads the work of each daily from its
+// transcript once, on request, and groups the same work across the dailies. Each row keeps its quote and moment.
+let incrementId='',incrementList=null,incrementData=null,incrementJob=null,incrementTimer=null,incrementShowAll=false;
+const INCREMENT_STATES={planned:'Planned',started:'Started',continues:'Continues',done:'Done',blocked:'Blocked',waiting:'Waiting'};
+async function loadIncrements(sequence){
+ const panel=$('team-increments-panel');
+ $('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-review-panel').hidden=$('team-attention-panel').hidden=true;panel.hidden=false;
+ for(const b of $('team-tabs').querySelectorAll('button')){const on=b.dataset.teamTab==='increments';b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));}
+ syncRoute(true);
+ if(!incrementData)panel.replaceChildren(el('p','hint','Loading increments…'));
+ const list=await api('/api/increments');
+ if(!list.increments.some(row=>row.id===incrementId))incrementId=list.increments.at(-1)?.id||'';
+ const detail=incrementId?await api('/api/increments/detail?id='+incrementId):null;
+ if(sequence!==teamSequence||view!=='team'||teamTab!=='increments')return;
+ incrementList=list;incrementData=detail;
+ if(detail?.job?.running&&detail.job.increment_id===incrementId){incrementJob=detail.job;pollIncrementJob();}
+ renderIncrements();
+}
+function incrementPeriod(row){return date(row.start)+' – '+(row.end?date(row.end):'now');}
+async function startIncrement(){
+ const rows=incrementList.increments,initial=rows.length?incrementList.today:(incrementList.first_daily||incrementList.today);
+ const day=await askDate(rows.length?'Start the next increment on this date. The current increment ends there; dailies from this date belong to the new one.':'Start the first increment on this date. Dailies from this date belong to it.',initial);
+ if(!day)return;
+ const saved=await api('/api/increments/create',{start:day});incrementId=saved.increments.at(-1).id;incrementData=null;toast('Increment '+saved.increments.length+' started');await loadTeam();
+}
+async function removeIncrement(row){
+ if(!(await ask('Remove increment '+row.number+' ('+incrementPeriod(row)+')? Its dailies and the work read from them stay; they belong to the increment before it.',{ok:'Remove increment',danger:true})))return;
+ await api('/api/increments/remove',{id:row.id});incrementId='';incrementData=null;toast('Increment removed');await loadTeam();
+}
+async function readIncrementDailies(){
+ const preview=await api('/api/increments/preview',{increment_id:incrementId});
+ if(!preview.dailies){toast('Every daily of this increment is already read');return;}
+ const where=preview.base_url?apiHost(preview.base_url):'OpenAI',cloud=!preview.base_url||remoteAPI(preview.base_url);
+ const text='Read '+AtlantaUX.count(preview.dailies,'daily','dailies')+' with '+preview.model+' at '+where+'? One request for each daily sends its transcript ('+preview.characters.toLocaleString()+' characters in all)'+(cloud?' to this cloud service':'')+'. The work found stays on this Mac, with the quote and moment of each line.'+(preview.fits?'':' The largest daily may not fit the model context; that request can fail.');
+ if(!(await ask(text,{ok:'Read dailies',cancel:'Cancel'})))return;
+ incrementJob=await api('/api/increments/start',{increment_id:incrementId});renderIncrements();pollIncrementJob();
+}
+function pollIncrementJob(){
+ clearTimeout(incrementTimer);
+ incrementTimer=setTimeout(async()=>{
+  if(!incrementJob)return;const before=incrementJob.done;
+  try{incrementJob=await api('/api/increments/status?job='+incrementJob.id);}catch{incrementJob=null;}
+  if(view!=='team'||teamTab!=='increments')return;
+  if(incrementJob?.running){if(incrementJob.done!==before)await loadTeam();else renderIncrements();pollIncrementJob();return;}
+  if(incrementJob?.error)error('Reading the dailies stopped: '+incrementJob.error+' The dailies read before it are kept.');
+  else if(incrementJob?.status==='Ready')toast('The dailies are read');
+  await loadTeam();
+ },1500);
+}
+function incrementMention(row){
+ const line=el('div','increment-mention');
+ line.append(el('span','increment-date',date(row.date)),el('span','increment-person',row.person||'Unknown speaker'),el('span','increment-state state-'+row.state,INCREMENT_STATES[row.state]||row.state));
+ const quote=el('q','',row.quote);line.append(quote);
+ if(row.waiting_on)line.append(el('span','hint','Waiting on '+row.waiting_on));
+ const at=stampSeconds(row.evidence_timestamp);
+ line.append(listenButton(row.meeting_id,at),btn('quiet small-action','Open',()=>perform(async()=>{await openMeeting(row.meeting_id);showSeconds(at);})));
+ return line;
+}
+function incrementThread(thread){
+ const card=el('article','entity-card increment-thread'),main=el('div','entity-main'),top=el('div','entity-top'),meta=el('div','entity-meta');
+ top.append(el('strong','entity-title',thread.name));
+ meta.append(el('span','',AtlantaUX.count(thread.dailies,'daily','dailies')+' · '+date(thread.first)+(thread.last!==thread.first?' – '+date(thread.last):'')));
+ if(thread.people.length)meta.append(el('span','',thread.people.join(', ')));
+ for(const name of thread.systems)meta.append(el('span','increment-chip',name));
+ const strip=el('div','increment-strip');strip.setAttribute('aria-label','States in date order');
+ for(const row of thread.mentions){const mark=el('span','increment-state state-'+row.state,INCREMENT_STATES[row.state]||row.state);mark.title=date(row.date)+' · '+(row.person||'Unknown speaker');strip.append(mark);}
+ main.append(top,meta,strip);
+ if(thread.waiting.length)main.append(el('p','increment-waiting','Waiting on: '+thread.waiting.join(', ')));
+ if(thread.mentions.some(row=>row.stale))main.append(el('p','hint','A daily changed after it was read. Read the dailies again to update this work.'));
+ const evidence=el('details','increment-evidence');evidence.append(el('summary','',AtlantaUX.count(thread.mentions.length,'mention')+' with quotes'));
+ for(const row of thread.mentions)evidence.append(incrementMention(row));
+ main.append(evidence);card.append(main);return card;
+}
+function renderIncrements(){
+ const panel=$('team-increments-panel'),rows=incrementList?.increments||[];panel.replaceChildren();
+ const intro=el('p','hint','An increment is the period between two team discussions. Atlanta reads the work of each daily from its transcript, groups the same work across the dailies and shows where it waits. Each line keeps its quote and moment, so you can check it before you share anything.');
+ if(!rows.length){panel.append(intro,actionBtn('primary','Start the first increment…',startIncrement));return;}
+ const bar=el('div','work-actions team-filters'),select=el('select');select.setAttribute('aria-label','Increment');
+ for(const row of [...rows].reverse()){const option=el('option','','Increment '+row.number+' · '+incrementPeriod(row));option.value=row.id;select.append(option);}
+ select.value=incrementId;select.onchange=()=>perform(async()=>{incrementId=select.value;incrementData=null;incrementShowAll=false;await loadTeam();});
+ bar.append(select,actionBtn('secondary','Start next increment…',startIncrement));
+ const current=rows.find(row=>row.id===incrementId);
+ if(current&&current.id===rows.at(-1).id)bar.append(btn('quiet','Remove',()=>perform(()=>removeIncrement(current))));
+ panel.append(bar);
+ const data=incrementData;if(!data)return;
+ const c=data.coverage,toRead=c.missing+c.stale,running=!!incrementJob?.running;
+ const status=el('div','increment-coverage');
+ status.append(el('p','',AtlantaUX.count(c.total,'daily','dailies')+' · '+c.ready+' read'+(toRead?' · '+toRead+' to read':'')+(c.no_transcript?' · '+c.no_transcript+' without a transcript':'')));
+ if(running){status.append(el('p','notice',incrementJob.status+' · '+incrementJob.done+' of '+incrementJob.total),btn('quiet','Stop',()=>perform(async()=>{incrementJob=await api('/api/increments/stop',{job:incrementJob.id});renderIncrements();})));}
+ else if(toRead)status.append(actionBtn('secondary','Read dailies with AI…',readIncrementDailies));
+ panel.append(status);
+ if(!c.total){panel.append(el('p','hint','No daily stand-up in this period yet. Record a meeting of the type Daily stand-up.'));return;}
+ const repeated=data.threads.filter(thread=>thread.dailies>1),shown=incrementShowAll?data.threads:repeated;
+ panel.append(el('h3','','Work across dailies'));
+ if(!data.threads.length){panel.append(el('p','hint',c.ready||c.stale?'No work was found in the read dailies.':'Read the dailies to see the work.'));return;}
+ const list=el('div','entity-list increment-threads');for(const thread of shown)list.append(incrementThread(thread));
+ if(!shown.length)list.append(el('p','hint','No work appears in more than one daily yet.'));
+ panel.append(list);
+ if(data.threads.length>repeated.length)panel.append(btn('quiet',incrementShowAll?'Show only work in several dailies':'Show all '+AtlantaUX.count(data.threads.length,'piece of work','pieces of work'),()=>{incrementShowAll=!incrementShowAll;renderIncrements();}));
 }
 function renderTeamHistory(){
  const select=$('team-history-person'),box=$('team-person-history');
@@ -4158,7 +4260,7 @@ async function openTeamReview(id,{saved=false}={}){
 }
 function renderTeamReview(){
  $('team-attention-panel').hidden=true;
- const r=teamReview,box=$('team-review-panel');$('team-members-panel').hidden=$('team-reviews-panel').hidden=true;box.hidden=false;
+ const r=teamReview,box=$('team-review-panel');$('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-increments-panel').hidden=true;box.hidden=false;
  for(const b of $('team-tabs').querySelectorAll('button')){const on=b.dataset.teamTab==='reviews';b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));}
  editorDirty.clear('team-review');editorDirty.clear('team-notes');editorDirty.clear('team-agreements');editorDirty.clear('team-previous');editorDirty.clear('team-context');editorDirty.clear('team-conversation');syncRoute(true);
  if(teamDrafts.id!==r.id)teamDrafts={id:r.id};

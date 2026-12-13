@@ -17,7 +17,7 @@ backend into `/Applications/Atlanta.app`.
 ```sh
 .venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 144 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 145 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -45,7 +45,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - `app/` — backend package. Entry: `desktop_app.py` (server + browser UI). Key modules:
   `service.py` (HTTP API surface, item_list, task matching orchestration), `items.py`
   (Registry: tasks/decisions/questions, text-similarity candidate matching), `increments.py` (team increments:
-  the work of each daily read from its transcript, grouped across dailies), `work_graph.py`
+  the work of each daily read from its transcript, grouped across dailies), `increment_report.py` (the report of an
+  increment to the team: problem signals by code, one AI draft that cites them, the person's edit), `work_graph.py`
   (source-backed proposals: accept/link/dismiss/snooze, meeting matches, supersede),
   `meeting_proposals.py` (meeting-mention proposals), `meeting_email.py` (public meeting-sharing draft, participant recipients and sender exclusion), `storage.py` + `WorkItemStore`
   (work-items.sqlite3 with optimistic concurrency — writes carry `revision`, conflicts raise
@@ -79,8 +80,10 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   still never judge a person.
 - **Increments read dailies only on request** (`app/increments.py`, since 2026-12-13): Team → Increments shows the
   model, address and size, and sends one request per daily only after the person confirms. The result stays in the
-  meeting folder (`daily-work.json`); a mention stays only with its quote at its moment. A later team report from it
-  may name people (the manager decided so); its "to improve" lines for a person are 1:1-only by default.
+  meeting folder (`daily-work.json`); a mention stays only with its quote at its moment. The team report
+  (`app/increment_report.py`) finds its problems by code, sends one request with the facts and quotes (no transcript)
+  only after a preview, and keeps the draft in `increment-reports/` until the person edits and copies it. It may name
+  people (the manager decided so) but judges work, not people; "to improve" lines for a person are 1:1-only by default.
 - **Nothing changes until the person decides:** AI proposals stay proposals until accepted or
   linked; meetings, owners, states the person edited are never overwritten by AI
   (`keep_confirmed` reviews in `meeting_review.py`).

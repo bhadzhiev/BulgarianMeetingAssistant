@@ -189,6 +189,11 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/increments/detail':
             from app import increments
             return self.respond(200, increments.detail(self.server.service, parse_qs(url.query).get('id', [''])[0]))
+        if url.path == '/api/increments/report':
+            from app import increment_report
+            return self.respond(200, increment_report.overview(self.server.service, parse_qs(url.query).get('id', [''])[0]))
+        if url.path == '/api/increments/report/status':
+            return self.respond(200, self.server.service.increment_report_job.status(parse_qs(url.query).get('job', [''])[0]))
         if url.path == '/api/increments/status':
             return self.respond(200, self.server.service.increment_job.status(parse_qs(url.query).get('job', [''])[0]))
         if url.path == '/api/team-analysis/status':
@@ -467,6 +472,11 @@ class Handler(BaseHTTPRequestHandler):
                 action = path.rsplit('/', 1)[1]
                 result = (increments.create(service, body) if action == 'create' else
                           increments.remove(service, body) if action == 'remove' else increments.preview(service, body))
+            elif path in {'/api/increments/report/preview', '/api/increments/report/save'}:
+                from app import increment_report
+                result = (increment_report.preview(service, body) if path.endswith('/preview') else increment_report.save(service, body))
+            elif path == '/api/increments/report/start':
+                result = service.increment_report_job.start(body)
             elif path == '/api/increments/start':
                 result = service.increment_job.start(body)
             elif path == '/api/increments/stop':

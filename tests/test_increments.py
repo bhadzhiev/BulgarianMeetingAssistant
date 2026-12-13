@@ -19,7 +19,7 @@ SEGMENTS = [dict(start=0, end=8, text='Какво остава за днес?', 
 
 def mention(person, work, quote, stamp, state='continues', systems=(), **extra):
     return dict(dict(person=person, reported_by=None, work=work, systems=list(systems), state=state, waiting_on=None,
-                     unplanned=False, evidence_timestamp=stamp, quote=quote), **extra)
+                     waiting_on_person=None, unplanned=False, evidence_timestamp=stamp, quote=quote), **extra)
 
 
 def answer(**extra):
@@ -86,6 +86,11 @@ class IncrementTests(unittest.TestCase):
         self.assertEqual(cleaned['rejected'], 3)
         self.assertEqual(cleaned['open_questions'][0]['evidence_timestamp'], None)
         self.assertTrue(all(m['known_person'] for m in cleaned['mentions']))
+        waits = increments.clean(dict(answer(), mentions=[
+            mention('Борис', 'AWX', 'Чакам dev AWX средата', '00:00:09', 'waiting', waiting_on_person='Вера'),
+            mention('Вера', 'PaperCut', 'Сертификатите в PaperCut са готови', '00:00:21', waiting_on_person='Веско')]),
+            SEGMENTS, ['00:00:09', '00:00:21'], ['Ана', 'Борис', 'Вера'])['mentions']
+        self.assertEqual([m['waiting_on_person'] for m in waits], ['Вера', None])
         absent = increments.clean(dict(answer(), mentions=[mention('Гергана', 'Отпуск', 'Чакам dev AWX средата', '00:00:09', reported_by='Борис')]),
                                   SEGMENTS, ['00:00:09'], ['Ана', 'Борис', 'Вера'])['mentions'][0]
         self.assertEqual((absent['person'], absent['known_person'], absent['reported_by']), ('Гергана', False, 'Борис'))

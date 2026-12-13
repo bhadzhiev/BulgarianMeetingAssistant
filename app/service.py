@@ -203,6 +203,8 @@ class MeetingService:
         self.team_analysis_job = AnalysisJob(self)
         from .increments import ExtractJob
         self.increment_job = ExtractJob(self)
+        from .increment_report import ReportJob
+        self.increment_report_job = ReportJob(self)
         from .team_github import TeamGitHub
         self.team_github = TeamGitHub(self)
         from .job_registry import Jobs
@@ -3815,6 +3817,7 @@ class MeetingService:
         self.team_ai.close()
         self.team_analysis_job.close()
         self.increment_job.close()
+        self.increment_report_job.close()
         self.team_github.close()
         self.repo_reports.close()
         self.github.close()

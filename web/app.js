@@ -4018,6 +4018,43 @@ function repositoryEditor(project,{open=false,onSaved=null}={}){
  linkButton.onclick=()=>{selection.hidden=manual.hidden=save.hidden=edits.hidden=refresh.hidden=status.hidden=box.children[9].hidden=false;if(!opened){opened=true;catalog();}search.focus();};
  draw();changed();if(open)linkButton.click();return box;
 }
+// Project health and risks (2026-12-15): code sets the health from the dates, milestones, open risks and open tasks,
+// and names every reason. The person records the risks; no AI judges the project.
+const PROJECT_HEALTH={off_track:['danger','Off track'],attention:['warn','Needs attention'],on_track:['ok','On track'],no_plan:['muted','No plan yet']};
+const RISK_IMPACT={high:'High impact',medium:'Medium impact',low:'Low impact'};
+function healthBlock(project){
+ const box=el('section','project-health'),head=el('div','milestone-top'),[tone,label]=PROJECT_HEALTH[project.health?.state]||['muted','No plan yet'];
+ head.append(el('h3','','Health'),statusBadge({tone,label}));box.append(head);
+ const list=el('ul','project-health-reasons');list.append(...(project.health?.reasons||[]).map(reason=>el('li','',reason)));box.append(list);
+ return box;
+}
+async function changeRisk(body){state.projects=(await api('/api/projects/risk',body)).projects;lastProjects='';syncProjects();await loadWorkspace();}
+function riskForm(project,row){
+ const form=el('form','risk-form'),text=el('input'),impact=el('select'),mitigation=el('textarea'),save=el('button','primary small-action',row?'Save risk':'Add risk');
+ text.maxLength=300;text.required=true;text.placeholder='What may go wrong';text.value=row?.text||'';text.setAttribute('aria-label','Risk');
+ impact.setAttribute('aria-label','Impact');impact.append(...Object.entries(RISK_IMPACT).map(([key,title])=>option(title,key)));impact.value=row?.impact||'medium';
+ mitigation.maxLength=1000;mitigation.rows=2;mitigation.placeholder='How you plan to handle it (optional)';mitigation.value=row?.mitigation||'';mitigation.setAttribute('aria-label','Mitigation');save.type='submit';
+ form.append(text,impact,mitigation,save);
+ form.onsubmit=event=>{event.preventDefault();perform(async()=>{await changeRisk({project_id:project.id,action:row?'edit':'add',id:row?.id,text:text.value,impact:impact.value,mitigation:mitigation.value});toast(row?'Risk saved':'Risk added');});};
+ return form;
+}
+function riskBlock(project){
+ const order={high:0,medium:1,low:2},rows=[...(project.risks||[])].sort((a,b)=>Number(b.open)-Number(a.open)||order[a.impact]-order[b.impact]||a.created.localeCompare(b.created));
+ const open=rows.filter(r=>r.open).length,box=el('section','project-risks'),add=el('details','milestone-add');
+ box.append(el('h3','','Risks'+(rows.length?' · '+open+' open':'')));
+ if(!rows.length)box.append(emptyNote('No risks recorded. Add what may go wrong, its impact and how you plan to handle it.'));
+ for(const row of rows){
+  const line=el('div','milestone-row risk-row'+(row.open?'':' closed')),main=el('div'),top=el('div','milestone-top');
+  top.append(el('strong','',row.text),statusBadge({tone:row.open?({high:'danger',medium:'warn',low:'muted'})[row.impact]:'muted',label:row.open?RISK_IMPACT[row.impact]:'Closed'}));
+  main.append(top);if(row.mitigation)main.append(el('p','hint','Plan: '+row.mitigation));
+  const actions=el('div','action-group'),edit=el('details','milestone-edit');edit.append(el('summary','','Edit'),riskForm(project,row));
+  actions.append(actionBtn('secondary small-action',row.open?'Close':'Reopen',()=>changeRisk({project_id:project.id,action:row.open?'close':'reopen',id:row.id})),edit,
+   actionBtn('quiet danger-text small-action','Delete…',async()=>{if(!(await ask('Delete the risk "'+row.text+'"?',{ok:'Delete',danger:true})))return;await changeRisk({project_id:project.id,action:'delete',id:row.id});toast('Risk deleted');}));
+  line.append(main,actions);box.append(line);
+ }
+ add.append(el('summary','','＋ Risk'),riskForm(project,null));box.append(add);
+ return box;
+}
 // Project owner and dates (2026-12-15): the person chooses them; code compares the dates with the open work.
 const PROJECT_SCHEDULE={late:['danger','Late'],at_risk:['warn','At risk'],set:['ok','Planned']};
 function projectDetails(project){
@@ -4074,6 +4111,7 @@ function renderWorkspace(){
   toggle.onclick=()=>{showArchivedProjects=!showArchivedProjects;renderWorkspace();};cards.append(toggle);
  }
  for(const project of data.projects.filter(p=>!!p.archived===showArchivedProjects)){const b=el('button','project-card'+(data.project_id===project.id?' selected':''));const head=el('div','project-card-head');head.append(projectDot(project),el('strong','',project.name));const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));if(project.color){b.classList.add('has-project-line');b.style.setProperty('--project-color',project.color);}b.append(head,el('span','hint',counts.join(' · ')||'No meetings or work yet'));
+  const health=PROJECT_HEALTH[project.health?.state];if(health&&project.health.state!=='no_plan')head.append(statusBadge({tone:health[0],label:health[1]}));
   const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,plan=[owner&&'Owner '+owner,project.target_date&&'Target '+date(project.target_date)].filter(Boolean);if(plan.length)b.append(el('span','hint project-card-plan',plan.join(' · ')));b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value=project.id;await loadWorkspace();});cards.append(b);}
  const activeSection=['task','decision','question'].includes(workspaceSection)?'work':workspaceSection;
  for(const b of $('workspace-tabs').querySelectorAll('button')){const on=b.dataset.section===activeSection;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));const count=b.dataset.section==='meetings'?data.meetings.length:b.dataset.section==='work'?data.items.length:b.dataset.section==='conversations'?(data.conversations||[]).length:0;const title={overview:'Overview',work:'Work',meetings:'Meetings',timeline:'Timeline',conversations:'Conversations'}[b.dataset.section];b.textContent=title+(count?' · '+count:'');}
@@ -4101,7 +4139,7 @@ function renderWorkspace(){
    lastProjects='';syncProjects();await loadWorkspace();toast(current.archived?'Project restored':'Project archived');
   }));
   box.append(el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects. Source states and saved quotes remain unchanged.'));
-  if(current&&current.id!=='__none__')box.append(projectDetails(current),milestoneBlock(current));
+  if(current&&current.id!=='__none__')box.append(healthBlock(current),projectDetails(current),riskBlock(current),milestoneBlock(current));
   if(current&&current.id!=='__none__')box.append(repositoryEditor(current));else{const repositories=el('section','project-repos');repositories.append(el('h3','','Repositories'),el('p','hint','Choose a project above to view and link its repositories.'));box.append(repositories);}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?i.status==='open':i.status==='accepted'));

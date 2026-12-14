@@ -79,6 +79,9 @@ class Projects(SafeJSON):
                 if kind=='projects' and 'milestones' in entry:
                     from .milestones import validate
                     validate(entry['milestones'])
+                if kind=='projects' and 'risks' in entry:
+                    from .project_health import validate as valid_risks
+                    valid_risks(entry['risks'])
                 if kind=='projects' and any(k in entry for k in ('owner_person_id','start_date','target_date')):
                     try:_details(entry.get('owner_person_id'),entry.get('start_date'),entry.get('target_date'))
                     except ValueError:raise ValueError('Invalid project owner or dates')
@@ -226,6 +229,14 @@ class Projects(SafeJSON):
         project['repositories'] = result
         return result
 
+    def change_risk(self, project_id, action, body) -> str:
+        from .project_health import change
+        self.guard_write()
+        project = self.get('projects', project_id)
+        if not project:
+            raise ValueError('This project no longer exists. Reload and try again.')
+        return change(project, action, body)
+
     def change_milestone(self, project_id, action, body) -> str:
         from .milestones import change
         self.guard_write()
@@ -312,6 +323,12 @@ class Projects(SafeJSON):
                     except ValueError:
                         details = (None, None, None)
                     added.update({k: v for k, v in zip(('owner_person_id', 'start_date', 'target_date'), details) if v})
+                if kind == 'projects' and entry.get('risks'):
+                    from .project_health import validate as valid_risks
+                    try:
+                        added['risks'] = [dict(row) for row in valid_risks(entry['risks'])]
+                    except ValueError:
+                        pass
                 if kind == 'projects' and entry.get('milestones'):
                     # A restored project keeps its milestones and their IDs, so its tasks stay linked.
                     from .milestones import validate

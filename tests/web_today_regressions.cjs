@@ -1,0 +1,44 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/style.css','utf8');
+const T=require('../web/task-model.js');
+const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
+// Today is the first entry of the navigation and the start page; New meeting keeps its own address.
+assert.match(html,/<nav class="primary-navigation" aria-label="Primary navigation">\n  <a href="\/\?view=today" id="open-today" class="tasks-link sidebar-link">/);
+assert.match(html,/<section id="today" hidden>\n    <div class="heading"><h1>Today<\/h1>/);
+assert.match(app,/else if\(target==='today'\)await perform\(openToday\);/);
+assert.match(app,/else if\(target==='new'\)\{if\(view!=='setup'&&view!=='recording'\)await \$\('new-meeting'\)\.onclick\(\);else syncPageHeader\(view\);\}/);
+assert.match(app,/else if\(view!=='recording'\)await perform\(openToday\);/);
+assert.match(app,/ else if\(view==='today'\)q\.set\('view','today'\);\n \/\/ New meeting has its own address, because the start page is Today \(2026-12-14\)\.\n else if\(view==='setup'\)q\.set\('view','new'\);/);
+assert.match(app,/\['open-today',which==='today'\],\['open-tasks',which==='tasks'\]/);
+assert.match(app,/\$\('open-today'\)\.onclick=\(\)=>perform\(openToday\);/);
+console.log('Today route PASS: first nav entry, start page, New meeting keeps its address.');
+// It reads the saved list and Needs me only: no AI request and no data of its own.
+const load=slice('async function loadToday(','function renderToday(');
+assert.match(load,/Promise\.all\(\[api\('\/api\/team\/attention\?'\+new URLSearchParams\(\{person:stored\('manager-self'\)\}\)\),api\('\/api\/items\?light=1'\)\]\)/);
+assert.equal((slice('async function openToday(','// Opens My Work').match(/api\(/g)||[]).length,2,'two reads only');
+assert.doesNotMatch(slice('async function openToday(','// Opens My Work'),/store\('(?!manager-self)/);
+assert.match(app,/else if\(view==='today'\) await loadToday\(\);/);
+console.log('Today data PASS: two reads, nothing stored but the chosen profile, refresh after a task change.');
+// The sections, in order; empty ones hide except Focus.
+const render=slice('function renderToday(','// Opens My Work');
+const order=['Focus','Waiting for a decision','Checks due','Delegated work','Ready for review','I promised to help'].map(t=>render.indexOf("['"+t+"'"));
+assert.ok(order.every((at,i)=>at>0&&(i===0||at>order[i-1])),'section order');
+assert.match(render,/if\(!rows\.length&&!empty\)continue;/);
+assert.match(render,/emptyNote\('Nothing else needs you now\.'\)/);
+assert.match(render,/AtlantaUX\.count\(groups\.inbox,'proposed task'\)\+' wait in the Inbox\.'/);
+assert.match(app,/for\(const row of rows\)section\.append\(attentionLine\(row\)\);/);
+assert.match(css,/\.today-body\{display:grid;gap:12px;max-width:980px\}/);
+console.log('Today sections PASS: order, empty sections, inbox note and the shared Needs me row.');
+// The task groups.
+const self='aaaaaaaaaaaa',other='bbbbbbbbbbbb',people=[{id:self,name:'Me'}],today='2026-12-14';
+const d=(id,extra)=>({id,kind:'task',text:'T'+id,assigned_by_person_id:self,owner_person_id:other,...extra});
+const items=[d('1',{workflow_state:'blocked'}),d('2',{workflow_state:'in_progress',due_date:'2026-12-01'}),d('3',{workflow_state:'in_progress',follow_up_date:'2026-12-10'}),
+ d('4',{workflow_state:'in_progress',due_date:'2026-12-30'}),d('5',{workflow_state:'waiting'}),d('6',{workflow_state:'done',due_date:'2026-12-01'}),
+ {id:'7',kind:'task',text:'R',workflow_state:'review'},{id:'8',kind:'task',text:'P',acceptance_state:'proposed'},{id:'9',kind:'task',text:'F',workflow_state:'todo'},
+ {id:'10',kind:'task',text:'Hidden',workflow_state:'review',dismissed:true},{id:'11',kind:'decision',text:'D'}];
+const g=T.todayGroups(items,{self,people,today,focus:['9','6','missing']});
+assert.deepEqual(g.focus.map(i=>i.id),['9']);
+assert.deepEqual(g.delegated.map(r=>[r.item.id,r.reason]),[['2','Deadline has passed'],['3','Next check is due'],['1','Blocked'],['5','Waiting with no check date']]);
+assert.deepEqual(g.review.map(i=>i.id),['7']);assert.equal(g.inbox,1);
+assert.deepEqual(T.todayGroups(items,{people,today}).delegated,[],'no profile, no delegated work');
+console.log('Today groups PASS: focus, delegated checks, review and the inbox count.');

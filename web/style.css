@@ -2476,3 +2476,7 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .increment-people{margin-top:26px}.increment-person-card .entity-main{display:flex;flex-direction:column;gap:8px}
 .increment-line{display:grid;grid-template-columns:150px minmax(0,1fr) auto;align-items:start;gap:4px 12px}.increment-line p{margin:0;font-size:13px}.increment-line .increment-evidence{grid-column:2/-1;margin-top:0}.increment-line .increment-state{justify-self:start}.increment-line>button{grid-column:3;grid-row:1}
 @media(max-width:760px){.increment-line{grid-template-columns:1fr}.increment-line .increment-evidence{grid-column:1}}
+
+/* Today (2026-12-14): the start page; one column of the cards that need the person now. */
+.today-body{display:grid;gap:12px;max-width:980px}
+.today-inbox,.today-profile{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}

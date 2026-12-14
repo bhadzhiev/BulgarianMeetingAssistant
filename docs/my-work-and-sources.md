@@ -1,5 +1,22 @@
 # My Work, Gmail and Google Chat
 
+## Today: the start page
+
+Atlanta opens on **Today**. Today shows what needs you now, from the data that Atlanta
+already has. It sends no AI request and keeps no data of its own.
+
+- **Focus**: the up to three Focus tasks that you chose in My Work.
+- **Waiting for a decision**, **Checks due** and **I promised to help**: the rows of Team →
+  Needs me.
+- **Delegated work**: a task that you assigned to someone else, when it is blocked, its check
+  date is due, its deadline has passed, or it waits without a check date.
+- **Ready for review**: the delivered work that waits for your check.
+- A note names the proposed tasks that wait in the Inbox.
+
+An empty section stays hidden, except Focus. Checks and delegated work need your profile
+(**This is me**). **Show in My Work** opens the matching task view. New meeting keeps its own
+address (`/?view=new`), and a recording in progress keeps its own screen.
+
 ## My Work: one place for meetings, Gmail, Chat and GitHub
 
 Every task, decision and proposal shows a coloured source chip: **Meeting**, **Gmail**, **Chat** or

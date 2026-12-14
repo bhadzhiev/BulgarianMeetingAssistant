@@ -17,7 +17,7 @@ backend into `/Applications/Atlanta.app`.
 ```sh
 .venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 146 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 147 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -54,7 +54,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - `web/` — the whole frontend. `app.js` (~5600 lines, plain JS, compact one-line style),
   `task-model.js` (`AtlantaTasks`: pure view/filter logic, unit-tested from JS),
   `ux.js`/`forms.js`/`status.js` helpers. Components are helper functions (`btn`, `actionBtn`,
-  `el`, `statusBadge`, `originChip`, `segmentedChoice`), not classes. State flows:
+  `el`, `statusBadge`, `originChip`, `segmentedChoice`), not classes. Today (`?view=today`, the start page) joins Focus, Needs me
+  and `AtlantaTasks.todayGroups` without new data. State flows:
   `loadTasks()` → `/api/items?light=1` → `itemsData` → `renderTasks()`. A light list row has no history or
   evidence snapshots (only `last_update`, `completed_at` and `email_sent`); the task editor reads one item in
   full from `/api/items/<id>`. `renderTasks()` re-renders the list on every change and reuses a row while

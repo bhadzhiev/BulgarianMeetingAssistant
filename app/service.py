@@ -1717,6 +1717,15 @@ class MeetingService:
             stack.extend((self.items.items.get(key) or {}).get('depends_on') or [])
         return deps
 
+    def change_risk(self, body):
+        """Add, edit, close, reopen or delete a project risk."""
+        if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'close', 'reopen', 'delete'}:
+            raise ValueError('Invalid risk change')
+        with self.lock, self.projects.lock:
+            risk_id = self.projects.change_risk(body.get('project_id'), body['action'], body)
+            self.projects.save()
+            return dict(id=risk_id, projects=self.projects.data)
+
     def change_milestone(self, body):
         """Add, edit, reach, reopen or delete a milestone. A deleted milestone leaves its tasks; they lose the link."""
         if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'reach', 'reopen', 'delete'}:
@@ -2222,6 +2231,7 @@ class MeetingService:
             meetings = [m for m in all_meetings if includes([m['project_id']] if m.get('project_id') else [], project_id)]
             rows = [i for i in data['items'] if includes(i['effective_project_ids'], project_id)]
             from .milestones import schedule as project_schedule, status as milestone_status
+            from .project_health import health as project_health
             today = self.task_summary()['today']
             cards = []
             for p in [dict(id='__none__', name='Unassigned'), *projects]:
@@ -2232,7 +2242,8 @@ class MeetingService:
                     open_tasks=sum(i['kind']=='task' and i['status']=='open' and i.get('workflow_state')!='cancelled' and i.get('acceptance_state')!='proposed' and not i.get('dismissed') for i in items_here),
                     open_questions=sum(i['kind']=='question' and i['status']=='open' for i in items_here),
                     milestones=(rows_here := [milestone_status(m, items_here, today) for m in p.get('milestones') or []]),
-                    schedule=project_schedule(p, items_here, rows_here, today)))
+                    schedule=(plan := project_schedule(p, items_here, rows_here, today)),
+                    health=project_health(p, items_here, rows_here, plan, today)))
             return dict(project_id=project_id, projects=cards, meetings=meetings, items=rows, graph=data['graph'], conversations=self.conversations.attachments(project_id), timeline=self.conversations.timeline(project_id, rows, meetings))
 
     def prepare(self, project_id=None, series_id=None, meeting_type=None):

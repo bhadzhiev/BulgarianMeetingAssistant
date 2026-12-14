@@ -2524,3 +2524,12 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .project-details-fields{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .project-details-fields label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
 .project-card-plan{font-size:.8rem}
+
+/* Project health and risks (2026-12-15): the health badge with its reasons, and the risk list. */
+.project-health{margin:12px 0}
+.project-health-reasons{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:.9rem}
+.project-risks{display:grid;gap:8px;margin:12px 0}
+.risk-row.closed strong{color:var(--muted);text-decoration:line-through}
+.risk-form{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:6px;max-width:760px}
+.risk-form textarea{grid-column:1/-1}
+.risk-form button{justify-self:start}

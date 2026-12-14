@@ -663,6 +663,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.change_scope(body['kind'], body['id'], body['action'], body.get('name'), body.get('value'))
             elif path == '/api/weekly/save':
                 result = service.save_weekly_review(body)
+            elif path == '/api/projects/risk':
+                result = service.change_risk(body)
             elif path == '/api/projects/milestone':
                 result = service.change_milestone(body)
             elif path == '/api/marker':

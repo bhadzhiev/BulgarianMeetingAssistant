@@ -31,6 +31,23 @@ Archive/Restore retains assignments and maps project IDs to restored projects.
 Projects now also link transcript excerpts and cached Gmail/Chat conversations directly, without requiring a WorkItem.
 
 
+### Project health and risks
+
+The project overview starts with **Health** (2026-12-15). Atlanta sets it by code and lists
+every reason; no AI judges the project.
+
+- **Off track**: the target date passed with open tasks, or a milestone is late.
+- **Needs attention**: work is due after the target date, a milestone is at risk, a high-impact
+  risk is open, or an open task is past due or blocked.
+- **On track**: a plan exists and nothing above applies.
+- **No plan yet**: no open tasks, dates, milestones or risks.
+
+The project card shows the health badge, except for No plan yet.
+
+Record risks under **Risks** with **＋ Risk**: what may go wrong, its impact (low, medium or
+high) and an optional plan to handle it. **Close** a risk when it no longer applies; **Reopen**
+brings it back. Only open high-impact risks change the health. A restored project keeps its risks.
+
 ### Project owner and dates
 
 The project overview has **Owner and dates** (2026-12-15). Choose the owner from People, and

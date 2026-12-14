@@ -131,7 +131,7 @@ class ValidateTests(unittest.TestCase):
             self.assertEqual((match['type'], match['changes']), ('existing_mention', []))
 
     def test_the_prompt_gives_the_formats_and_the_meaning_of_null(self):
-        for text in ('YYYY-MM-DD', 'todo, in_progress, waiting, done, cancelled', 'never when you do not know'):
+        for text in ('YYYY-MM-DD', 'todo, in_progress, waiting, blocked, done, cancelled', 'never when you do not know'):
             self.assertIn(text, tm.SYSTEM)
 
     def test_a_new_task_has_no_task_id(self):

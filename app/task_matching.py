@@ -28,7 +28,7 @@ RECENT_DAYS = 14         # a closed task is a candidate this long after it close
 THRESHOLD = 0.4          # lower than the link review (0.55): the AI decides; the sieve must not miss the task
 TYPES = ('new_task', 'existing_mention', 'existing_update', 'proposed_change', 'uncertain')
 CHANGE_FIELDS = ('owner', 'due_date', 'workflow_state')
-WORKFLOW = ('todo', 'in_progress', 'waiting', 'done', 'cancelled')
+WORKFLOW = ('todo', 'in_progress', 'waiting', 'blocked', 'done', 'cancelled')  # review is the person's decision
 GOAL_LIMIT = 300
 
 SYSTEM = """You match what one meeting said to existing tasks.
@@ -55,7 +55,7 @@ low when it is a guess. An update with high confidence may be added to the task 
 changes: only for proposed_change, only fields that the meeting said. Never invent an ID or a value.
 - owner: the name of the new owner as said in the meeting.
 - due_date: the new due date as YYYY-MM-DD, worked out from the meeting date.
-- workflow_state: one of todo, in_progress, waiting, done, cancelled.
+- workflow_state: one of todo, in_progress, waiting, blocked, done, cancelled.
 value null removes the owner or the due date. Use null only when the meeting says to remove it, never when you do not know."""
 
 SCHEMA = dict(type='object', additionalProperties=False, required=['matches'], properties=dict(matches=dict(type='array', items=dict(

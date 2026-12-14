@@ -40,7 +40,7 @@ These four are different things. Do not use one word for another.
 
 | Term | Values | Context | Note |
 | --- | --- | --- | --- |
-| **Task state** | To do, In progress, Waiting, Done, Cancelled | Every task surface | One list for all task surfaces. |
+| **Task state** | To do, In progress, Waiting, Blocked, Ready for review, Done, Cancelled | Every task surface | One list for all task surfaces. |
 | **Goal state** | Open, Done, Dropped | 1:1 actions and goals | "Dropped" means you stopped the goal on purpose. It is not a failure. |
 | **Review status** | Draft, Finalized, Superseded | Team reviews | Superseded means a newer version replaces it. |
 | **Job state** | Queued, Running, Completed, Failed, Cancelled | Background jobs | Queued means the request is accepted, not done. |

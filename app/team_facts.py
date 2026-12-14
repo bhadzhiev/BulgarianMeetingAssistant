@@ -398,7 +398,8 @@ class Collector:
         return rows
 
 
-AtlantaState = {'todo': 'to do', 'in_progress': 'in progress', 'waiting': 'waiting', 'done': 'done', 'cancelled': 'cancelled'}
+AtlantaState = {'todo': 'to do', 'in_progress': 'in progress', 'waiting': 'waiting', 'blocked': 'blocked', 'review': 'ready for review',
+                'done': 'done', 'cancelled': 'cancelled'}
 COUNTS = (('assigned', 'Assigned'), ('taken on', 'Taken on (own words)'), ('completed', 'Completed'), ('result confirmed', 'Result confirmed'),
           ('overdue', 'Overdue'), ('cancelled', 'Cancelled'), ('transferred', 'Transferred to someone else'), ('joined', 'Added as a co-assignee'), ('left', 'Took part until a date'))
 
@@ -452,7 +453,7 @@ def blockers(c, items, tasks):
     for t in tasks:
         if not t['open_at_end']:
             continue
-        if t.get('end_role', t['role']) == 'accountable' and t['state'] == 'waiting':
+        if t.get('end_role', t['role']) == 'accountable' and t['state'] in ('waiting', 'blocked'):
             rows['waits'].append(dict(text=t['text'], on=None, ref=t['refs'][-1]))
         if t['requester'] and t['requester'] != pid:
             rows['waited_on'].append(dict(text=t['text'], by=c.name(t['requester']), ref=t['refs'][-1]))

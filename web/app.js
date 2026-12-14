@@ -32,7 +32,7 @@ function compactAction(button,name,{label=false}={}){
 function statusMark(name,label,className=''){
  const mark=el('span','status-mark '+className);mark.title=label;mark.setAttribute('aria-label',label);mark.append(icon(name),el('span','sr-only',label));return mark;
 }
-function workflowIcon(value){return {todo:'circle',in_progress:'progress',doing:'progress',waiting:'clock',blocked:'blocked',done:'check',cancelled:'close'}[value]||'circle';}
+function workflowIcon(value){return {todo:'circle',in_progress:'progress',doing:'progress',waiting:'clock',blocked:'blocked',review:'verified',done:'check',cancelled:'close'}[value]||'circle';}
 // Context stays on the facts line while closed and expands to the card width when opened.
 function cardContext(label,name,parts,{text=false}={}){
  const box=el('details','card-context'),summary=el('summary','detail-control');summary.title=label;summary.setAttribute('aria-label',label);summary.append(icon(name),el('span',text?'':'sr-only',label));box.append(summary);for(const part of parts)if(part)box.append(part);return box;
@@ -2004,6 +2004,8 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  const relative=dueShort(item,today);
  dueFact.append(icon('calendar'),el('span','task-due-date',item.due_date?(nested?date(item.due_date).slice(0,5):date(item.due_date)):label));
  if(item.due_date&&relative)dueFact.append(el('span','task-due-relative',nested?relative:'('+relative+')'));
+ // A moved deadline keeps the first one in view (2026-12-14): a renegotiated date is not the same as an on-time one.
+ const firstDue=AtlantaTasks.originalDue(item);if(item.due_date&&firstDue&&firstDue!==item.due_date){dueFact.classList.add('due-moved');dueFact.title+=' · first due '+date(firstDue);if(!nested)dueFact.append(el('span','task-due-first','was '+date(firstDue)));}
  const priority=item.priority||'normal',priorityLabel=({critical:'Critical',high:'High',normal:'Normal',low:'Low'})[priority]||'Normal';
  const priorityBadge=el('span','task-fact task-priority '+priority,priorityLabel);priorityBadge.setAttribute('aria-label','Priority: '+priorityLabel);priorityBadge.prepend(icon('flag'));
  meta.append(stateFact,priorityBadge,ownerFact);
@@ -2726,7 +2728,7 @@ function selfPrompt(after){
  yes.onclick=()=>{managerSelf=person.id;store('manager-self',person.id);after();};no.onclick=()=>{store('manager-self-declined',person.id);after();};
  box.append(el('span','','Are you '+person.name+'? My tasks and Results to check use your profile.'),yes,no);return box;
 }
-let managerView=['inbox','mine','followup','all'].includes(stored('manager-view'))?stored('manager-view'):'all',managerSelf=stored('manager-self')||'';
+let managerView=['inbox','mine','delegated','followup','review','all'].includes(stored('manager-view'))?stored('manager-view'):'all',managerSelf=stored('manager-self')||'';
 function renderTaskFocus(today,archived){
  const box=$('task-focus');box.replaceChildren();
  box.hidden=itemKind!=='task'||managerView==='inbox';
@@ -2764,7 +2766,7 @@ function renderManagerControls(){
  const controls=$('manager-controls');controls.replaceChildren();const person=el('select');person.setAttribute('aria-label','This is me');person.append(option('Choose who you are',''),...(state.people||[]).map(p=>option(p.name,p.id)));person.value=managerSelf;
  person.onchange=()=>{managerSelf=person.value;store('manager-self',managerSelf);renderTasks();};const label=el('label','hint manager-identity','This is me');label.append(person);label.hidden=managerView==='inbox';const identity=el('details','manager-identity-details');identity.hidden=label.hidden;identity.append(el('summary','',managerSelf?(state.people||[]).find(p=>p.id===managerSelf)?.name||'My profile':'Choose my profile'),label);const tools=$('work-tools');tools.hidden=itemKind!=='task';
  const views=el('div','manager-views');views.setAttribute('role','group');views.setAttribute('aria-label','Task views');
- for(const [key,title] of [['inbox','Inbox'],['mine','My tasks'],['followup','Follow-up'],['all','All tasks']]){const button=btn('manager-view-button'+(managerView===key?' selected':''),title);button.setAttribute('aria-pressed',String(managerView===key));button.onclick=()=>{managerView=key;store('manager-view',key);renderTasks();};views.append(button);}controls.append(views);
+ for(const [key,title] of [['inbox','Inbox'],['mine','My tasks'],['delegated','Delegated'],['followup','Follow-up'],['review','Review'],['all','All tasks']]){const button=btn('manager-view-button'+(managerView===key?' selected':''),title);button.setAttribute('aria-pressed',String(managerView===key));button.onclick=()=>{managerView=key;store('manager-view',key);renderTasks();};views.append(button);}controls.append(views);
  // The search box is static HTML, so a background refresh cannot destroy the field someone is typing in (2026-12-07).
  const search=$('task-search');if(search.value!==(stored('task-search')||''))search.value=stored('task-search')||'';
  // Search and the profile sit at the right of the section tabs (approved 2026-11-19); the views and the status share one row.
@@ -5282,6 +5284,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  // person does not use them. Saving keeps their saved values, because the editor sends only the fields it shows.
  const core=el('div','task-card-grid task-core');
  core.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('State',taskFieldMark(workflow,TASK_MARKS.state)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Project',project),label('Due date',due),label('Next follow-up',follow));
+ const firstDue=AtlantaTasks.originalDue(item);if(firstDue&&item.due_date&&firstDue!==item.due_date)due.closest('label').append(el('small','hint task-first-due','First due '+date(firstDue)));
  const coField=el('div','assignee-field');coField.append(el('p','hint','The owner is accountable. The others share the task and its state.'),coBox);
  const section=(title,...nodes)=>{const box=el('details','task-section'),head=el('summary'),note=el('span','task-section-summary');head.append(el('span','task-section-title',title),note);box.append(head,...nodes);box.note=note;return box;};
  const peopleSection=section('Also working on it',coField),sourcesSection=section('Sources and GitHub'),historySection=el('section','task-history-panel');
@@ -5300,6 +5303,8 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   const wrong=tabs.panels.find(panel=>panel.querySelector(':invalid,[aria-invalid=true]'));if(wrong)tabs.show(wrong.dataset.tab);
   if(!area.value.trim()){area.focus();throw new Error('Enter a title');}
   if(!validDates(box))return;
+  // Blocked says what blocks it (2026-12-14): the update is the reason, and it stays in the history and on the card.
+  if(workflow.value==='blocked'&&AtlantaTasks.workflow(item)!=='blocked'&&!update.value.trim()){update.focus();throw new Error('Say what blocks the task in Add an update.');}
   const changes={text:area.value,details:details.value,completion_criteria:criterion.value};
   const co=coChecks.filter(c=>c.checked&&c.value!==owner.value).map(c=>c.value),coChanged=co.join()!==coStart.filter(id=>id!==owner.value).join();
   const ownerChanged=owner.value!==ownerStart&&owner.value!=='__current__';

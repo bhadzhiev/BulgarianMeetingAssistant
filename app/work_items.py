@@ -37,6 +37,11 @@ def task_priority(value: str) -> str:
     if not isinstance(value, str) or value not in TASK_PRIORITIES:raise ValueError('Choose a task priority')
     return value
 
+# Blocked and Ready for review (2026-12-14): blocked separates a person who waits on an obstacle from one who is late;
+# review is delivered work that waits for the person who checks it. Both stay open (status 'open').
+WORKFLOW_STATES = ('todo', 'in_progress', 'waiting', 'blocked', 'review', 'done', 'cancelled')
+
+
 def normalize(item):
     states = {'task': {'open', 'done'}, 'decision': {'proposed', 'accepted', 'superseded'}, 'question': {'open', 'answered'}}
     if (item.get('kind') not in states or item.get('status') not in states[item['kind']]
@@ -56,7 +61,7 @@ def normalize(item):
         item.setdefault('task_model_version',1)
         if type(item['task_model_version']) is not int or item['task_model_version']!=1:raise ValueError('This task needs a newer app version')
         item.setdefault('workflow_state','done' if item['status']=='done' else 'todo')
-        if item['workflow_state'] not in {'todo','in_progress','waiting','done','cancelled'}:raise ValueError('Invalid task workflow state')
+        if item['workflow_state'] not in WORKFLOW_STATES:raise ValueError('Invalid task workflow state')
         # Older writers still change open/done. Keep these transitions explicit.
         if item['status']=='done':item['workflow_state']='done'
         elif item['workflow_state']=='done':item['workflow_state']='todo'

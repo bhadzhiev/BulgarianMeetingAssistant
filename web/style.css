@@ -1867,6 +1867,8 @@ a:where(:not(.button,.primary,.secondary)),.exports a,.work-messages a,#google-a
 @media (prefers-color-scheme:dark){:root{--state-cancelled:#87988d;--state-waiting:#e9ba70}}
 [data-state=todo]{color:var(--state-todo)}[data-state=in_progress]{color:var(--state-progress)}[data-state=done]{color:var(--state-done)}
 [data-state=waiting]{color:var(--state-waiting)}[data-state=cancelled]{color:var(--state-cancelled)}
+/* Blocked is an obstacle, not a wait; Ready for review is delivered work (2026-12-14). */
+[data-state=blocked]{color:var(--action-danger)}[data-state=review]{color:var(--state-done)}
 
 
 /* Type scale (2026-11-16): page title 24, dialog title 21, section title 16, field label 13, helper 12.
@@ -2003,6 +2005,9 @@ dialog .dialog-foot{box-shadow:0 var(--dialog-pad-bottom) 0 12px var(--modal),-1
 .task-list-row .task-due-relative{font-size:11px;white-space:nowrap}
 .task-list-row .task-due-relative::before{content:'· ';color:var(--muted)}
 .task-list-row.overdue .task-due-relative{color:var(--action-danger)}
+/* A moved deadline names the first one (2026-12-14). */
+.task-due-first{font-size:11px;color:var(--muted);white-space:nowrap;text-decoration:line-through}
+.task-first-due{display:block;margin-top:2px}
 .task-list-row.today .task-due-relative{color:var(--warn-ink)}
 .tracked-task.task-card.task-list-row .tracked-meta>.task-context-tools{display:grid;grid-template-columns:28px 28px;gap:8px;width:64px;justify-self:end;margin:0;align-items:center}
 .task-list-row .task-description-control{grid-column:1;grid-row:1}
@@ -2181,7 +2186,7 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .task-tile .task-state svg{color:var(--state-todo)}
 .task-tile .task-state[data-state=in_progress] svg,.task-tile .task-state[data-state=doing] svg{color:var(--state-progress)}
 .task-tile .task-state[data-state=done] svg{color:var(--state-done)}
-.task-tile .task-state[data-state=waiting] svg,.task-tile .task-state[data-state=blocked] svg{color:var(--state-waiting)}
+.task-tile .task-state[data-state=waiting] svg{color:var(--state-waiting)}.task-tile .task-state[data-state=blocked] svg{color:var(--action-danger)}
 .task-tile .task-priority.critical,.task-tile .task-priority.high{color:var(--danger-ink);border-color:var(--danger-line)}
 .task-tile .task-priority.critical svg,.task-tile .task-priority.high svg{color:var(--danger-ink)}
 .task-tile .due-label{font-size:.9rem;gap:8px}
@@ -2321,8 +2326,9 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .task-tile .task-tile-facts>.task-fact:not(.owner-fact),.task-tile .task-tile-facts>.task-priority,.task-tile .task-tile-facts .project-chip{--tone:var(--tone-zinc);display:inline-flex;align-items:center;gap:5px;min-height:0;padding:2px 8px;font-size:.75rem;font-weight:500;line-height:1.4;color:var(--tone);background:color-mix(in srgb,var(--tone) 12%,transparent);border:1px solid color-mix(in srgb,var(--tone) 35%,transparent);border-radius:6px}
 .task-tile .task-tile-facts>.task-fact svg,.task-tile .task-tile-facts>.task-priority svg,.task-tile .task-tile-facts .task-state svg{width:12px;height:12px;color:currentColor}
 .task-tile .task-tile-facts>.task-state[data-state=in_progress],.task-tile .task-tile-facts>.task-state[data-state=doing]{--tone:var(--tone-sky)}
-.task-tile .task-tile-facts>.task-state[data-state=done]{--tone:var(--tone-emerald)}
-.task-tile .task-tile-facts>.task-state:is([data-state=waiting],[data-state=blocked]){--tone:var(--tone-amber)}
+.task-tile .task-tile-facts>.task-state:is([data-state=done],[data-state=review]){--tone:var(--tone-emerald)}
+.task-tile .task-tile-facts>.task-state[data-state=waiting]{--tone:var(--tone-amber)}
+.task-tile .task-tile-facts>.task-state[data-state=blocked]{--tone:var(--tone-rose)}
 .task-tile .task-tile-facts>.task-priority.critical{--tone:var(--tone-rose)}
 .task-tile .task-tile-facts>.task-priority.high{--tone:var(--tone-amber)}
 .task-tile .task-tile-facts>.task-priority.normal{--tone:var(--tone-emerald)}
@@ -2388,8 +2394,9 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .task-field-icon .speaker-badge{width:22px;height:22px;min-width:22px;font-size:.65rem;color:#fff;border-radius:50%}
 .task-state-dot{width:9px;height:9px;border-radius:50%;background:var(--state-todo)}
 .task-state-dot:is([data-state=in_progress],[data-state=doing]){background:var(--state-progress)}
-.task-state-dot[data-state=done]{background:var(--state-done)}
-.task-state-dot:is([data-state=waiting],[data-state=blocked]){background:var(--state-waiting)}
+.task-state-dot:is([data-state=done],[data-state=review]){background:var(--state-done)}
+.task-state-dot[data-state=waiting]{background:var(--state-waiting)}
+.task-state-dot[data-state=blocked]{background:var(--action-danger)}
 .task-state-dot[data-state=cancelled]{background:var(--text-4)}
 .task-priority-mark{display:flex;color:var(--muted)}.task-priority-mark svg{width:16px;height:16px}
 .task-priority-mark:is(.high,.critical){color:var(--danger-ink)}

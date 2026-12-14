@@ -13,7 +13,7 @@ class Node{
 }
 const el=(...args)=>new Node(...args),button=(cls,text,fn)=>Object.assign(el('button',cls,text),{onclick:fn});
 const c=vm.createContext({el,btn:button,actionBtn:button,state:{people:[]},projectList:()=>[],taskCoAssignees:()=>[],avatar:()=>el('span','speaker-badge'),
- dueInfo:()=>['none','No due date'],AtlantaTasks:{STATES:{todo:'To do'},workflow:()=> 'todo',lastUpdate:i=>i.update},workReviewBadge:()=>'',
+ dueInfo:()=>['none','No due date'],AtlantaTasks:{STATES:{todo:'To do'},workflow:()=> 'todo',originalDue:i=>i.due_date||null,lastUpdate:i=>i.update},workReviewBadge:()=>'',
  dateTime:x=>x,icon:()=>el('svg','icon'),document:{createTextNode:t=>t},itemsData:{meetings:{}},itemProviders:()=>new Set(),daysBetween:()=>0,date:x=>x,taskMeetingList:()=>null,sourceChips:()=>el('div'),
  personOptions:()=>[],option:(text,value)=>Object.assign(el('option','',text),{value}),personFor:()=>null,openTaskFields:new Set(),openTaskFieldKinds:new Map(),doneButton:()=>button('secondary','Mark done'),itemActions:()=>el('div')});
  vm.runInContext(app.slice(app.indexOf('function compactAction('),app.indexOf('function option(')),c);

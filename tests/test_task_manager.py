@@ -44,6 +44,21 @@ class TaskManagerTests(unittest.TestCase):
    self.assertEqual(self.change(workflow_state=value)['status'],'open')
   self.assertEqual(self.change(workflow_state='done')['status'],'done')
   self.assertEqual(self.change(status='open')['workflow_state'],'todo')
+ def test_blocked_and_ready_for_review_stay_open_and_keep_their_state(self):
+  for value in ('blocked','review'):
+   task=self.change(workflow_state=value)
+   self.assertEqual((task['workflow_state'],task['status']),(value,'open'))
+   self.assertEqual(self.s.items.items[task['id']]['workflow_state'],value)
+  with self.assertRaisesRegex(ValueError,'Choose a task state'):self.change(workflow_state='paused')
+ def test_a_list_row_names_the_first_due_date_after_a_change(self):
+  row=lambda:next(r for r in self.s.item_list(light=True)['items'] if r['id']==self.task['id'])
+  self.assertIsNone(row()['original_due_date'])
+  self.change(due_date='2026-12-10')
+  self.assertEqual(row()['original_due_date'],'2026-12-10')
+  self.change(due_date='2026-12-15');self.change(due_date='2026-12-20')
+  self.assertEqual((row()['due_date'],row()['original_due_date']),('2026-12-20','2026-12-10'))
+  full=next(r for r in self.s.item_list()['items'] if r['id']==self.task['id'])
+  self.assertEqual(full['original_due_date'],'2026-12-10')
  def test_atomic_project_and_content_failure_and_retry(self):
   old=copy.deepcopy(self.s.items.data)
   with patch.object(self.s.items,'save',side_effect=OSError('disk full')):

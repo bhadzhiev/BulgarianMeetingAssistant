@@ -657,6 +657,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.delete_template(body['id'], body['revision'])
             elif path == '/api/projects/change':
                 result = service.change_scope(body['kind'], body['id'], body['action'], body.get('name'), body.get('value'))
+            elif path == '/api/projects/milestone':
+                result = service.change_milestone(body)
             elif path == '/api/marker':
                 result = service.add_marker(body['kind'], body.get('note', ''))
             elif path == '/api/stop':

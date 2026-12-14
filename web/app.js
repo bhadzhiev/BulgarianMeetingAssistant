@@ -3957,6 +3957,33 @@ function repositoryEditor(project,{open=false,onSaved=null}={}){
  linkButton.onclick=()=>{selection.hidden=manual.hidden=save.hidden=edits.hidden=refresh.hidden=status.hidden=box.children[9].hidden=false;if(!opened){opened=true;catalog();}search.focus();};
  draw();changed();if(open)linkButton.click();return box;
 }
+// Milestones (2026-12-14): the person names them and links tasks; the state and its reasons come from code.
+const MILESTONE_STATES={reached:['ok','Reached'],late:['danger','Late'],at_risk:['warn','At risk'],on_track:['ok','On track'],no_tasks:['muted','No tasks']};
+async function changeMilestone(body){state.projects=(await api('/api/projects/milestone',body)).projects;lastProjects='';syncProjects();await loadWorkspace();}
+function milestoneForm(project,row){
+ const form=el('form','milestone-form'),name=el('input'),target=el('input'),save=el('button','primary small-action',row?'Save milestone':'Add milestone');
+ name.maxLength=80;name.required=true;name.placeholder='Milestone name';name.value=row?.name||'';name.setAttribute('aria-label','Milestone name');
+ target.type='date';target.value=row?.target_date||'';target.setAttribute('aria-label','Target date');save.type='submit';
+ form.append(name,target,save);form.onsubmit=event=>{event.preventDefault();perform(async()=>{await changeMilestone({project_id:project.id,action:row?'edit':'add',id:row?.id,name:name.value,target_date:target.value||null});toast(row?'Milestone saved':'Milestone added');});};
+ return form;
+}
+function milestoneBlock(project){
+ const rows=[...(project.milestones||[])].sort((a,b)=>Number(a.reached)-Number(b.reached)||(a.target_date||'9999').localeCompare(b.target_date||'9999')||a.name.localeCompare(b.name));
+ const box=el('section','project-milestones'),add=el('details','milestone-add');box.append(el('h3','','Milestones'+(rows.length?' · '+rows.length:'')));
+ if(!rows.length)box.append(emptyNote('No milestones yet. Add one, then link tasks to it in the task editor.'));
+ for(const row of rows){
+  const line=el('div','milestone-row'),main=el('div'),top=el('div','milestone-top'),[tone,label]=MILESTONE_STATES[row.state]||['muted',row.state];
+  top.append(el('strong','',row.name),statusBadge({tone,label}));
+  main.append(top,el('p','hint',[row.target_date?'Target '+date(row.target_date):'No target date',...row.reasons].join(' · ')));
+  const actions=el('div','action-group');
+  actions.append(actionBtn('secondary small-action',row.reached?'Reopen':'Mark reached',()=>changeMilestone({project_id:project.id,action:row.reached?'reopen':'reach',id:row.id})));
+  const edit=el('details','milestone-edit');edit.append(el('summary','','Edit'),milestoneForm(project,row));
+  actions.append(edit,actionBtn('quiet danger-text small-action','Delete…',async()=>{if(!(await ask('Delete the milestone '+row.name+'? '+AtlantaUX.count(row.total,'linked task')+' stay in the project without it.',{ok:'Delete',danger:true})))return;await changeMilestone({project_id:project.id,action:'delete',id:row.id});toast('Milestone deleted');}));
+  line.append(main,actions);box.append(line);
+ }
+ add.append(el('summary','','＋ Milestone'),milestoneForm(project,null));box.append(add);
+ return box;
+}
 async function loadWorkspace(){
  const sequence=++workspaceSequence,key=$('workspace-project').value;
  if(key!==workspaceData?.project_id){workspaceTaskStatus='open';workspaceHistoryQuery='';workspaceHistoryLimit=20;}
@@ -3999,6 +4026,7 @@ function renderWorkspace(){
    lastProjects='';syncProjects();await loadWorkspace();toast(current.archived?'Project restored':'Project archived');
   }));
   box.append(el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects. Source states and saved quotes remain unchanged.'));
+  if(current&&current.id!=='__none__')box.append(milestoneBlock(current));
   if(current&&current.id!=='__none__')box.append(repositoryEditor(current));else{const repositories=el('section','project-repos');repositories.append(el('h3','','Repositories'),el('p','hint','Choose a project above to view and link its repositories.'));box.append(repositories);}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?i.status==='open':i.status==='accepted'));
@@ -5337,6 +5365,12 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const details=el('textarea');details.value=item.details||'';details.maxLength=5000;details.rows=4;details.setAttribute('aria-label','Description');details.placeholder='Context, scope and links (optional)';
  const criterion=el('textarea');criterion.value=item.completion_criteria||'';criterion.maxLength=5000;criterion.rows=2;criterion.setAttribute('aria-label','Expected result');criterion.placeholder='How do we know it is done? (optional)';
  const project=el('select');project.setAttribute('aria-label','Project');project.append(option(currentProjects.length?currentProjects.join(', '):'No project','keep'),...(currentProjects.length?[option('No project','none')]:[]),...(state.projects?.projects||[]).map(p=>option(p.name,p.id)));project.value='keep';
+ // A task links to one milestone of its project (2026-12-14); the list follows the project chosen here.
+ const milestone=el('select');milestone.setAttribute('aria-label','Milestone');
+ const milestoneOptions=()=>{const ids=project.value==='keep'?(item.effective_project_ids||[]):project.value==='none'?[]:[project.value],chosen=milestone.value||item.milestone_id||'';
+  const rows=(state.projects?.projects||[]).filter(p=>ids.includes(p.id)).flatMap(p=>(p.milestones||[]).filter(m=>!m.reached||m.id===chosen).map(m=>option(m.name+(m.target_date?' · '+date(m.target_date):''),m.id)));
+  milestone.replaceChildren(option('No milestone',''),...rows);milestone.value=rows.some(o=>o.value===chosen)?chosen:'';milestone.closest?.('label')?.toggleAttribute('hidden',!rows.length&&!item.milestone_id);};
+ project.addEventListener('change',milestoneOptions);
  const owner=el('select');owner.setAttribute('aria-label','Owner');owner.append(option('No owner',''),...personOptions());let ownerStart=item.owner_person_id||'';
  if(!ownerStart&&item.owner){owner.append(option(item.owner+' · current name','__current__'));ownerStart='__current__';}owner.value=ownerStart;
  // The others who work on the task. The owner stays accountable; adding people is a manual choice.
@@ -5352,7 +5386,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  // Received from, Assigned by, Followed by and the evidence of an update are not in the editor (2026-11-12): the
  // person does not use them. Saving keeps their saved values, because the editor sends only the fields it shows.
  const core=el('div','task-card-grid task-core');
- core.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('State',taskFieldMark(workflow,TASK_MARKS.state)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Project',project),label('Due date',due),label('Next follow-up',follow));
+ core.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('State',taskFieldMark(workflow,TASK_MARKS.state)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Project',project),label('Milestone',milestone),label('Due date',due),label('Next follow-up',follow));milestoneOptions();
  const firstDue=AtlantaTasks.originalDue(item);if(firstDue&&item.due_date&&firstDue!==item.due_date)due.closest('label').append(el('small','hint task-first-due','First due '+date(firstDue)));
  const coField=el('div','assignee-field');coField.append(el('p','hint','The owner is accountable. The others share the task and its state.'),coBox);
  const section=(title,...nodes)=>{const box=el('details','task-section'),head=el('summary'),note=el('span','task-section-summary');head.append(el('span','task-section-title',title),note);box.append(head,...nodes);box.note=note;return box;};
@@ -5361,7 +5395,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   const names=coChecks.filter(c=>c.checked).map(c=>(state.people||[]).find(p=>p.id===c.value)?.name).filter(Boolean);
   peopleSection.note.textContent=names.join(', ');
  };
- let editing=false;const dirty=()=>{editing=true;close.textContent='Cancel';github.inert=true;editorDirty.set('task-panel',true);};for(const control of [...coChecks,area,details,criterion,owner,priority,due,follow,project,workflow,update]){control.oninput=control.onchange=()=>{dirty();sectionNotes();};}
+ let editing=false;const dirty=()=>{editing=true;close.textContent='Cancel';github.inert=true;editorDirty.set('task-panel',true);};for(const control of [...coChecks,area,details,criterion,owner,priority,due,follow,project,milestone,workflow,update]){control.oninput=control.onchange=()=>{dirty();sectionNotes();};}
  // The owner is not in the list of the others: choosing an owner takes them out of it.
  const syncCo=()=>{for(const c of coChecks){const own=c.value===owner.value;c.closest('label').hidden=own;if(own)c.checked=false;}};syncCo();owner.addEventListener('change',syncCo);
  const save=el('button',item.acceptance_state==='proposed'?'secondary':'primary',item.acceptance_state==='proposed'?'Save draft':item.review_state==='needs_review'||item.review_state==='edited'?'Save & confirm':'Save changes'),close=el('button','secondary','Close'),footer=el('div','task-card-footer');save.type=close.type='button';
@@ -5385,6 +5419,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   for(const [key,value] of [['due_date',due.value||null],['follow_up_date',follow.value||null],['workflow_state',workflow.value]])if(value!==(item[key]??(key==='workflow_state'?AtlantaTasks.workflow(item):null)))changes[key]=value;
   if(priority.value!==(item.priority||'normal'))changes.priority=priority.value;
   if(project.value!=='keep')changes.project_ids=project.value==='none'?[]:[project.value];
+  if(milestone.value!==(item.milestone_id||''))changes.milestone_id=milestone.value||null;
   if(update.value.trim())changes.update_note=update.value.trim();const reviewed=area.value!==item.text||details.value!==(item.details||'')||criterion.value!==(item.completion_criteria||'')||'owner_person_id' in changes||'assignee_person_ids' in changes||'due_date' in changes;
   // Only a pending review or a changed commitment confirms; a progress note or a state change does not.
   if(accept||item.legacy_unreviewed||item.acceptance_state!=='proposed'&&(['needs_review','edited'].includes(item.review_state)||reviewed))changes.acceptance_state='accepted';

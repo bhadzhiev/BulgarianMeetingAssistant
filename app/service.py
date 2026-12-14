@@ -1684,6 +1684,20 @@ class MeetingService:
             self.projects.save()
             return dict(projects=self.projects.data)
 
+    def change_milestone(self, body):
+        """Add, edit, reach, reopen or delete a milestone. A deleted milestone leaves its tasks; they lose the link."""
+        if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'reach', 'reopen', 'delete'}:
+            raise ValueError('Invalid milestone change')
+        with self.lock, self.items.lock, self.projects.lock:
+            milestone_id = self.projects.change_milestone(body.get('project_id'), body['action'], body)
+            if body['action'] == 'delete':
+                for item in list(self.items.items.values()):
+                    if item.get('milestone_id') == milestone_id:
+                        self.items.update(item['id'], dict(milestone_id=None))
+                self.items.save()
+            self.projects.save()
+            return dict(id=milestone_id, projects=self.projects.data)
+
     def set_project_repositories(self, project_id, repositories, expected_repositories=None):
         with self.lock, self.projects.lock:
             project=self.projects.get('projects',project_id)
@@ -2122,6 +2136,8 @@ class MeetingService:
             all_meetings = self.library.list()
             meetings = [m for m in all_meetings if includes([m['project_id']] if m.get('project_id') else [], project_id)]
             rows = [i for i in data['items'] if includes(i['effective_project_ids'], project_id)]
+            from .milestones import status as milestone_status
+            today = self.task_summary()['today']
             cards = []
             for p in [dict(id='__none__', name='Unassigned'), *projects]:
                 items_here = [i for i in data['items'] if includes(i['effective_project_ids'], p['id'])]
@@ -2129,7 +2145,8 @@ class MeetingService:
                     repository_usage={r:sum(i['kind']=='task' and (i.get('destination_repository') or '').casefold()==r.casefold() for i in items_here) for r in p.get('repositories',[])},
                     repository_projects={r:[q['name'] for q in projects if any(v.casefold()==r.casefold() for v in q.get('repositories',[]))] for r in p.get('repositories',[])},
                     open_tasks=sum(i['kind']=='task' and i['status']=='open' and i.get('workflow_state')!='cancelled' and i.get('acceptance_state')!='proposed' and not i.get('dismissed') for i in items_here),
-                    open_questions=sum(i['kind']=='question' and i['status']=='open' for i in items_here)))
+                    open_questions=sum(i['kind']=='question' and i['status']=='open' for i in items_here),
+                    milestones=[milestone_status(m, items_here, today) for m in p.get('milestones') or []]))
             return dict(project_id=project_id, projects=cards, meetings=meetings, items=rows, graph=data['graph'], conversations=self.conversations.attachments(project_id), timeline=self.conversations.timeline(project_id, rows, meetings))
 
     def prepare(self, project_id=None, series_id=None, meeting_type=None):
@@ -3323,7 +3340,7 @@ class MeetingService:
     def _clean_item_changes(self, item, changes):
         allowed = {'text', 'owner', 'owner_person_id', 'assignee_person_ids', 'destination_repository', 'deadline', 'due_date', 'status'} if item['kind'] == 'task' else {'text', 'status'}
         allowed |= {'dismissed', 'snoozed_until'}
-        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id'}
+        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id'}
         if set(changes) - allowed:
             raise ValueError('These fields cannot change here')
         clean = {}
@@ -3342,6 +3359,13 @@ class MeetingService:
                 clean[name]=value.strip()
             elif name=='priority':
                 clean[name]=task_priority(value)
+            elif name=='milestone_id':
+                # Only a milestone of a project of the task: a milestone links work of one project.
+                if value is not None:
+                    owner,_=self.projects.milestone(value)
+                    projects=set(changes['project_ids']) if isinstance(changes.get('project_ids'),list) else set(self.effective_project_ids(item))
+                    if not owner or owner['id'] not in projects:raise ValueError('Choose a milestone of the project of this task')
+                clean[name]=value
             elif name=='workflow_state':
                 if value not in WORKFLOW_STATES:raise ValueError('Choose a task state')
                 clean[name]=value

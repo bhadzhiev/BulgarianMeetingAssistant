@@ -65,6 +65,9 @@ class Projects(SafeJSON):
                 if kind=='projects' and 'goal' in entry:
                     try:_goal(entry['goal'])
                     except ValueError:raise ValueError('Invalid project goal')
+                if kind=='projects' and 'milestones' in entry:
+                    from .milestones import validate
+                    validate(entry['milestones'])
                 if kind=='series':
                     if 'daily_agenda' in entry:
                         from .daily import validate_agenda
@@ -197,6 +200,22 @@ class Projects(SafeJSON):
         project['repositories'] = result
         return result
 
+    def change_milestone(self, project_id, action, body) -> str:
+        from .milestones import change
+        self.guard_write()
+        project = self.get('projects', project_id)
+        if not project:
+            raise ValueError('This project no longer exists. Reload and try again.')
+        return change(project, action, body)
+
+    def milestone(self, milestone_id):
+        """The project and the milestone with this ID, or (None, None)."""
+        for project in self.data['projects']:
+            for row in project.get('milestones') or []:
+                if row['id'] == milestone_id:
+                    return project, row
+        return None, None
+
     def set_archived(self, project_id: str, archived: bool) -> None:
         self.guard_write()
         entry = self.get('projects', project_id)
@@ -261,6 +280,13 @@ class Projects(SafeJSON):
                         goal = None
                     if goal:
                         added['goal'] = goal
+                if kind == 'projects' and entry.get('milestones'):
+                    # A restored project keeps its milestones and their IDs, so its tasks stay linked.
+                    from .milestones import validate
+                    try:
+                        added['milestones'] = [dict(row) for row in validate(entry['milestones'])]
+                    except ValueError:
+                        pass
                 if kind == 'series' and (entry.get('type') in TYPES or isinstance(entry.get('type'), str) and CUSTOM_ID.fullmatch(entry['type'])):
                     added['type'] = entry['type']
                 if kind == 'series' and entry.get('daily_agenda'):

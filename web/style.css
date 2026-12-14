@@ -2480,3 +2480,10 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 /* Today (2026-12-14): the start page; one column of the cards that need the person now. */
 .today-body{display:grid;gap:12px;max-width:980px}
 .today-inbox,.today-profile{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* Project milestones (2026-12-14): one row per milestone; the state badge and its reasons. */
+.project-milestones{display:grid;gap:8px;margin:12px 0}
+.milestone-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.milestone-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.milestone-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.milestone-form input:not([type=date]){min-width:220px}

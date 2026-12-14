@@ -70,6 +70,8 @@ def normalize(item):
         if item['acceptance_state'] not in {'proposed','accepted'}:raise ValueError('Invalid task acceptance')
         for name in ('requester_person_id','assigned_by_person_id','follower_person_id'):
             if item.get(name) is not None and not (isinstance(item[name],str) and re.fullmatch(r'[a-f0-9]{12}',item[name])):raise ValueError('Invalid task person')
+        # A task links to at most one milestone of a project (2026-12-14).
+        if item.get('milestone_id') is not None and not (isinstance(item['milestone_id'],str) and re.fullmatch(r'[a-f0-9]{12}',item['milestone_id'])):raise ValueError('Invalid task milestone')
         for name in ('details','completion_criteria'):
             if item.get(name) is not None and (not isinstance(item[name],str) or len(item[name])>5000):raise ValueError('Invalid task details')
         # Shared tasks: the first assignee is accountable (the owner link); the others work on it too.

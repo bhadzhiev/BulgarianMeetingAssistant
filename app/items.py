@@ -386,6 +386,8 @@ class Registry:
         if item['kind']=='task':
             if 'workflow_state' in changes:changes['status']='done' if changes['workflow_state']=='done' else 'open'
             elif 'status' in changes:changes['workflow_state']='done' if changes['status']=='done' else 'todo'
+            # Who accepted the result (2026-12-15) belongs to the finished task: a reopened task loses it; history keeps it.
+            if changes.get('workflow_state') not in (None,'done') and item.get('reviewed_by_person_id') and 'reviewed_by_person_id' not in changes:changes['reviewed_by_person_id']=None
             if changes.get('status')=='done':changes['acceptance_state']='accepted'
 
         if changes.get('acceptance_state')=='accepted':changes['legacy_unreviewed']=False

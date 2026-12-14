@@ -3448,7 +3448,7 @@ class MeetingService:
     def _clean_item_changes(self, item, changes):
         allowed = {'text', 'owner', 'owner_person_id', 'assignee_person_ids', 'destination_repository', 'deadline', 'due_date', 'status'} if item['kind'] == 'task' else {'text', 'status'}
         allowed |= {'dismissed', 'snoozed_until'}
-        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id','depends_on'}
+        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id','depends_on','reviewed_by_person_id'}
         if set(changes) - allowed:
             raise ValueError('These fields cannot change here')
         clean = {}
@@ -3459,7 +3459,7 @@ class MeetingService:
             elif name=='project_ids':
                 if value is not None and (not isinstance(value,list) or len(value)>50 or any(not isinstance(p,str) or not self.projects.get('projects',p) for p in value)):raise ValueError('Choose existing projects')
                 clean[name]=None if value is None else sorted(set(value))
-            elif name in {'requester_person_id','assigned_by_person_id','follower_person_id'}:
+            elif name in {'requester_person_id','assigned_by_person_id','follower_person_id','reviewed_by_person_id'}:
                 if value is not None and not self.people.get(value):raise ValueError('Choose an existing person')
                 clean[name]=value
             elif name in {'details','completion_criteria','update_note'}:

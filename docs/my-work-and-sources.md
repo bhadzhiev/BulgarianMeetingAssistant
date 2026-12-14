@@ -13,7 +13,7 @@ already has and from your calendar. It sends no AI request and keeps no data of 
 - **Delegated work**: a task that you assigned to someone else, when it is blocked, its check
   date is due, its deadline has passed, or it waits without a check date.
 - **Ready to continue**: your waiting or blocked tasks whose dependencies all finished.
-- **Ready for review**: the delivered work that waits for your check.
+- **Ready for review**: the delivered work that waits for your check: the tasks of projects you own, and of projects with no owner.
 - A note names the proposed tasks that wait in the Inbox.
 
 An empty section stays hidden, except Focus. Checks and delegated work need your profile

@@ -1785,6 +1785,20 @@ class MeetingService:
                     projects[person_id].update(item.get('effective_project_ids') or [])
         return dict(members=[dict(id=p['id'], active=in_team(p), periods=p['team'], project_ids=sorted(projects[p['id']]), **self.team_reviews.summary(p['id'])) for p in members])
 
+    def team_workload(self):
+        """The open tasks of the active team members, counted by code (app/workload.py). No AI."""
+        from .people import in_team
+        from .workload import build
+        members = [p for p in self.people.list() if p.get('team') and in_team(p)]
+        archived = {p['id'] for p in self.projects.data['projects'] if p.get('archived')}
+        def owner_of(task):
+            person, how = self.people.owner_of(task)
+            # A shared name links nobody: the task stays unowned until a person chooses the owner.
+            return person['id'] if person and how in ('linked', 'name') else None
+        with self.lock, self.items.lock:
+            tasks = self.item_list(light=True)['items']
+        return build(members, tasks, owner_of, dt.date.today().isoformat(), archived)
+
     def _team_person(self, person_id):
         person = self.people.get(person_id)
         if not person:

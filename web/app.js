@@ -595,7 +595,7 @@ async function applyRoute(){
    if(project&&![...select.options].some(o=>o.value===project))select.append(option(project,project));select.value=project;
    workspaceSection=q.get('section')||'overview';workspaceWorkKind=['task','decision','question'].includes(q.get('kind'))?q.get('kind'):'';await $('open-projects').onclick();
   }
-  else if(target==='team'){const review=q.get('review');if(review&&/^[a-f0-9]{12}$/.test(review))await openTeamReview(review);else if(q.get('person'))await openTeamPerson(q.get('person'));else await openTeam(['reviews','members','attention','increments'].includes(q.get('tab'))?q.get('tab'):'attention');}
+  else if(target==='team'){const review=q.get('review');if(review&&/^[a-f0-9]{12}$/.test(review))await openTeamReview(review);else if(q.get('person'))await openTeamPerson(q.get('person'));else await openTeam(['reviews','members','attention','workload','increments'].includes(q.get('tab'))?q.get('tab'):'attention');}
   else if(target==='prepare')await perform(()=>openPrepare(q.get('project')||'',q.get('series')||'',q.get('type')||''));
   else if(target==='importing')await openImport();
   else if(target==='calendar')await openCalendar(q.get('day'),q.get('project')||'');
@@ -4108,6 +4108,8 @@ async function openTeam(tab){
 }
 async function loadTeam(){
  const sequence=++teamSequence;
+ $('team-workload-panel').hidden=true;
+ if(teamTab==='workload'){await loadWorkload(sequence);return;}
  if(teamTab==='increments'){await loadIncrements(sequence);return;}
  $('team-increments-panel').hidden=true;
  if(teamTab==='attention'){
@@ -4121,6 +4123,34 @@ async function loadTeam(){
  }
  const [fresh,reviews]=await Promise.all([api('/api/team'),api('/api/team/reviews')]);
  if(sequence!==teamSequence||view!=='team')return;teamData=fresh;teamReviewRows=reviews.reviews;renderTeam();if(teamHistoryPersonId)await loadTeamHistory(teamHistoryPersonId);
+}
+// Workload (2026-12-15): the open tasks of each active member, counted by code. Facts, not a score; no AI.
+const WORKLOAD_COLUMNS=[['owned','Owner'],['shared','Shared'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['due_soon','Due in 7 days'],['no_due','No due date'],['high','High priority']];
+async function loadWorkload(sequence){
+ const panel=$('team-workload-panel');
+ $('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-review-panel').hidden=$('team-attention-panel').hidden=$('team-increments-panel').hidden=true;panel.hidden=false;
+ for(const b of $('team-tabs').querySelectorAll('button')){const on=b.dataset.teamTab==='workload';b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));}
+ syncRoute(true);panel.replaceChildren(el('p','hint','Loading workload…'));
+ const data=await api('/api/team/workload');if(sequence!==teamSequence||view!=='team'||teamTab!=='workload')return;
+ renderWorkload(data);
+}
+function renderWorkload(data){
+ const panel=$('team-workload-panel'),people=new Map((state.people||[]).map(p=>[p.id,p]));panel.replaceChildren();
+ panel.append(el('p','hint','Open tasks of the people in your team today. Atlanta counts them from the tasks; a count does not judge a person. Open a person to see the work.'));
+ if(!data.members.length){panel.append(emptyNote('Nobody is in your team today. Add people in My team.'));return;}
+ const table=el('table','workload-table'),head=el('tr');head.append(el('th','','Person'),...WORKLOAD_COLUMNS.map(([,title])=>el('th','',title)));table.append(el('thead'),el('tbody'));table.tHead.append(head);
+ for(const row of data.members){
+  const name=people.get(row.person_id)?.name||'Unknown person',line=el('tr'),cell=el('td'),toggle=el('button','quiet workload-person');toggle.append(avatar(name),el('span','',name));toggle.setAttribute('aria-expanded','false');cell.append(toggle);line.append(cell);
+  for(const [key] of WORKLOAD_COLUMNS){const td=el('td','workload-count'+(row[key]&&['overdue','waiting'].includes(key)?' warn':''),String(row[key]));line.append(td);}
+  const detail=el('tr','workload-detail'),detailCell=el('td');detailCell.colSpan=WORKLOAD_COLUMNS.length+1;detail.append(detailCell);detail.hidden=true;
+  toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));if(!detail.hidden&&!detailCell.childNodes.length){
+   if(!row.tasks.length)detailCell.append(el('p','hint','No open tasks.'));
+   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,task.due_date?(task.due_date<data.today?'Past due ':'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
+    t.append(btn('quiet workload-task-title',task.text,()=>perform(()=>openTaskPanel(task.id))),el('span','hint',facts.join(' · ')));detailCell.append(t);}}};
+  table.tBodies[0].append(line,detail);
+ }
+ panel.append(table);
+ if(data.unowned)panel.append(el('p','hint workload-unowned',AtlantaUX.count(data.unowned,'open task')+' with no owner. Choose owners in My Work.'));
 }
 function teamPeriodText(periods){
  const last=periods.at(-1);if(!last)return '';
@@ -4479,7 +4509,7 @@ async function openTeamReview(id,{saved=false}={}){
 }
 function renderTeamReview(){
  $('team-attention-panel').hidden=true;
- const r=teamReview,box=$('team-review-panel');$('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-increments-panel').hidden=true;box.hidden=false;
+ const r=teamReview,box=$('team-review-panel');$('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-increments-panel').hidden=$('team-workload-panel').hidden=true;box.hidden=false;
  for(const b of $('team-tabs').querySelectorAll('button')){const on=b.dataset.teamTab==='reviews';b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));}
  editorDirty.clear('team-review');editorDirty.clear('team-notes');editorDirty.clear('team-agreements');editorDirty.clear('team-previous');editorDirty.clear('team-context');editorDirty.clear('team-conversation');syncRoute(true);
  if(teamDrafts.id!==r.id)teamDrafts={id:r.id};

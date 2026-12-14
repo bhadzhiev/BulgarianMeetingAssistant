@@ -102,7 +102,7 @@
   </section>
   <section id="team" hidden>
     <div class="heading"><h1>Team</h1><p class="subheading">Choose a person to follow their reviews, agreements and next conversation.</p></div>
-    <div class="tabs" id="team-tabs" role="tablist" aria-label="Team sections"><button role="tab" data-team-tab="attention">Needs me</button><button role="tab" data-team-tab="members">My team</button><button role="tab" data-team-tab="reviews">Reviews</button><button role="tab" data-team-tab="increments">Increments</button></div>
+    <div class="tabs" id="team-tabs" role="tablist" aria-label="Team sections"><button role="tab" data-team-tab="attention">Needs me</button><button role="tab" data-team-tab="members">My team</button><button role="tab" data-team-tab="workload">Workload</button><button role="tab" data-team-tab="reviews">Reviews</button><button role="tab" data-team-tab="increments">Increments</button></div>
     <div id="team-attention-panel" role="tabpanel" hidden></div>
     <div id="team-members-panel" role="tabpanel">
       <div class="work-actions team-filters"><select id="team-project" aria-label="Project"></select><div id="team-status" class="segmented" aria-label="Members"></div><button id="team-add" class="primary" type="button">＋ Add to my team</button></div>
@@ -114,6 +114,7 @@
       <details id="team-review-archive"><summary>All reviews archive</summary><div class="work-actions team-filters"><input id="team-review-search" type="search" placeholder="Search by person" aria-label="Search reviews by person"><select id="team-review-status" aria-label="Review status"><option value="">All statuses</option><option value="draft">Draft</option><option value="finalized">Finalized</option><option value="superseded">Superseded</option></select></div>
       <div id="team-reviews" class="entity-list"></div></details>
     </div>
+    <div id="team-workload-panel" role="tabpanel" hidden></div>
     <div id="team-increments-panel" role="tabpanel" hidden></div>
     <div id="team-review-panel" hidden></div>
   </section>

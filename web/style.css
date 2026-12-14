@@ -2494,3 +2494,14 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .task-waits-list{display:grid;gap:4px;margin:4px 0 8px}
 .task-waits-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}
 .task-waits-row .done{color:var(--muted);text-decoration:line-through}
+
+/* Team workload (2026-12-15): one row per person with counts; a row opens the person's open tasks. */
+.workload-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.workload-table th{text-align:right;font-weight:500;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.workload-table th:first-child,.workload-table td:first-child{text-align:left}
+.workload-table td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.workload-count{text-align:right;font-variant-numeric:tabular-nums}
+.workload-count.warn{color:var(--warn-ink);font-weight:600}
+.workload-person{display:inline-flex;align-items:center;gap:8px}
+.workload-task{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.workload-task-title{text-align:left;padding:2px 0;min-height:0}

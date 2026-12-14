@@ -165,6 +165,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/team/attention':
             from app.manager_attention import build
             return self.respond(200, build(self.server.service, callback_params.get('person', [''])[0]))
+        if url.path == '/api/team/workload':
+            return self.respond(200, self.server.service.team_workload())
         if url.path == '/api/team':
             return self.respond(200, self.server.service.team_overview())
         if url.path == '/api/team/reviews':

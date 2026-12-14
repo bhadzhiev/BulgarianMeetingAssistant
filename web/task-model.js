@@ -73,7 +73,9 @@
   delegated.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.item.text.localeCompare(b.item.text));
   return {focus:focus.map(id=>byId.get(id)).filter(Boolean).slice(0,3),delegated,
    review:accepted.filter(item=>inView(item,'review',{self,people,today,projects})).sort((a,b)=>a.text.localeCompare(b.text)),
-   inbox:active.filter(item=>item.acceptance_state==='proposed').length,ready};
+   inbox:active.filter(item=>item.acceptance_state==='proposed').length,ready,
+   // Time to start: my tasks still To do whose planned start is today or came in the last 7 days.
+   starting:accepted.filter(item=>item.start_date&&item.start_date<=today&&workflow(item)==='todo'&&inView(item,'mine',{self,people,today})&&(Date.parse(today)-Date.parse(item.start_date))/864e5<7).sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.text.localeCompare(b.text))};
  }
  function lastUpdate(item){
   if('last_update' in item)return item.last_update;

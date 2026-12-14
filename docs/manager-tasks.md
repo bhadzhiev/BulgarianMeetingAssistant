@@ -134,6 +134,18 @@ The email composer explicitly lists the selected main tasks and available subtas
 
 Task lists use one compact layout. The Compact/Cards switch and its stored density preference have been removed; task selection and hierarchy controls remain available.
 
+### Task start date
+
+A task can have a **Start date** (2026-12-15): when the work begins. Set it in the task editor,
+before the due date; the start cannot be after the due date. The New task form does not have
+the field yet: create the task, then open it.
+
+- The card shows **Starts dd.mm.yyyy** while the start is in the future and the work has not
+  begun. Planned work is not late work.
+- Today lists your To do tasks under **Time to start** when their start is today or came in the
+  last 7 days.
+- The history records each change of the start date.
+
 ### Task dependencies
 
 A task can wait for other tasks (2026-12-14). Open the task and use **Waits for** on the right.

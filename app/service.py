@@ -3448,7 +3448,7 @@ class MeetingService:
     def _clean_item_changes(self, item, changes):
         allowed = {'text', 'owner', 'owner_person_id', 'assignee_person_ids', 'destination_repository', 'deadline', 'due_date', 'status'} if item['kind'] == 'task' else {'text', 'status'}
         allowed |= {'dismissed', 'snoozed_until'}
-        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id','depends_on','reviewed_by_person_id'}
+        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id','depends_on','reviewed_by_person_id','start_date'}
         if set(changes) - allowed:
             raise ValueError('These fields cannot change here')
         clean = {}
@@ -3524,6 +3524,13 @@ class MeetingService:
                     if value.casefold() not in {r.casefold() for r in self.project_repositories(self.effective_project_ids(candidate))}:
                         raise ValueError('Choose a repository of the task project')
                 clean[name] = value
+            elif name=='start_date':
+                if value is not None:
+                    try:
+                        if not isinstance(value,str) or dt.date.fromisoformat(value).isoformat()!=value:raise ValueError()
+                    except (TypeError, ValueError):
+                        raise ValueError('Start date must be a date in YYYY-MM-DD format') from None
+                clean[name]=value
             elif name in {'due_date','follow_up_date'}:
                 if value is not None:
                     try:
@@ -3536,6 +3543,10 @@ class MeetingService:
                 if value is not None and not isinstance(value, str):
                     raise ValueError(f'{name} must be text')
                 clean[name] = (value or '').strip()[:160] or None
+        # The start date (2026-12-15) is when the work begins; it cannot come after the due date.
+        if item['kind']=='task' and ('start_date' in clean or 'due_date' in clean):
+            start,due=clean.get('start_date',item.get('start_date')),clean.get('due_date',item.get('due_date'))
+            if start and due and start>due:raise ValueError('The start date is after the due date')
         # A new owner name that the linked person does not have ends the link.
         linked = self.people.get(item.get('owner_person_id')) if item.get('owner_person_id') else None
         if 'owner' in clean and 'owner_person_id' not in clean and item.get('owner_person_id') and (

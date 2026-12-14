@@ -13,6 +13,11 @@ list was updated, not when the work ended.
 One AI request turns these facts into text, only after the person sees the model and the size. The answer may only
 choose among the signals and cite their evidence; the code checks every citation and builds the Markdown. The
 person edits that text before anything goes to the team.
+
+Lines for each person (2026-12-14): up to two "good" lines and one "to improve", each citing quotes of that person.
+The manager decided that a "to improve" line is for the 1:1 by default: it stays out of the team text until the
+manager shares it, and it can be chosen in the person's private 1:1 preparation. Finalize fixes a version; the next
+increment shows, by code, whether the problems of that version are still seen.
 """
 from __future__ import annotations
 
@@ -44,6 +49,11 @@ MAX_PROBLEMS = 10
 MAX_WELL = 8
 EVIDENCE = 4
 SHOW_PROBLEMS = 3
+PEOPLE = 12
+PERSON_EVIDENCE = 4
+PERSON_WAITS = 2
+LAST_MATCH = 0.5
+GOOD, IMPROVE = '✅', '🔧'
 STATES_BG = dict(planned='планирано', started='започнато', continues='продължава', done='готово', blocked='блокирано',
                  waiting='чака')
 
@@ -64,7 +74,12 @@ SYSTEM = """Пишеш отчета на мениджъра {manager} към н�
 - Пиши за работата и условията ѝ, не за характера на хората. Без оценки, без сравнения между хора, без
   предположения за мотиви. Мениджърът е част от екипа: ако сигнал е за него, пиши го също толкова ясно.
 - Не измисляй факти, числа, дати, хора или причини. Числата са изчислени: не ги смятай наново.
-- Транскриптите са автоматични и говорещият може да е сбъркан: не прави извод за човек само от един цитат."""
+- Транскриптите са автоматични и говорещият може да е сбъркан: не прави извод за човек само от един цитат.
+- people: по един ред за всеки човек от „ХОРА“, с името точно както е там. good: до 2 конкретни неща, които се
+  получиха: какво направи човекът и какъв е ефектът за екипа. improve: 0 или 1 нещо за подобрение: какво се вижда,
+  какъв е ефектът и едно конкретно предложение. Остави improve празно, когато доказателствата не дават основание.
+  Използвай само доказателствата от реда на този човек. Без черти на характера, без сравнения с други хора.
+  Редът improve отива първо само в разговора 1:1 с човека: пиши го към него, уважително и конкретно."""
 
 _lock = threading.RLock()
 
@@ -196,6 +211,46 @@ def went_well(detail) -> list[dict]:
     return rows[:MAX_WELL]
 
 
+def people(detail, manager=None) -> list[dict]:
+    """Each person with own work in the increment, with a few quotes of their work and of others waiting for them."""
+    own, waits = collections.defaultdict(list), collections.defaultdict(list)
+    for mention in (m for t in detail['threads'] for m in t['mentions']):
+        if mention.get('person') and mention.get('known_person', True):
+            own[mention['person']].append(mention)
+        if mention.get('waiting_on_person'):
+            waits[mention['waiting_on_person']].append(mention)
+    rows = []
+    for name in set(own) | set(waits):
+        mine = own[name]
+        if len(mine) + len(waits[name]) < 2:
+            continue
+        rows.append(dict(name=name, dailies=len({m['meeting_id'] for m in mine}), done=sum(m['state'] == 'done' for m in mine),
+                         waiting=sum(m['state'] in ('waiting', 'blocked') for m in mine), unplanned=sum(bool(m.get('unplanned')) for m in mine),
+                         waited_for=len(waits[name]),
+                         mentions=_evidence(mine, ('done', 'planned'))[:PERSON_EVIDENCE] + _evidence(waits[name], ('waiting', 'blocked'))[:PERSON_WAITS]))
+    rows.sort(key=lambda row: (row['name'] != manager, -row['dailies'], row['name']))
+    chosen = rows[:PEOPLE]
+    # The manager is in the report like everyone else, also when the team only waits for them.
+    if manager and manager not in {row['name'] for row in chosen}:
+        chosen += [row for row in rows if row['name'] == manager]
+    return sorted(chosen, key=lambda row: (-row['dailies'], row['name']))
+
+
+def last_time(service, rows, index, current) -> dict | None:
+    """The problems of the last finalized report of the previous increment, and whether this increment still shows them."""
+    from .items import similarity
+    if not index:
+        return None
+    saved = read(service, rows[index - 1]['id'], check=False)
+    if not saved or not saved.get('versions'):
+        return None
+    final = saved['versions'][-1]
+    problems = [dict(title=row['title'], question=row.get('question', ''),
+                     still=any(c['id'] == row.get('signal') or similarity(c['title'], row.get('signal_title') or row['title']) >= LAST_MATCH
+                               for c in current)) for row in final.get('problems', [])]
+    return dict(number=rows[index - 1]['number'], version=final['version'], finalized_at=final['finalized_at'], problems=problems)
+
+
 def facts(service, increment_id) -> dict:
     detail = increments.detail(service, increment_id)
     rows = increments.increments(service)
@@ -205,9 +260,15 @@ def facts(service, increment_id) -> dict:
         before = increments.detail(service, rows[index - 1]['id'])
         if before['coverage']['ready'] + before['coverage']['stale']:
             previous = dict(increment=before['increment'], numbers=numbers(service, before))
+    found = problems(service, detail)
     return dict(increment=detail['increment'], coverage=detail['coverage'], numbers=numbers(service, detail),
-                previous=previous, problems=problems(service, detail), went_well=went_well(detail),
+                previous=previous, problems=found, went_well=went_well(detail),
+                people=people(detail, service.settings.get('self_name') or None), last_time=last_time(service, rows, index, found),
                 decisions=detail['decisions'], open_questions=detail['open_questions'])
+
+
+def _facts_hash(data) -> str:
+    return digest(dict(numbers=data['numbers'], problems=data['problems'], went_well=data['went_well'], people=data['people']))
 
 
 def digest(value) -> str:
@@ -219,7 +280,7 @@ def digest(value) -> str:
 def evidence_table(data) -> dict:
     """e1…eN for every mention the request carries, in the order of the facts."""
     table, seen = {}, {}
-    for group in ('problems', 'went_well'):
+    for group in ('problems', 'went_well', 'people'):
         for row in data[group]:
             row['evidence'] = []
             for mention in row['mentions']:
@@ -250,12 +311,16 @@ def request_text(data, table) -> str:
     lines += ['', 'ПОЛУЧИЛО СЕ ДОБРЕ:']
     for row in data['went_well']:
         lines.append(f"- „{row['title']}“ · {row['first']} – {row['last']} · хора: {', '.join(row['people'])} · доказателства: {', '.join(row['evidence'])}")
+    lines += ['', 'ХОРА:']
+    for row in data['people']:
+        lines.append(f"- {row['name']} · {row['dailies']} дейли · готово: {row['done']} · чака или блокирано: {row['waiting']} · "
+                     f"непланирано: {row['unplanned']} · другите го чакат: {row['waited_for']} · доказателства: {', '.join(row['evidence'])}")
     lines += ['', 'ДОКАЗАТЕЛСТВА:'] + [f'{key}: {_line(m)}' for key, m in table.items()]
     lines += ['', 'РЕШЕНИЯ:'] + [f"- {d['date']}: {d['text']}" for d in data['decisions'][:40]]
     return '\n'.join(lines)
 
 
-def schema(signals: list[str], evidence: list[str]) -> dict:
+def schema(signals: list[str], evidence: list[str], names: list[str] = ()) -> dict:
     refs = dict(type='array', items=dict(type='string', enum=evidence or ['e0']))
     text = dict(type='string')
     item = lambda fields: dict(type='object', additionalProperties=False, required=list(fields), properties=fields)
@@ -264,7 +329,10 @@ def schema(signals: list[str], evidence: list[str]) -> dict:
         went_well=dict(type='array', items=item(dict(text=text, evidence=refs))),
         problems=dict(type='array', items=item(dict(signal=dict(type='string', enum=signals or ['none']), title=text,
                                                      what_we_see=text, question=text, evidence=refs))),
-        questions=dict(type='array', items=text)))
+        questions=dict(type='array', items=text),
+        people=dict(type='array', items=item(dict(person=dict(type='string', enum=list(names) or ['none']),
+                                                  good=dict(type='array', items=item(dict(text=text, evidence=refs))),
+                                                  improve=dict(type='array', items=item(dict(text=text, evidence=refs))))))))
 
 
 def _text(value, limit=1500):
@@ -284,13 +352,38 @@ def clean(answer, data, table) -> dict:
             continue
         evidence = refs(row.get('evidence')) or signals[row['signal']]['evidence']
         used.add(row['signal'])
-        found.append(dict(signal=row['signal'], title=_text(row.get('title'), 200) or signals[row['signal']]['title'],
+        found.append(dict(signal=row['signal'], signal_title=signals[row['signal']]['title'], title=_text(row.get('title'), 200) or signals[row['signal']]['title'],
                           what_we_see=_text(row.get('what_we_see')), question=_text(row.get('question'), 400), evidence=evidence))
     summary = _text(answer.get('summary'), 3000)
     if not summary and not found:
         raise ValueError('The AI returned an empty report. Try again.')
     return dict(summary=summary, went_well=[w for w in well if w['text'] and w['evidence']][:4], problems=found[:SHOW_PROBLEMS],
-                questions=[q for q in (_text(q, 400) for q in answer.get('questions') or []) if q][:3])
+                questions=[q for q in (_text(q, 400) for q in answer.get('questions') or []) if q][:3],
+                people=clean_people(answer.get('people'), data))
+
+
+def clean_people(rows, data) -> list[dict]:
+    """A line stays only with quotes from that person's own facts. "To improve" starts as 1:1-only (2026-12-13)."""
+    allowed = {row['name']: set(row['evidence']) for row in data['people']}
+    def lines(values, person, limit):
+        kept = []
+        for row in values if isinstance(values, list) else []:
+            evidence = row.get('evidence') if isinstance(row, dict) else None
+            evidence = [v for v in dict.fromkeys(evidence if isinstance(evidence, list) else []) if v in allowed[person]]
+            text = _text(row.get('text'), 600) if isinstance(row, dict) else ''
+            if text and evidence:
+                kept.append(dict(text=text, evidence=evidence))
+        return kept[:limit]
+    by_name = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or row.get('person') not in allowed or row['person'] in by_name:
+            continue
+        good, improve = lines(row.get('good'), row['person'], 2), lines(row.get('improve'), row['person'], 1)
+        for line in improve:
+            line.update(id=hashlib.sha256((row['person'] + line['text']).encode()).hexdigest()[:12], share='1:1')
+        if good or improve:
+            by_name[row['person']] = dict(person=row['person'], good=good, improve=improve)
+    return [by_name[row['name']] for row in data['people'] if row['name'] in by_name]
 
 
 def _date(value) -> str:
@@ -309,6 +402,10 @@ def markdown(draft, data, table) -> str:
     quote = lambda key: f"> „{table[key]['quote']}“ — {table[key]['person'] or 'неизвестен говорещ'}, {_date(table[key]['date'])}"
     out = [f"# Инкремент {inc['number']} · {_date(inc['start'])} – {_date(inc['end'])}", '',
            '## Какво се случи', '', draft['summary'], '']
+    last = data.get('last_time')
+    if last and last['problems']:
+        out += ['## Миналия път', '', f"Проблемите от отчета за инкремент {last['number']}:", '']
+        out += [f"- {row['title']} — {'още се вижда' if row['still'] else 'не се вижда в този инкремент'}" for row in last['problems']] + ['']
     out += ['## Какво се получи добре', '']
     out += [f"- {row['text']}" for row in draft['went_well']] or ['- (няма)']
     out += ['', '## Къде имаме проблеми', '']
@@ -318,6 +415,14 @@ def markdown(draft, data, table) -> str:
         out += [f"**Въпрос към екипа:** {row['question']}", '']
     if not draft['problems']:
         out += ['(няма)', '']
+    shared = [(row['person'], [f"- {GOOD} {line['text']}" for line in row['good']]
+                                + [f"- {IMPROVE} {line['text']}" for line in row['improve'] if line['share'] == 'team'])
+              for row in draft.get('people', [])]
+    if any(lines for _, lines in shared):
+        out += ['## По хора', '']
+        for person, lines in shared:
+            if lines:
+                out += [f'### {person}'] + lines + ['']
     previous = (data['previous'] or {}).get('numbers')
     out += ['## Числата', '', '| Показател | Този инкремент |' + (' Предишният |' if previous else ''),
             '|---|---|' + ('---|' if previous else '')]
@@ -340,7 +445,7 @@ def _request(service, data):
     table = evidence_table(data)
     manager = service.settings.get('self_name') or 'мениджъра'
     messages = [dict(role='system', content=SYSTEM.replace('{manager}', manager)), dict(role='user', content=request_text(data, table))]
-    return messages, schema([row['id'] for row in data['problems']], list(table)), table
+    return messages, schema([row['id'] for row in data['problems']], list(table), [row['name'] for row in data['people']]), table
 
 
 def preview(service, body) -> dict:
@@ -348,18 +453,20 @@ def preview(service, body) -> dict:
     data = facts(service, body.get('increment_id'))
     if not data['coverage']['ready'] + data['coverage']['stale']:
         raise ValueError('Read the dailies of this increment first')
+    _check_draft(read(service, body.get('increment_id'), check=False), allow_missing=True)
     messages, shape, _ = _request(service, data)
     target = _target(service)
     size = estimate(target, request_messages(target, messages, shape, 'increment_report'), shape)
     return dict(model=target['local_ai_model'], base_url=target['local_ai_base_url'] if target['provider'] == 'local' else '',
-                characters=len(messages[1]['content']), size=size, signals=len(data['problems']))
+                characters=len(messages[1]['content']), size=size, signals=len(data['problems']), people=len(data['people']))
 
 
 def generate(service, increment_id, complete=None) -> dict:
     data = facts(service, increment_id)
     if not data['coverage']['ready'] + data['coverage']['stale']:
         raise ValueError('Read the dailies of this increment first')
-    hashed = digest(dict(numbers=data['numbers'], problems=data['problems'], went_well=data['went_well']))
+    _check_draft(read(service, increment_id, check=False), allow_missing=True)
+    hashed = _facts_hash(data)
     messages, shape, table = _request(service, data)
     target = _target(service)
     if complete is None:
@@ -368,9 +475,11 @@ def generate(service, increment_id, complete=None) -> dict:
     draft = clean(answer, data, table)
     with _lock:
         saved = read(service, increment_id, check=False)
+        _check_draft(saved, allow_missing=True)
         report = dict(version=VERSION, increment_id=increment_id, created_at=dt.datetime.now(dt.timezone.utc).isoformat(),
                       model=target['local_ai_model'], facts=hashed, draft=draft, evidence=table,
-                      text=markdown(draft, data, table), edited_at=None, revision=(saved or {}).get('revision', 0) + 1)
+                      text=markdown(draft, data, table), edited_at=None, revision=(saved or {}).get('revision', 0) + 1,
+                      status='draft', versions=(saved or {}).get('versions', []))
         _folder(service).mkdir(exist_ok=True)
         atomic_json(_path(service, increment_id), report)
     return report
@@ -383,8 +492,101 @@ def read(service, increment_id, check=True):
         return None
     if check:
         data = facts(service, increment_id)
-        saved['stale'] = saved.get('facts') != digest(dict(numbers=data['numbers'], problems=data['problems'], went_well=data['went_well']))
+        saved['stale'] = saved.get('facts') != _facts_hash(data)
+    saved.setdefault('status', 'draft')
+    saved.setdefault('versions', [])
     return saved
+
+
+def _check_draft(saved, allow_missing=False):
+    if not saved:
+        if allow_missing:
+            return
+        raise ValueError('Draft the report first')
+    if saved.get('status', 'draft') == 'final':
+        raise ValueError('This report is final. Make a new version to change it.')
+
+
+def _change(service, body, change) -> dict:
+    """One revision-checked change of a saved report, under the lock."""
+    with _lock:
+        saved = read(service, body.get('increment_id'), check=False)
+        if not saved:
+            raise ValueError('Draft the report first')
+        if body.get('revision') != saved['revision']:
+            raise ValueError('The report changed in the meantime. Reload it before you save.')
+        result = change(saved) or {}
+        saved['revision'] += 1
+        atomic_json(_path(service, body['increment_id']), saved)
+    return dict(result, revision=saved['revision'], status=saved['status'], versions=saved['versions'], text=saved['text'],
+                edited_at=saved.get('edited_at'), draft=saved['draft'])
+
+
+def _insert(text, person, bullet) -> str:
+    """Put a line under the person's heading in "По хора", making the heading or the section when the text has none."""
+    lines = text.rstrip('\n').split('\n')
+    head = f'### {person}'
+    if head in lines:
+        at = lines.index(head) + 1
+        while at < len(lines) and lines[at].startswith('- '):
+            at += 1
+        lines[at:at] = [bullet]
+    elif '## По хора' in lines:
+        at = lines.index('## По хора') + 1
+        while at < len(lines) and not lines[at].startswith('## '):
+            at += 1
+        lines[at:at] = [head, bullet, '']
+    else:
+        at = lines.index('## Числата') if '## Числата' in lines else len(lines)
+        lines[at:at] = ['## По хора', '', head, bullet, '']
+    return '\n'.join(lines) + '\n'
+
+
+def share(service, body) -> dict:
+    """The manager moves one "to improve" line into the team text, or back to the 1:1 only."""
+    value = body.get('share')
+    if value not in ('team', '1:1'):
+        raise ValueError('Choose team or 1:1')
+    def change(saved):
+        _check_draft(saved)
+        row, line = next(((r, l) for r in saved['draft'].get('people', []) for l in r['improve'] if l['id'] == body.get('line_id')), (None, None))
+        if not line:
+            raise ValueError('This line is no longer in the report. Reload it.')
+        line['share'] = value
+        bullet = f"- {IMPROVE} {line['text']}"
+        present = bullet in saved['text'].split('\n')
+        if value == 'team' and not present:
+            saved['text'] = _insert(saved['text'], row['person'], bullet)
+        elif value == '1:1' and present:
+            lines = saved['text'].split('\n')
+            lines.remove(bullet)
+            saved['text'] = '\n'.join(lines)
+        saved['edited_at'] = dt.datetime.now(dt.timezone.utc).isoformat()
+        # An edited line is no longer found in the text: the manager removes it by hand, and the page says so.
+        return dict(removed=value == 'team' or present)
+    return _change(service, body, change)
+
+
+def finalize(service, body) -> dict:
+    """Fix the text as a version: what the team got. The next increment compares its problems with this version."""
+    def change(saved):
+        _check_draft(saved)
+        if not saved['text'].strip():
+            raise ValueError('The report is empty')
+        saved['status'] = 'final'
+        saved['versions'].append(dict(version=len(saved['versions']) + 1, finalized_at=dt.datetime.now(dt.timezone.utc).isoformat(),
+                                      text=saved['text'], problems=[dict(title=p['title'], question=p['question'], signal=p['signal'],
+                                                                         signal_title=p.get('signal_title', p['title']))
+                                                                    for p in saved['draft']['problems']]))
+    return _change(service, body, change)
+
+
+def new_version(service, body) -> dict:
+    def change(saved):
+        if saved['status'] != 'final':
+            raise ValueError('This report is already a draft')
+        saved['status'] = 'draft'
+    return _change(service, body, change)
 
 
 def save(service, body) -> dict:
@@ -392,15 +594,10 @@ def save(service, body) -> dict:
     text = body.get('text')
     if not isinstance(text, str) or len(text) > TEXT_LIMIT:
         raise ValueError(f'The report must be text of at most {TEXT_LIMIT} characters')
-    with _lock:
-        saved = read(service, body.get('increment_id'), check=False)
-        if not saved:
-            raise ValueError('Draft the report first')
-        if body.get('revision') != saved['revision']:
-            raise ValueError('The report changed in the meantime. Reload it before you save.')
-        saved.update(text=text, edited_at=dt.datetime.now(dt.timezone.utc).isoformat(), revision=saved['revision'] + 1)
-        atomic_json(_path(service, body['increment_id']), saved)
-    return dict(revision=saved['revision'], edited_at=saved['edited_at'])
+    def change(saved):
+        _check_draft(saved)
+        saved.update(text=text, edited_at=dt.datetime.now(dt.timezone.utc).isoformat())
+    return _change(service, body, change)
 
 
 def overview(service, increment_id) -> dict:
@@ -424,6 +621,7 @@ class ReportJob:
     def start(self, body):
         increment_id = body.get('increment_id')
         increments._get(self.service, increment_id)
+        _check_draft(read(self.service, increment_id, check=False), allow_missing=True)
         with self.lock:
             if self.thread and self.thread.is_alive():
                 raise ValueError('Wait for the current report to finish')
@@ -465,3 +663,34 @@ class ReportJob:
     def close(self):
         if self.thread and self.thread.is_alive():
             self.thread.join(timeout=5)
+
+
+def person_candidates(service, names: set, start, end) -> list[dict]:
+    """The person lines of saved increment reports, for the private 1:1 preparation of that person (2026-12-14).
+
+    They are AI interpretations like the team observations: the manager chooses them; nothing is added by itself.
+    """
+    from .team_facts import _time
+    rows = []
+    for increment in increments.increments(service):
+        saved = read(service, increment['id'], check=False)
+        if not saved:
+            continue
+        for row in saved['draft'].get('people', []):
+            if row['person'].casefold() not in names:
+                continue
+            for category, label, lines in (('increment_good', 'добро', row['good']), ('increment_improve', 'за подобрение', row['improve'])):
+                for line in lines:
+                    mention = saved['evidence'].get(line['evidence'][0])
+                    meeting = mention and service.library.get(mention['meeting_id'])
+                    when = meeting and _time(meeting.get('started_at') or meeting.get('created'))
+                    work = mention and increments.read_work(service, mention['meeting_id'])
+                    if not when or not work or not start <= when < end:
+                        continue
+                    entry = dict(meeting_id=mention['meeting_id'], meeting_title=f"Инкремент {increment['number']} · {meeting['title']}",
+                                 occurred_at=when.isoformat(), timestamp=mention['evidence_timestamp'], category=category,
+                                 text=f"Инкремент {increment['number']} · {label}: {line['text']}", quote=mention['quote'][:500],
+                                 transcript=work['transcript'])
+                    entry['id'] = hashlib.sha256(json.dumps(entry, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
+                    rows.append(entry)
+    return rows

@@ -2465,3 +2465,7 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .increment-report-text{width:100%;min-height:420px;font:13px/1.6 var(--mono,ui-monospace,Menlo,monospace);resize:vertical;margin:4px 0 10px}
 .increment-signals{margin-bottom:8px}.increment-signal .entity-meta{flex-wrap:wrap}
 #team-increments-panel>.segmented{margin:0 0 18px}
+.increment-last{margin:0 0 18px}.increment-last-row{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13px}
+.increment-people{margin-top:26px}.increment-person-card .entity-main{display:flex;flex-direction:column;gap:8px}
+.increment-line{display:grid;grid-template-columns:150px minmax(0,1fr) auto;align-items:start;gap:4px 12px}.increment-line p{margin:0;font-size:13px}.increment-line .increment-evidence{grid-column:2/-1;margin-top:0}.increment-line .increment-state{justify-self:start}.increment-line>button{grid-column:3;grid-row:1}
+@media(max-width:760px){.increment-line{grid-template-columns:1fr}.increment-line .increment-evidence{grid-column:1}}

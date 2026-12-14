@@ -472,9 +472,11 @@ class Handler(BaseHTTPRequestHandler):
                 action = path.rsplit('/', 1)[1]
                 result = (increments.create(service, body) if action == 'create' else
                           increments.remove(service, body) if action == 'remove' else increments.preview(service, body))
-            elif path in {'/api/increments/report/preview', '/api/increments/report/save'}:
+            elif path in {'/api/increments/report/preview', '/api/increments/report/save', '/api/increments/report/share',
+                          '/api/increments/report/finalize', '/api/increments/report/version'}:
                 from app import increment_report
-                result = (increment_report.preview(service, body) if path.endswith('/preview') else increment_report.save(service, body))
+                result = dict(preview=increment_report.preview, save=increment_report.save, share=increment_report.share,
+                              finalize=increment_report.finalize, version=increment_report.new_version)[path.rsplit('/', 1)[1]](service, body)
             elif path == '/api/increments/report/start':
                 result = service.increment_report_job.start(body)
             elif path == '/api/increments/start':

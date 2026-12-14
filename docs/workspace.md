@@ -201,8 +201,19 @@ the team each, and questions for the discussion. It may only choose among the si
 statement must cite its quotes; Atlanta drops the rest and builds the Markdown with the numbers.
 The draft stays in `increment-reports/` on this Mac. Edit it, **Save**, then **Copy** it into
 the email or **Download .md** for the meeting. A new draft replaces the saved text. The report
-names people, as the team decided, but it describes work and its conditions, not people. Lines
-for each person come in a later version.
+names people, as the team decided, but it describes work and its conditions, not people.
+
+**For each person** lists up to two good lines and one line to improve for each person, you
+included. Each line must cite quotes of that person's own work, or of others who wait for them.
+Good lines go into the team text. A line to improve stays for the 1:1: it is not in the team
+text until you choose **Share with team**, and **Keep for the 1:1** takes it out again. Any line
+can be chosen for that person's 1:1 in **Team → Reviews → Private preparation context**, like the
+team observations of a meeting. A signal with no task has **Create task…**.
+
+**Finalize…** fixes the text as a version: the text the team got. A final report cannot change;
+**New version** makes it a draft again, and the versions stay. The report of the next increment
+starts with **Last time**: each problem of the last final version, and whether this increment
+still shows it. Atlanta checks this by code, against the signals of the new increment.
 
 ### Reliable editing and a consistent workspace
 

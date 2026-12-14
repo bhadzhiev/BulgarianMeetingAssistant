@@ -83,7 +83,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   meeting folder (`daily-work.json`); a mention stays only with its quote at its moment. The team report
   (`app/increment_report.py`) finds its problems by code, sends one request with the facts and quotes (no transcript)
   only after a preview, and keeps the draft in `increment-reports/` until the person edits and copies it. It may name
-  people (the manager decided so) but judges work, not people; "to improve" lines for a person are 1:1-only by default.
+  people (the manager decided so) but judges work, not people. A "to improve" line for a person stays out of the team
+  text until the manager shares it (1:1-only by default, 2026-12-13); person lines reach a 1:1 only when the manager
+  chooses them there. Finalize fixes a version; the next increment checks its problems by code.
 - **Nothing changes until the person decides:** AI proposals stay proposals until accepted or
   linked; meetings, owners, states the person edited are never overwritten by AI
   (`keep_confirmed` reviews in `meeting_review.py`).

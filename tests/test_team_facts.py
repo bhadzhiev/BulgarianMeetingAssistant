@@ -68,6 +68,31 @@ class TeamFactTests(unittest.TestCase):
         self.assertIn('[e1]', result['review_md'])
         self.assertTrue(all(len(e['quote']) <= 500 for e in result['evidence']))
 
+    def test_blocked_on_the_due_date_is_not_late_and_a_moved_date_is_not_a_miss(self):
+        blocked = self.task('Install the licence server', 'c', owner_person_id=self.maria['id'], due_date='2026-11-04')
+        blocked = self.s.update_item(blocked['id'], blocked['text'], dict(workflow_state='blocked', update_note='Чакаме лиценз от доставчика'), blocked['revision'])
+        self.times(blocked, DAY(2, 9), DAY(2, 9), DAY(3, 11), DAY(3, 11), created=DAY(2, 9))
+        late = self.task('Patch the firewall', 'd', owner_person_id=self.maria['id'], due_date='2026-11-05')
+        late = self.s.update_item(late['id'], late['text'], dict(workflow_state='in_progress'), late['revision'])
+        self.times(late, DAY(2, 9), DAY(2, 9), DAY(3, 9), created=DAY(2, 9))
+        moved = self.task('Write the runbook', 'e', owner_person_id=self.maria['id'], due_date='2026-11-06')
+        moved = self.s.update_item(moved['id'], moved['text'], dict(due_date='2026-11-12'), moved['revision'])
+        self.times(moved, DAY(2, 9), DAY(2, 9), DAY(5, 9), created=DAY(2, 9))
+        result = self.run_week()
+        counts = result['coverage']['counts']
+        self.assertEqual((counts['overdue'], counts['overdue while blocked'], counts['due moved']), (1, 1, 1))
+        self.assertEqual(result['coverage']['fact_version'], 3)
+        overdue = {e['facts']['text']: e for e in self.facts(result, 'task_overdue')}
+        self.assertEqual(overdue['Install the licence server']['facts']['state_at_due'], 'blocked')
+        self.assertEqual(overdue['Install the licence server']['confirmation_basis'], 'The due date passed while the task was blocked or waiting')
+        self.assertEqual(overdue['Patch the firewall']['facts']['state_at_due'], 'in_progress')
+        text = result['review_md']
+        self.assertRegex(text, r'- Maria is blocked since 03\.11\.2026: Install the licence server · reason: Чакаме лиценз от доставчика \[e\d+\]')
+        self.assertIn('| Late (the work went on after the due date) | 1 |', text)
+        self.assertIn('| Past due while blocked or waiting | 1 |', text)
+        self.assertIn('| Due date moved | 1 |', text)
+        self.assertIn('Write the runbook · to do · due 12.11.2026 · assigned, due set, due moved', text)
+
     def test_overdue_belongs_to_the_owner_on_the_due_date(self):
         t = self.task('Fix the backup job', 'b', owner_person_id=self.ivan['id'], due_date='2026-11-04')
         t = self.s.update_item(t['id'], t['text'], dict(owner_person_id=self.maria['id']), t['revision'])

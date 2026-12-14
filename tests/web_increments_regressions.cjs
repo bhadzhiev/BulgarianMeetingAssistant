@@ -33,3 +33,8 @@ const c=vm.createContext({AtlantaUX:{date:v=>v}});vm.runInContext('function date
 assert.equal(vm.runInContext("incrementPeriod({start:'2026-11-03',end:null})",c),'2026-11-03 – now');
 assert.equal(vm.runInContext("incrementPeriod({start:'2026-11-03',end:'2026-11-17'})",c),'2026-11-03 – 2026-11-17');
 console.log('Increments period PASS: open and closed periods.');
+// A failed daily is skipped and named at the end; three failures in a row stop the reading.
+assert.match(app,/const skipped=\(incrementJob\?\.failed\|\|\[\]\)\.map\(f=>f\.date\+' '\+f\.title\+': '\+f\.error\)\.join\(' · '\);/);
+assert.match(app,/' not read: '\+skipped\+' Read dailies with AI… tries them again\.'/);
+assert.match(app,/'Reading the dailies stopped after '\+\(incrementJob\.failed\|\|\[\]\)\.length\+' failures in a row: '/);
+console.log('Increments failures PASS: skipped dailies are named; a run of failures stops.');

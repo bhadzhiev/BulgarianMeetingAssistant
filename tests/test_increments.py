@@ -160,11 +160,35 @@ class IncrementTests(unittest.TestCase):
             wait_for(lambda: not self.service.increment_job.status(job['id'])['running'])
         status = self.service.increment_job.status(job['id'])
         self.assertEqual(order, [first, second])
-        self.assertEqual((status['status'], status['done'], status['total']), ('Failed', 1, 2))
+        # A failed daily is skipped and named; the job ends without stopping on it.
+        self.assertEqual((status['status'], status['done'], status['total'], status['error']), ('Ready · 1 not read', 2, 2, None))
+        self.assertEqual([(f['meeting_id'], f['date'], f['error']) for f in status['failed']],
+                         [(second, '2026-11-04', 'Configured API request failed')])
         self.assertEqual([m['id'] for m in increments.pending(self.service, start)], [second])
         increments.extract(self.service, second, self.complete())
         with self.assertRaisesRegex(ValueError, 'already read'):
             self.service.increment_job.start(dict(increment_id=start['id']))
+
+    def test_a_failed_daily_is_skipped_and_three_in_a_row_stop_the_job(self):
+        start = increments.create(self.service, dict(start='2026-11-03'))['increments'][0]
+        days = [self.daily(f'2026-11-{n:02d}') for n in (3, 4, 5, 6, 7)]
+        order, real = [], increments.extract
+        def fake(service, meeting_id):
+            order.append(meeting_id)
+            if meeting_id == days[0]:
+                return real(service, meeting_id, self.complete())
+            raise ValueError('The server answered HTTP 401')
+        with patch('app.increments.extract', side_effect=fake):
+            job = self.service.increment_job.start(dict(increment_id=start['id']))
+            wait_for(lambda: not self.service.increment_job.status(job['id'])['running'])
+        status = self.service.increment_job.status(job['id'])
+        ordered = sorted(days, key=lambda d: self.service.library.get(d)['started_at'])
+        self.assertEqual(order, ordered[:4])
+        self.assertEqual((status['status'], status['done'], len(status['failed'])), ('Failed', 3, increments.FAILURES_IN_A_ROW))
+        self.assertIn('HTTP 401', status['error'])
+
+    def test_the_output_limit_leaves_room_for_a_long_daily(self):
+        self.assertEqual(increments.OUTPUT_LIMIT, 32768)
 
     def test_preview_names_the_model_and_the_size_before_anything_is_sent(self):
         start = increments.create(self.service, dict(start='2026-11-03'))['increments'][0]

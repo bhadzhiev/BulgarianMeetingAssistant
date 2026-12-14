@@ -31,6 +31,27 @@ Archive/Restore retains assignments and maps project IDs to restored projects.
 Projects now also link transcript excerpts and cached Gmail/Chat conversations directly, without requiring a WorkItem.
 
 
+### Project milestones
+
+A milestone is a named target in a project, with an optional target date (2026-12-14). Add it
+in the project overview with **＋ Milestone**. Link a task to it with the **Milestone** field
+of the task editor. The field lists the milestones of the task's project and hides when the
+project has none.
+
+Atlanta sets the state of each milestone by code and shows the reasons next to it:
+
+- **Reached**: you marked it reached. Open linked tasks are named.
+- **Late**: the target date passed and you did not mark it reached.
+- **At risk**: a linked task is blocked or past its due date, or the target is within 7 days
+  and tasks are still open.
+- **On track**: the other cases with linked tasks. When every linked task is done, the reason
+  asks you to mark it reached after you check the result.
+- **No tasks**: no task is linked yet.
+
+Only accepted, visible, active tasks count. Atlanta does not mark a milestone reached by
+itself, and no AI is used. Deleting a milestone keeps its tasks; they lose the link, and the
+task history records it. A restored backup keeps the milestones and their IDs.
+
 ### Conversations library
 
 **Conversations** is the full browser; the sidebar keeps five recent matching

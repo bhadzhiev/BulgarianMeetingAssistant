@@ -1,0 +1,26 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
+const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
+// The Overview of a project shows its milestones; Unassigned and All projects do not.
+assert.match(app,/if\(current&&current\.id!=='__none__'\)box\.append\(milestoneBlock\(current\)\);/);
+const block=slice('function milestoneBlock(','async function loadWorkspace(');
+// Open milestones first, then by target date; every row shows the state from code and its reasons.
+assert.match(block,/sort\(\(a,b\)=>Number\(a\.reached\)-Number\(b\.reached\)\|\|\(a\.target_date\|\|'9999'\)\.localeCompare\(b\.target_date\|\|'9999'\)/);
+assert.match(block,/\[row\.target_date\?'Target '\+date\(row\.target_date\):'No target date',\.\.\.row\.reasons\]\.join\(' · '\)/);
+assert.match(app,/const MILESTONE_STATES=\{reached:\['ok','Reached'\],late:\['danger','Late'\],at_risk:\['warn','At risk'\],on_track:\['ok','On track'\],no_tasks:\['muted','No tasks'\]\};/);
+assert.match(block,/row\.reached\?'Reopen':'Mark reached'/);
+// Delete asks first and says that the tasks stay.
+assert.match(block,/await ask\('Delete the milestone '\+row\.name\+'\? '\+AtlantaUX\.count\(row\.total,'linked task'\)\+' stay in the project without it\.',\{ok:'Delete',danger:true\}\)/);
+assert.match(block,/emptyNote\('No milestones yet\. Add one, then link tasks to it in the task editor\.'\)/);
+assert.match(app,/async function changeMilestone\(body\)\{state\.projects=\(await api\('\/api\/projects\/milestone',body\)\)\.projects;/);
+console.log('Milestones overview PASS: order, state and reasons, reach/reopen, delete keeps the tasks.');
+// The task editor: one milestone of the task's project; the list follows the project chosen in the editor.
+const editor=slice("// A task links to one milestone of its project (2026-12-14)","const owner=el('select');owner.setAttribute('aria-label','Owner')");
+assert.match(editor,/const ids=project\.value==='keep'\?\(item\.effective_project_ids\|\|\[\]\):project\.value==='none'\?\[\]:\[project\.value\]/);
+assert.match(editor,/filter\(m=>!m\.reached\|\|m\.id===chosen\)/);
+assert.match(editor,/milestone\.closest\?\.\('label'\)\?\.toggleAttribute\('hidden',!rows\.length&&!item\.milestone_id\)/);
+assert.match(editor,/project\.addEventListener\('change',milestoneOptions\);/);
+assert.match(app,/if\(milestone\.value!==\(item\.milestone_id\|\|''\)\)changes\.milestone_id=milestone\.value\|\|null;/);
+assert.match(app,/for\(const control of \[\.\.\.coChecks,area,details,criterion,owner,priority,due,follow,project,milestone,workflow,update\]\)/);
+assert.match(css,/\.milestone-row\{display:flex;justify-content:space-between;/);
+console.log('Milestones editor PASS: project milestones only, follows the project, hidden without milestones, saved when changed.');

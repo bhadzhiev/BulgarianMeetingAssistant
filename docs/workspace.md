@@ -175,8 +175,11 @@ dailies then belong to the increment before it.
 Nothing is sent before you confirm. Atlanta then reads each daily of the increment, oldest
 first, with one request to the configured Notes & AI provider. Each daily is read once. It is
 read again only when its transcript changes or the built-in instructions change. The result
-stays in the meeting folder (`daily-work.json`). A stop or a failure keeps the dailies that
-were already read.
+stays in the meeting folder (`daily-work.json`). A stop keeps the dailies that were already
+read. A daily that fails is skipped, and the end of the reading names it with its error. Read
+dailies with AI… tries it again. Three failures in a row stop the reading, because they point
+to the provider settings, not to one daily. The answer of one daily may use up to 32,768
+tokens, or less when the model context has less room.
 
 Each line of work has the person, the state (planned, started, continues, done, blocked,
 waiting), what it waits for, its systems, and a short quote. A line stays only when its quote

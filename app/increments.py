@@ -37,7 +37,11 @@ VERSION = 1
 FILE = 'increments.json'
 WORK_FILE = 'daily-work.json'
 STATES = ('planned', 'started', 'continues', 'done', 'blocked', 'waiting')
-OUTPUT_LIMIT = 8192
+# A long daily in Bulgarian gives a long JSON answer, and a reasoning model spends part of the limit before it.
+# 8192 cut the answer of a 50 KB daily (2026-12-14); fit_output still lowers it to the room the context leaves.
+OUTPUT_LIMIT = 32768
+# A failed daily is skipped and named at the end. This many failures in a row point to the provider, not to one daily.
+FAILURES_IN_A_ROW = 3
 TIMEOUT = 900
 MAX_INCREMENTS = 500
 KNOWN_DAILIES = 10
@@ -449,7 +453,8 @@ def threads(mentions) -> list[dict]:
 
 class ExtractJob:
     """One cancellable reading of the dailies of an increment at a time, oldest first, so each daily gets the work
-    names of the ones before it. Each daily is saved when it is ready: a stop or a failure keeps the finished ones."""
+    names of the ones before it. Each daily is saved when it is ready: a stop keeps the finished ones, a failed daily is
+    skipped and named, and a run of failures stops the job."""
 
     def __init__(self, service):
         self.service = service
@@ -469,7 +474,7 @@ class ExtractJob:
                 raise ValueError('Every daily of this increment is already read')
             self.cancel.clear()
             self.job = dict(id=secrets.token_hex(16), increment_id=increment['id'], running=True, status='Starting',
-                            done=0, total=len(meetings), error=None, started_at=time.time())
+                            done=0, total=len(meetings), error=None, failed=[], started_at=time.time())
             self.thread = threading.Thread(target=self._run, args=(self.job['id'], [m['id'] for m in meetings]),
                                            daemon=True, name='increment-dailies')
             self.thread.start()
@@ -480,6 +485,7 @@ class ExtractJob:
             self.job.update(changes)
 
     def _run(self, run, meeting_ids):
+        failed, in_a_row = [], 0
         try:
             for index, meeting_id in enumerate(meeting_ids):
                 if self.cancel.is_set() or self.service.closed.is_set():
@@ -493,10 +499,18 @@ class ExtractJob:
                     self._update(status='Waiting for recording or processing to finish')
                 try:
                     extract(self.service, meeting_id)
+                    in_a_row = 0
+                except Exception as exc:
+                    in_a_row += 1
+                    failed.append(dict(meeting_id=meeting_id, title=title, date=_when(self.service.library.get(meeting_id)),
+                                       error=self.service.redact(str(exc))))
+                    self._update(failed=list(failed))
+                    if in_a_row >= FAILURES_IN_A_ROW:
+                        raise
                 finally:
                     self.service.processing_slot.release()
                 self._update(done=index + 1)
-            self._update(status='Ready')
+            self._update(status='Ready' if not failed else f'Ready · {len(failed)} not read')
         except JobCancelled:
             self._update(status='Cancelled', error=None)
         except Exception as exc:

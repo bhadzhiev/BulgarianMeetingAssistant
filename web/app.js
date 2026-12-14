@@ -4131,7 +4131,10 @@ function pollIncrementJob(){
   try{incrementJob=await api('/api/increments/status?job='+incrementJob.id);}catch{incrementJob=null;}
   if(view!=='team'||teamTab!=='increments')return;
   if(incrementJob?.running){if(incrementJob.done!==before)await loadTeam();else renderIncrements();pollIncrementJob();return;}
-  if(incrementJob?.error)error('Reading the dailies stopped: '+incrementJob.error+' The dailies read before it are kept.');
+  // A failed daily is skipped and named (2026-12-14); three failures in a row stop the reading.
+  const skipped=(incrementJob?.failed||[]).map(f=>f.date+' '+f.title+': '+f.error).join(' · ');
+  if(incrementJob?.error)error('Reading the dailies stopped after '+(incrementJob.failed||[]).length+' failures in a row: '+incrementJob.error+' The dailies read before it are kept.');
+  else if(skipped)error((incrementJob.failed.length===1?'1 daily was':incrementJob.failed.length+' dailies were')+' not read: '+skipped+' Read dailies with AI… tries them again.');
   else if(incrementJob?.status==='Ready')toast('The dailies are read');
   await loadTeam();
  },1500);

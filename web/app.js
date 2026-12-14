@@ -1744,11 +1744,23 @@ async function changeWithUndo(item,changes,message,undo){
  const saved=await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes});await refreshAfterItemChange();
  undoToast(message,()=>perform(async()=>{await api('/api/items/'+saved.id,{text:saved.text,revision:saved.revision,changes:undo});await refreshAfterItemChange();toast('Undone');}));
 }
+// Review acceptance (2026-12-15): the project owner accepts work that is Ready for review. The app has one user, so
+// this routes the check and records who accepted it; another person is asked first, not stopped.
+function reviewerOf(item){return AtlantaTasks.reviewer(item,state.projects?.projects||[]);}
+async function acceptReview(item,changes){
+ if(AtlantaTasks.workflow(item)!=='review'||changes.workflow_state!=='done')return true;
+ const by=reviewerOf(item),name=(state.people||[]).find(p=>p.id===by)?.name||'The project owner';
+ if(by&&by!==managerSelf&&!(await ask(name+' owns the project and accepts this result. Mark it done anyway?',{ok:'Mark done'})))return false;
+ if(managerSelf)changes.reviewed_by_person_id=managerSelf;
+ return true;
+}
 // Done is a labelled action with Undo, never an unlabelled checkbox.
 function doneButton(item,busy=false){
  const finished=item.status==='done',previous=AtlantaTasks.workflow(item),button=el('button','secondary small-action task-done',finished?'Reopen':'Mark done');
  button.type='button';button.disabled=busy;
- button.onclick=()=>perform(()=>finished?changeWithUndo(item,{workflow_state:'todo'},'Reopened: '+item.text,{workflow_state:'done'}):changeWithUndo(item,{workflow_state:'done'},'Marked done: '+item.text,{workflow_state:previous==='done'?'todo':previous}));
+ button.onclick=()=>perform(async()=>{if(finished)return changeWithUndo(item,{workflow_state:'todo'},'Reopened: '+item.text,{workflow_state:'done'});
+  const changes={workflow_state:'done'};if(!(await acceptReview(item,changes)))return;
+  return changeWithUndo(item,changes,'Marked done: '+item.text,{workflow_state:previous==='done'?'todo':previous});});
  return button;
 }
 async function changeItem(item,changes,finishEdit=false) {if(!validDates($('tasks')))return; await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes});if(finishEdit)setItemEditing(false);await refreshAfterItemChange(); }
@@ -2017,6 +2029,8 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  const priority=item.priority||'normal',priorityLabel=({critical:'Critical',high:'High',normal:'Normal',low:'Low'})[priority]||'Normal';
  const priorityBadge=el('span','task-fact task-priority '+priority,priorityLabel);priorityBadge.setAttribute('aria-label','Priority: '+priorityLabel);priorityBadge.prepend(icon('flag'));
  meta.append(stateFact,priorityBadge,ownerFact);
+ // Ready for review shows who accepts the result: the owner of the task's project (2026-12-15).
+ if(item.workflow_state==='review'){const by=reviewerOf(item);if(by){const fact=el('span','task-fact task-reviewer','Accepts: '+((state.people||[]).find(p=>p.id===by)?.name||'Removed person'));fact.title='The project owner accepts this result';stateFact.after(fact);}}
  // Dependencies (2026-12-14): an open one shows what holds the task; a blocked task whose dependencies finished can go on.
  if((item.depends_on||[]).length){const deps=AtlantaTasks.dependencies(item,hierarchyIndexFor().byId),fact=el('span','task-fact task-waits');fact.append(icon('branch'));
   if(deps.open.length){fact.append(document.createTextNode('Waits for '+deps.open.length));fact.title='Waits for: '+deps.open.map(d=>d.text).join(' · ');stateFact.after(fact);}
@@ -2882,7 +2896,7 @@ function renderTasks() {
  const archived=new Set((state.projects?.projects||[]).filter(p=>p.archived).map(p=>p.id));
  renderTaskFocus(today,archived);
  const inProject=item=>inbox||(project.value?project.value==='__none__'?!item.effective_project_ids?.length:item.effective_project_ids?.includes(project.value):AtlantaTasks.inActiveProjects(item,archived));
- const context={self:managerSelf,people:state.people||[],today,search:stored('task-search')||''};
+ const context={self:managerSelf,people:state.people||[],today,search:stored('task-search')||'',projects:state.projects?.projects||[]};
  const tasks=itemsData.items.filter(item=>item.kind==='task'&&inProject(item)&&AtlantaTasks.inView(item,managerView,{...context,proposalFilter})), decisions=itemsData.items.filter(item=>item.kind==='decision'&&inProject(item));
  const open=tasks.filter(t=>t.acceptance_state!=='proposed'&&t.workflow_state!=='cancelled'&&t.status==='open'&&!t.dismissed&&(!t.snoozed_until||t.snoozed_until<=today)), late=open.filter(t=>t.due_date&&t.due_date<today), pending=itemsData.pending.filter(entry=>!project.value||meetings[entry.meeting_id]?.project_id===project.value);
  const accepted=decisions.filter(d=>d.status==='accepted'&&!d.dismissed&&(!d.snoozed_until||d.snoozed_until<=today)).length;
@@ -3435,7 +3449,7 @@ function renderToday(attention,upcoming={}){
  const body=$('today-body');body.replaceChildren();
  body.append(actionBtn('secondary small-action today-weekly','Weekly review →',()=>openWeekly('')));
  const today=AtlantaUX.iso(new Date()),archived=new Set((state.projects?.projects||[]).filter(p=>p.archived).map(p=>p.id));
- const groups=AtlantaTasks.todayGroups(itemsData.items||[],{self:managerSelf,people:state.people||[],today,focus:stored('task-focus-ids').split(',').filter(Boolean),archived});
+ const groups=AtlantaTasks.todayGroups(itemsData.items||[],{self:managerSelf,people:state.people||[],projects:state.projects?.projects||[],today,focus:stored('task-focus-ids').split(',').filter(Boolean),archived});
  // Checks and delegated work need the person's profile, as in Needs me.
  if(!attention.person_id){const ask=selfPrompt(()=>perform(loadToday));const select=el('select');select.setAttribute('aria-label','My profile');select.append(option('Choose my profile…',''),...(state.people||[]).map(p=>option(p.name,p.id)));
   select.onchange=()=>{managerSelf=select.value;store('manager-self',select.value);perform(loadToday);};const note=el('div','notice today-profile');note.append(el('span','','Choose your profile to see the checks on your tasks and the work you delegated.'),select);body.append(ask||note);}
@@ -5332,7 +5346,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
 $('new-task').onclick=()=>perform(()=>openManualTask());
 $('meeting-add-task').onclick=()=>perform(()=>openManualTask(selected));
 
-function progressChangeText(changes){return Object.entries(changes||{}).filter(([key])=>!['legacy_unreviewed'].includes(key)).map(([key,[before,after]])=>{const name={owner:'Owner',owner_person_id:'Owner',assignee_person_ids:'Assignees',requester_person_id:'Received from',assigned_by_person_id:'Assigned by',follower_person_id:'Followed by',workflow_state:'State',priority:'Priority',follow_up_date:'Next check',due_date:'Due',text:'Title',acceptance_state:'Acceptance'}[key]||key.replaceAll('_',' ');const format=value=>key==='assignee_person_ids'?(value||[]).map(id=>(state.people||[]).find(p=>p.id===id)?.name||'Removed person').join(', ')||'—':key.endsWith('_person_id')?(state.people||[]).find(p=>p.id===value)?.name||(value?'Removed person':'—'):['due_date','follow_up_date'].includes(key)&&value?date(value):key==='workflow_state'?AtlantaTasks.STATES[value]||value:typeof value==='string'?value.slice(0,300):value==null?'—':Array.isArray(value)?value.join(', '):String(value);return name+': '+format(before)+' → '+format(after);}).join(' · ');}
+function progressChangeText(changes){return Object.entries(changes||{}).filter(([key])=>!['legacy_unreviewed'].includes(key)).map(([key,[before,after]])=>{const name={owner:'Owner',owner_person_id:'Owner',assignee_person_ids:'Assignees',requester_person_id:'Received from',assigned_by_person_id:'Assigned by',follower_person_id:'Followed by',workflow_state:'State',priority:'Priority',follow_up_date:'Next check',due_date:'Due',text:'Title',acceptance_state:'Acceptance',reviewed_by_person_id:'Accepted by'}[key]||key.replaceAll('_',' ');const format=value=>key==='assignee_person_ids'?(value||[]).map(id=>(state.people||[]).find(p=>p.id===id)?.name||'Removed person').join(', ')||'—':key.endsWith('_person_id')?(state.people||[]).find(p=>p.id===value)?.name||(value?'Removed person':'—'):['due_date','follow_up_date'].includes(key)&&value?date(value):key==='workflow_state'?AtlantaTasks.STATES[value]||value:typeof value==='string'?value.slice(0,300):value==null?'—':Array.isArray(value)?value.join(', '):String(value);return name+': '+format(before)+' → '+format(after);}).join(' · ');}
 function renderTaskProgress(box,progress,item,{alive,dirty,editing,setWorkflow,onLinks=()=>{}}){
  box.replaceChildren(el('h3','','Task timeline'),el('span','badge','Local: '+(AtlantaTasks.STATES[progress.local_state]||progress.local_state)),el('p','hint','Your task state is kept separate from GitHub. Check GitHub activity to refresh its status.'));onLinks(progress.links||[]);
  const links=el('div','task-progress-links');
@@ -5582,6 +5596,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   // Only a pending review or a changed commitment confirms; a progress note or a state change does not.
   if(accept||item.legacy_unreviewed||item.acceptance_state!=='proposed'&&(['needs_review','edited'].includes(item.review_state)||reviewed))changes.acceptance_state='accepted';
   // Risky actions ask first; other saves show the result with Undo (2026-11-16). Cancelling takes the task out of active work.
+  if(!(await acceptReview(item,changes)))return;
   if(changes.workflow_state==='cancelled'&&!(await ask('Cancel this task? It leaves active work. You can reopen it later.',{ok:'Cancel task',cancel:'Keep task',danger:true})))return;
   const saved=await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes});editing=false;editorDirty.clear('task-panel');dialog.close();
   const undo=taskEditUndo(item,changes),note=!!changes.update_note;

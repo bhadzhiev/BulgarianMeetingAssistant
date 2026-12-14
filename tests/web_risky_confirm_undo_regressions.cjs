@@ -23,5 +23,5 @@ assert.match(src,/resolution=await mergeDialog\(preview\)/);
 assert.match(src,/danger:action\.value==='workflow_state'&&value\.value==='cancelled'\}\)\)\)return;/);
 // Other changes: a result message with Undo.
 assert.match(src,/undoToast\('Saved',\(\)=>perform\(async\(\)=>\{await api\('\/api\/items\/'\+saved\.id,\{text:saved\.text,revision:saved\.revision,changes:\{text:item\.text\}\}\)/);
-assert.match(src,/finished\?changeWithUndo\(item,\{workflow_state:'todo'\},'Reopened: '\+item\.text,\{workflow_state:'done'\}\)/);
+assert.match(src,/if\(finished\)return changeWithUndo\(item,\{workflow_state:'todo'\},'Reopened: '\+item\.text,\{workflow_state:'done'\}\)/);
 console.log('Risky confirmations and Undo PASS: cancel and merge ask first, saves and reopen offer Undo, Undo restores only changed fields.');

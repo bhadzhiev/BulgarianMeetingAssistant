@@ -4,7 +4,10 @@
  const workflow=item=>item.workflow_state||(item.status==='done'?'done':'todo');
  // The same person and the same search for every row of one render: keep their derived values until the inputs change.
  let identity={people:null,self:null,names:[]},needle={text:null,value:''};
- function inView(item,view,{self='',people=[],today='',search='',proposalFilter='pending'}={}){
+ // Review acceptance (2026-12-15): the owner of the task's project accepts delivered work. A task without a project
+ // owner can be accepted by anyone. The first project of the task that has an owner decides.
+ function reviewer(item,projects=[]){const owners=new Map(projects.filter(p=>p.owner_person_id).map(p=>[p.id,p.owner_person_id]));return (item.effective_project_ids||item.project_ids||[]).map(id=>owners.get(id)).find(Boolean)||'';}
+ function inView(item,view,{self='',people=[],today='',search='',proposalFilter='pending',projects=[]}={}){
   if(search){if(needle.text!==search)needle={text:search,value:search.toLowerCase()};if(![item.text,item.details,item.owner].join(' ').toLowerCase().includes(needle.value))return false;}
   const proposed=item.acceptance_state==='proposed';if(view==='inbox')return proposalFilter!=='stale'&&proposed&&(proposalFilter==='all'||(proposalFilter==='dismissed'?!!item.dismissed:!item.dismissed&&(proposalFilter==='snoozed'?item.snoozed_until>today:!item.snoozed_until||item.snoozed_until<=today)));
   if(proposed)return false;
@@ -15,7 +18,7 @@
   if(view==='mine')return mine;
   if(view==='delegated')return !!self&&item.assigned_by_person_id===self&&!mine;
   if(view==='followup')return !['done','cancelled'].includes(workflow(item))&&((item.follow_up_date&&item.follow_up_date<=today)||(item.due_date&&item.due_date<today)||['waiting','blocked'].includes(workflow(item))&&!item.follow_up_date);
-  if(view==='review')return workflow(item)==='review';
+  if(view==='review'){const by=reviewer(item,projects);return workflow(item)==='review'&&(!self||!by||by===self);}
   return true;
  }
  const isOpen=item=>!['done','cancelled'].includes(workflow(item));
@@ -54,7 +57,7 @@
  function dependencies(item,byId){const rows=(item.depends_on||[]).map(id=>byId.get(id)).filter(Boolean);return {open:rows.filter(isOpen),done:rows.filter(row=>!isOpen(row))};}
  // Today (2026-12-14): the tasks that need the person now, from the saved list only (no request, no new data).
  // Focus keeps the person's order; delegated work shows only when it needs a check; review is delivered work.
- function todayGroups(items,{self='',people=[],today='',focus=[],archived=new Set()}={}){
+ function todayGroups(items,{self='',people=[],today='',focus=[],archived=new Set(),projects=[]}={}){
   const active=items.filter(item=>item.kind==='task'&&!item.dismissed&&inActiveProjects(item,archived)&&(!item.snoozed_until||item.snoozed_until<=today));
   const accepted=active.filter(item=>item.acceptance_state!=='proposed'&&isOpen(item)),byId=new Map(accepted.map(item=>[item.id,item]));
   const delegated=[];
@@ -69,7 +72,7 @@
   const ready=accepted.filter(item=>['waiting','blocked'].includes(workflow(item))&&(item.depends_on||[]).length&&inView(item,'mine',{self,people,today})&&!dependencies(item,all).open.length).sort((a,b)=>a.text.localeCompare(b.text));
   delegated.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.item.text.localeCompare(b.item.text));
   return {focus:focus.map(id=>byId.get(id)).filter(Boolean).slice(0,3),delegated,
-   review:accepted.filter(item=>workflow(item)==='review').sort((a,b)=>a.text.localeCompare(b.text)),
+   review:accepted.filter(item=>inView(item,'review',{self,people,today,projects})).sort((a,b)=>a.text.localeCompare(b.text)),
    inbox:active.filter(item=>item.acceptance_state==='proposed').length,ready};
  }
  function lastUpdate(item){
@@ -111,5 +114,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,todayGroups,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
 });

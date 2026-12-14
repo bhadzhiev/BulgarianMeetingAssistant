@@ -69,7 +69,7 @@ def normalize(item):
         if 'acceptance_state' not in item and item.get('links') and item.get('created_by')!='user' and item.get('managed_by')!='work_graph' and not item.get('meeting_reviews'):item.setdefault('legacy_unreviewed',True)
         item.setdefault('acceptance_state','accepted')  # preserve existing commitments, never invent a review receipt
         if item['acceptance_state'] not in {'proposed','accepted'}:raise ValueError('Invalid task acceptance')
-        for name in ('requester_person_id','assigned_by_person_id','follower_person_id'):
+        for name in ('requester_person_id','assigned_by_person_id','follower_person_id','reviewed_by_person_id'):
             if item.get(name) is not None and not (isinstance(item[name],str) and re.fullmatch(r'[a-f0-9]{12}',item[name])):raise ValueError('Invalid task person')
         # Dependencies (2026-12-14): the tasks this task waits for. The save checks that they exist and make no cycle.
         if item.get('depends_on') is not None:

@@ -2505,3 +2505,16 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .workload-person{display:inline-flex;align-items:center;gap:8px}
 .workload-task{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
 .workload-task-title{text-align:left;padding:2px 0;min-height:0}
+
+/* Weekly review (2026-12-15): the week, the priorities the person writes, then the facts in a grid. */
+.weekly-nav{align-items:center;flex-wrap:wrap}
+.weekly-range{margin:0 8px}
+.weekly-priorities{display:grid;gap:8px;max-width:760px;margin:12px 0 20px}
+.weekly-priorities h2{margin:0}
+.weekly-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+.weekly-section{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.weekly-section h3{margin:0 0 6px}
+.weekly-row{display:grid;gap:2px;padding:4px 0;border-top:1px solid var(--line)}
+.weekly-row>.weekly-title{text-align:left;padding:0;margin:0;min-height:0;line-height:1.35;font-weight:500}
+.weekly-row>.hint{margin:0}
+.today-weekly{margin-bottom:8px}

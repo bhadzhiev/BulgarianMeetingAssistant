@@ -174,6 +174,8 @@ class MeetingService:
         from .team_reviews import TeamReviews
         self.team_reviews = TeamReviews(self.library.root)
         self.github_links = GitHubLinks(root / 'github-links.json')
+        from .weekly_review import WeeklyReviews
+        self.weekly_reviews = WeeklyReviews(root / 'weekly-reviews.json')
         self.templates = Templates(root / 'meeting-templates.json')
         from .capture_setup import CaptureSetup
         self.capture_setup=CaptureSetup(root/'capture-setup.json')
@@ -1785,6 +1787,37 @@ class MeetingService:
                     projects[person_id].update(item.get('effective_project_ids') or [])
         return dict(members=[dict(id=p['id'], active=in_team(p), periods=p['team'], project_ids=sorted(projects[p['id']]), **self.team_reviews.summary(p['id'])) for p in members])
 
+    def weekly_review(self, week=''):
+        """The facts of one week by code (app/weekly_review.py) and the saved priorities. No AI."""
+        from .milestones import status as milestone_status
+        from .weekly_review import facts, monday
+        today = dt.date.today().isoformat()
+        week = week or monday(today)
+        saved = self.weekly_reviews.get(week)
+        if week > monday(today):
+            raise ValueError('Choose this week or an earlier one')
+        with self.lock, self.items.lock, self.projects.lock:
+            items = self.item_list()['items']
+            archived = {p['id'] for p in self.projects.data['projects'] if p.get('archived')}
+            # A task only in archived projects is finished business: it does not count in the week.
+            items = [i for i in items if not (i.get('effective_project_ids') and all(p in archived for p in i['effective_project_ids']))]
+            milestones = [dict(milestone_status(m, [i for i in items if p['id'] in (i.get('effective_project_ids') or [])], today), project_name=p['name'])
+                          for p in self.projects.data['projects'] if not p.get('archived') for m in p.get('milestones') or []]
+            def owner_name(item):
+                person, how = self.people.owner_of(item)
+                if person and how in ('linked', 'name'):
+                    return person['name']
+                name = item.get('owner')
+                return name.strip() if isinstance(name, str) and not re.fullmatch(r'\s*SPEAKER[ _-]?\d+\s*', name, re.I) else ''
+            result = facts(items, self.library.list(), milestones, owner_name, week, today)
+        return dict(result, week=week, this_week=monday(today), review=saved)
+
+    def save_weekly_review(self, body):
+        if not isinstance(body, dict):
+            raise ValueError('Invalid weekly review')
+        with self.lock:
+            return dict(review=self.weekly_reviews.save(body.get('week'), body.get('priorities'), body.get('note', ''), body.get('revision')))
+
     def team_workload(self):
         """The open tasks of the active team members, counted by code (app/workload.py). No AI."""
         from .people import in_team
@@ -2325,6 +2358,17 @@ class MeetingService:
                     normalize(item)
         def merge(staging, restored):
             from .commit_journal import CommitJournal
+            # Weekly reviews are the person's own notes: a library with its own keeps them; an empty one gets the saved.
+            weekly = self.weekly_reviews
+            if (staging / 'weekly-reviews.json').is_file() and not weekly.weeks and not weekly.error:
+                try:
+                    saved = weekly.validate_archive(staging / 'weekly-reviews.json')
+                except (ValueError, TypeError, KeyError, AttributeError):
+                    saved = None
+                if saved:
+                    with weekly.lock:
+                        weekly._write_file(saved)
+                        weekly.weeks = saved
             if (staging/'commit-journal.json').exists():CommitJournal(self.items.store.path).restore(json.loads((staging/'commit-journal.json').read_text()))
             self.repo_reports.restore(staging)
             if (staging/'ai-prompts.json').exists():

@@ -405,7 +405,7 @@ async function perform(fn) {
 }
 function hasEdits() { return dirtyTranscript || dirtyNotes || itemEditing || speakerNaming || editorDirty.has(); }
 // What a person would lose, in their words, so the question says what it is about.
-const EDITOR_NAMES={'task-draft':'task draft','task-panel':'task changes','meeting-review':'review edit','inline-edit':'note edit',
+const EDITOR_NAMES={'weekly-review':'weekly priorities','task-draft':'task draft','task-panel':'task changes','meeting-review':'review edit','inline-edit':'note edit',
  'project-repositories':'project links','team-review':'1:1 review edit','team-notes':'conversation notes','team-agreements':'actions and goals','team-previous':'states of the last 1:1','team-context':'private preparation context','team-conversation':'conversation date','type-prompt':'meeting-type instructions','ai-prompts':'AI instructions','turn-speaker':'speaker change',
  'capture-setup':'meeting name','import-text':'pasted transcript','marker-note':'marker note'};
 function unsavedNames(){
@@ -568,6 +568,7 @@ function currentRoute(){
  else if(view==='today')q.set('view','today');
  // New meeting has its own address, because the start page is Today (2026-12-14).
  else if(view==='setup')q.set('view','new');
+ else if(view==='weekly'){q.set('view','weekly');if(weeklyWeek&&weeklyWeek!==weeklyData?.this_week)q.set('week',weeklyWeek);}
  else if(view==='tasks'){q.set('view','work');q.set('tab',workTab);if(workTab==='gmail'&&mailThread)q.set('source',mailThread);if(workTab==='chat'&&chatSpace)q.set('source',chatSpace);if(workTab==='github'){if(ghSection==='reports'){q.set('section','reports');if(repoReportId)q.set('report',repoReportId);}else if(ghItem)q.set('source',String(ghItem));}}
  else if(view==='projects'){q.set('view','projects');const project=$('workspace-project').value;if(project)q.set('project',project);if(workspaceSection!=='overview')q.set('section',workspaceSection);if(workspaceSection==='work'&&workspaceWorkKind)q.set('kind',workspaceWorkKind);}
  else if(view==='team'){q.set('view','team');if(teamHistoryPersonId)q.set('person',teamHistoryPersonId);if(teamReviewId)q.set('review',teamReviewId);else if(teamTab!=='members')q.set('tab',teamTab);}
@@ -603,6 +604,7 @@ async function applyRoute(){
   else if(target==='analytics')await $('open-analytics').onclick();
   else if(target==='conversations')await perform(openConversations);
   else if(target==='today')await perform(openToday);
+  else if(target==='weekly')await perform(()=>openWeekly(/^\d{4}-\d{2}-\d{2}$/.test(q.get('week')||'')?q.get('week'):''));
   else if(target==='new'){if(view!=='setup'&&view!=='recording')await $('new-meeting').onclick();else syncPageHeader(view);}
   // Today is the start page (2026-12-14). A recording in progress keeps its own screen.
   else if(view!=='recording')await perform(openToday);
@@ -643,7 +645,7 @@ function syncPageHeader(which){
  if(mountedPageHeader?.view===which)return;
  if(mountedPageHeader){const {heading,home,action,actionHome}=mountedPageHeader;home.prepend(heading);if(action)actionHome.append(action);mountedPageHeader=null;}
  const slot=$('page-header');slot.replaceChildren();
- const compact=['setup','importing','prepare','today','tasks','team','projects',...LIBRARY_VIEWS].includes(which),home=$(which),heading=compact?home.querySelector('.heading'):null;
+ const compact=['setup','importing','prepare','today','weekly','tasks','team','projects',...LIBRARY_VIEWS].includes(which),home=$(which),heading=compact?home.querySelector('.heading'):null;
  slot.hidden=!heading;document.querySelector('main').classList.toggle('compact-header',!!heading);
  if(!heading)return;
  const action=which==='projects'?$('workspace-new'):LIBRARY_VIEWS.includes(which)?$('header-import'):null,actionHome=action?.parentElement;
@@ -651,7 +653,7 @@ function syncPageHeader(which){
 }
 function setConnection(message){const node=$('connection');node.textContent=message;node.title=message;node.setAttribute('aria-label',message);node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
 function show(which) {const changed=view!==which;if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
- const library=LIBRARY_VIEWS.includes(which)&&which!=='find'; for(const id of ['setup','recording','detail','today','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-today').classList.toggle('current',which==='today'); $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);
+ const library=LIBRARY_VIEWS.includes(which)&&which!=='find'; for(const id of ['setup','recording','detail','today','weekly','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-today').classList.toggle('current',which==='today'); $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);
  syncPageHeader(which);for(const [id,on] of [['open-today',which==='today'],['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute(); }
 function renderLibrary() {
  const query='';
@@ -3354,6 +3356,59 @@ function attentionLine(row){
  else if(row.task_id)line.append(actionBtn('secondary small-action','Open task',()=>openTaskPanel(row.task_id)));
  return line;
 }
+// Weekly review (2026-12-15): the facts of one week by code, and up to three priorities with a note that the person
+// writes. No AI. The text leaves the Mac only when the person copies it.
+let weeklyWeek='',weeklyData=null,weeklySequence=0;
+const WEEKLY_SECTIONS=[['done','Done'],['new','New tasks'],['decisions','Decisions'],['moved','Due dates moved later'],['late','Past due'],['blocked','Blocked or waiting'],['review','Ready for review'],['milestones','Milestones at risk'],['upcoming','Due next week'],['meetings','Meetings']];
+async function openWeekly(week){
+ if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;weeklyWeek=week||'';show('weekly');renderLibrary();await loadWeekly();
+}
+async function loadWeekly(){
+ const sequence=++weeklySequence,body=$('weekly-body');if(!body.childNodes.length)body.append(el('p','hint','Loading the week…'));
+ const data=await api('/api/weekly?'+new URLSearchParams({week:weeklyWeek}));if(sequence!==weeklySequence||view!=='weekly')return;
+ weeklyData=data;weeklyWeek=data.week;editorDirty.clear('weekly-review');renderWeekly();syncRoute(true);
+}
+function shiftWeek(days){const d=new Date(weeklyData.week+'T12:00:00');d.setDate(d.getDate()+days);return AtlantaUX.iso(d);}
+function weeklyText(data,priorities,note){
+ const lines=['Weekly review '+date(data.start)+' – '+date(data.end),''];
+ if(priorities.length)lines.push('Priorities for next week:',...priorities.map((p,i)=>(i+1)+'. '+p),'');
+ if(note)lines.push(note,'');
+ for(const [key,title] of WEEKLY_SECTIONS){const rows=data.sections[key];if(!rows.length)continue;lines.push(title+' ('+data.counts[key]+'):');
+  for(const row of rows)lines.push('- '+row.text+[row.owner,row.detail,row.date&&key!=='moved'?date(row.date):''].filter(Boolean).map(x=>' · '+x).join(''));lines.push('');}
+ return lines.join('\n').trim()+'\n';
+}
+function renderWeekly(){
+ const data=weeklyData,body=$('weekly-body');body.replaceChildren();
+ const nav=el('div','action-group weekly-nav');
+ nav.append(actionBtn('secondary small-action','← Previous week',()=>openWeekly(shiftWeek(-7))),el('strong','weekly-range',date(data.start)+' – '+date(data.end)));
+ if(data.week<data.this_week)nav.append(actionBtn('secondary small-action','Next week →',()=>openWeekly(shiftWeek(7))),actionBtn('quiet small-action','This week',()=>openWeekly('')));
+ body.append(nav,el('p','hint','Atlanta finds these facts in your tasks, meetings and milestones. No AI reads them. Past due, blocked, review and next week list the tasks open now, with their dates compared to '+date(data.as_of)+'.'));
+ // Priorities: what the person writes. Saved locally with a revision, so a second window cannot overwrite them.
+ const form=el('form','weekly-priorities'),inputs=[0,1,2].map(i=>{const input=el('input');input.maxLength=200;input.placeholder='Priority '+(i+1);input.setAttribute('aria-label','Priority '+(i+1));input.value=data.review.priorities[i]||'';return input;});
+ const note=el('textarea');note.rows=3;note.maxLength=4000;note.placeholder='A note for the week (optional)';note.setAttribute('aria-label','Weekly note');note.value=data.review.note||'';
+ const save=el('button','primary small-action','Save priorities');save.type='submit';
+ const values=()=>inputs.map(i=>i.value.trim()).filter(Boolean);
+ for(const control of [...inputs,note])control.oninput=()=>editorDirty.set('weekly-review',true);
+ form.onsubmit=event=>{event.preventDefault();perform(async()=>{const result=await api('/api/weekly/save',{week:data.week,priorities:values(),note:note.value,revision:data.review.revision});data.review=result.review;editorDirty.clear('weekly-review');toast('Priorities saved');});};
+ const copy=actionBtn('secondary small-action','Copy as text',()=>copyText(weeklyText(data,values(),note.value.trim())));
+ const actions=el('div','action-group');actions.append(save,copy);
+ form.append(el('h2','','Priorities for next week'),...inputs,note,actions);body.append(form);
+ // Empty sections share one line, so the week shows what happened.
+ const grid=el('div','weekly-grid'),empty=WEEKLY_SECTIONS.filter(([key])=>!data.counts[key]).map(([,title])=>title);
+ for(const [key,title] of WEEKLY_SECTIONS){
+  const rows=data.sections[key];if(!rows.length)continue;
+  const box=el('section','weekly-section');box.dataset.section=key;
+  box.append(el('h3','',title+' · '+data.counts[key]));
+  for(const row of rows){
+   const line=el('div','weekly-row'),open=key==='meetings'?()=>openMeeting(row.id):key==='milestones'?null:()=>openTaskPanel(row.id);
+   line.append(open?btn('quiet weekly-title',row.text,()=>perform(open)):el('span','weekly-title',row.text),el('span','hint',[row.owner,row.detail,row.date&&key!=='moved'?date(row.date):''].filter(Boolean).join(' · ')));
+   box.append(line);
+  }
+  if(data.counts[key]>rows.length)box.append(el('p','hint','And '+(data.counts[key]-rows.length)+' more.'));
+  grid.append(box);
+ }
+ body.append(grid);if(empty.length)body.append(el('p','hint weekly-empty','Nothing this week in: '+empty.join(', ')+'.'));
+}
 // Today (2026-12-14): the start page joins what already exists: Focus, Needs me, delegated checks and results to review,
 // and the upcoming meetings of the Google calendar. It sends no AI request and keeps no data of its own.
 let todaySequence=0;
@@ -3378,6 +3433,7 @@ function upcomingLine(event,today){
 }
 function renderToday(attention,upcoming={}){
  const body=$('today-body');body.replaceChildren();
+ body.append(actionBtn('secondary small-action today-weekly','Weekly review →',()=>openWeekly('')));
  const today=AtlantaUX.iso(new Date()),archived=new Set((state.projects?.projects||[]).filter(p=>p.archived).map(p=>p.id));
  const groups=AtlantaTasks.todayGroups(itemsData.items||[],{self:managerSelf,people:state.people||[],today,focus:stored('task-focus-ids').split(',').filter(Boolean),archived});
  // Checks and delegated work need the person's profile, as in Needs me.

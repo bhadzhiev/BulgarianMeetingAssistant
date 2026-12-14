@@ -1,0 +1,152 @@
+"""The weekly review (2026-12-15): what happened in one week, found by code, and the person's priorities for the next.
+
+Code reads the task histories, the meetings and the milestones: what was done, what was new, which due dates moved,
+what is past due or blocked, which milestones are at risk, and what is due next week. No AI reads it. The person
+writes up to three priorities and a note; they stay in weekly-reviews.json and leave the Mac only when the person
+copies the text.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import threading
+from pathlib import Path
+
+from .safe_json import SafeJSON
+
+MAX_PRIORITIES = 3
+PRIORITY_LIMIT = 200
+NOTE_LIMIT = 4000
+MAX_WEEKS = 520
+ROWS = 50
+
+
+def monday(day: str) -> str:
+    """The Monday of the week of a YYYY-MM-DD date."""
+    value = dt.date.fromisoformat(day)
+    return (value - dt.timedelta(days=value.weekday())).isoformat()
+
+
+def _week(value) -> str:
+    if not isinstance(value, str):
+        raise ValueError('Choose a week')
+    try:
+        if monday(value) == value:
+            return value
+    except ValueError:
+        pass
+    raise ValueError('A week starts on a Monday (YYYY-MM-DD)')
+
+
+def _day(stamp) -> str:
+    return stamp[:10] if isinstance(stamp, str) and len(stamp) >= 10 else ''
+
+
+class WeeklyReviews(SafeJSON):
+    _data_attribute = 'weeks'
+
+    def __init__(self, path: Path):
+        self.lock = threading.RLock()
+        self.weeks = self._load_file(path, 'Weekly reviews', {}, self._valid_library)
+
+    def _valid_library(self, data):
+        if not isinstance(data, dict) or len(data) > MAX_WEEKS:
+            raise ValueError('Invalid weekly reviews')
+        for key, row in data.items():
+            _week(key)
+            if (not isinstance(row, dict) or type(row.get('revision')) is not int or row['revision'] < 1
+                    or not isinstance(row.get('updated'), str) or not isinstance(row.get('note'), str) or len(row['note']) > NOTE_LIMIT
+                    or not isinstance(row.get('priorities'), list) or len(row['priorities']) > MAX_PRIORITIES
+                    or any(not isinstance(p, str) or not p.strip() or len(p) > PRIORITY_LIMIT for p in row['priorities'])):
+                raise ValueError('Invalid weekly review')
+        return data
+
+    def get(self, week: str) -> dict:
+        return dict(self.weeks.get(_week(week)) or dict(priorities=[], note='', revision=0, updated=None))
+
+    def save(self, week: str, priorities, note, revision) -> dict:
+        """Save the priorities and the note of one week. A stale revision is refused, so a second window cannot overwrite."""
+        from .work_items import WorkItemConflict
+        week = _week(week)
+        if not isinstance(priorities, list) or any(not isinstance(p, str) for p in priorities) or not isinstance(note, str):
+            raise ValueError('Invalid weekly review')
+        clean = [' '.join(p.split()) for p in priorities if p.strip()]
+        if len(clean) > MAX_PRIORITIES:
+            raise ValueError(f'Choose at most {MAX_PRIORITIES} priorities')
+        if any(len(p) > PRIORITY_LIMIT for p in clean):
+            raise ValueError(f'A priority has at most {PRIORITY_LIMIT} characters')
+        if len(note) > NOTE_LIMIT:
+            raise ValueError(f'The note has at most {NOTE_LIMIT} characters')
+        with self.lock:
+            current = self.weeks.get(week)
+            if (current['revision'] if current else 0) != revision:
+                raise WorkItemConflict('This weekly review changed in another window. Reload and try again.')
+            candidate = dict(self.weeks)
+            candidate[week] = dict(priorities=clean, note=note.strip(), revision=revision + 1,
+                                   updated=dt.datetime.now(dt.timezone.utc).isoformat())
+            self._write_file(candidate)
+            self.weeks = candidate
+            return dict(candidate[week])
+
+
+def _shown(day: str) -> str:
+    """The date as the app shows it (dd.mm.yyyy), for the text of a moved due date."""
+    return f'{day[8:10]}.{day[5:7]}.{day[:4]}' if len(day) == 10 else day
+
+
+def _done_day(item: dict) -> str:
+    for event in reversed(item.get('history', [])):
+        changes = event.get('changes') or {}
+        for name in ('workflow_state', 'status'):
+            value = changes.get(name)
+            if isinstance(value, list) and len(value) > 1 and value[1] == 'done':
+                return _day(event.get('at'))
+    return ''
+
+
+def _created_day(item: dict) -> str:
+    return _day(item.get('created')) or next((_day(e.get('at')) for e in item.get('history', []) if e.get('event') == 'created'), '')
+
+
+def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner_name, start: str, today: str) -> dict:
+    """The facts of the week that starts on start (a Monday). owner_name(item) gives the owner's name or ''.
+
+    State facts (past due, blocked, review, next week) read the tasks open now: the histories do not keep every state,
+    so a past week compares today's open tasks with its last day. Milestones are as of today.
+    """
+    end = (dt.date.fromisoformat(start) + dt.timedelta(days=6)).isoformat()
+    as_of = min(end, today)
+    after = (dt.date.fromisoformat(as_of) + dt.timedelta(days=1)).isoformat()
+    next_end = (dt.date.fromisoformat(as_of) + dt.timedelta(days=7)).isoformat()
+    within = lambda day: bool(day) and start <= day <= end
+    tasks = [i for i in items if i.get('kind') == 'task' and i.get('acceptance_state') != 'proposed' and not i.get('dismissed')]
+    open_tasks = [t for t in tasks if t.get('status') == 'open' and t.get('workflow_state') not in ('done', 'cancelled')]
+
+    def row(item, detail='', day=None):
+        return dict(id=item['id'], text=item['text'], owner=owner_name(item) or '', date=day, detail=detail)
+
+    def ordered(rows):
+        return sorted(rows, key=lambda r: (r['date'] or '9999', r['text'].casefold()))
+
+    done = ordered([row(t, day=d) for t in tasks if within(d := _done_day(t)) and t.get('workflow_state') == 'done'])
+    new = ordered([row(t, day=d) for t in tasks if within(d := _created_day(t))])
+    decisions = ordered([row(i, day=d) for i in items if i.get('kind') == 'decision' and i.get('status') == 'accepted'
+                         and not i.get('dismissed') and within(d := _created_day(i))])
+    moved = []
+    for t in tasks:
+        for event in t.get('history', []):
+            change = (event.get('changes') or {}).get('due_date')
+            if isinstance(change, list) and len(change) > 1 and change[0] and change[1] and change[1] > change[0] and within(_day(event.get('at'))):
+                moved.append(row(t, f'{_shown(change[0])} → {_shown(change[1])}', _day(event.get('at'))))
+    late = ordered([row(t, 'Past due', t['due_date']) for t in open_tasks if t.get('due_date') and t['due_date'] < as_of])
+    blocked = ordered([row(t, 'Blocked' if t.get('workflow_state') == 'blocked' else 'Waiting', t.get('due_date'))
+                       for t in open_tasks if t.get('workflow_state') in ('blocked', 'waiting')])
+    review = ordered([row(t, 'Ready for review', t.get('due_date')) for t in open_tasks if t.get('workflow_state') == 'review'])
+    upcoming = ordered([row(t, 'Due', t['due_date']) for t in open_tasks if t.get('due_date') and after <= t['due_date'] <= next_end])
+    risky = [dict(id=m['id'], text=m['name'], owner=m.get('project_name', ''), date=m.get('target_date'), detail=' · '.join(m['reasons']))
+             for m in milestones if m.get('state') in ('late', 'at_risk')]
+    held = [dict(id=m['id'], text=m.get('title') or 'Meeting', owner='', date=_day(m.get('started_at') or m.get('created')), detail='')
+            for m in meetings if within(_day(m.get('started_at') or m.get('created')))]
+    sections = dict(done=done, new=new, decisions=decisions, moved=ordered(moved), late=late, blocked=blocked, review=review,
+                    milestones=ordered(risky), upcoming=upcoming, meetings=ordered(held))
+    return dict(start=start, end=end, as_of=as_of, next_end=next_end,
+                counts={k: len(v) for k, v in sections.items()}, sections={k: v[:ROWS] for k, v in sections.items()})

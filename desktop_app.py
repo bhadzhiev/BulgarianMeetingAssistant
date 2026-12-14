@@ -165,6 +165,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/team/attention':
             from app.manager_attention import build
             return self.respond(200, build(self.server.service, callback_params.get('person', [''])[0]))
+        if url.path == '/api/weekly':
+            return self.respond(200, self.server.service.weekly_review(callback_params.get('week', [''])[0]))
         if url.path == '/api/team/workload':
             return self.respond(200, self.server.service.team_workload())
         if url.path == '/api/team':
@@ -659,6 +661,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.delete_template(body['id'], body['revision'])
             elif path == '/api/projects/change':
                 result = service.change_scope(body['kind'], body['id'], body['action'], body.get('name'), body.get('value'))
+            elif path == '/api/weekly/save':
+                result = service.save_weekly_review(body)
             elif path == '/api/projects/milestone':
                 result = service.change_milestone(body)
             elif path == '/api/marker':

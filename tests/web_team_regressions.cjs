@@ -6,7 +6,7 @@ assert.ok(html.indexOf('id="open-team"')>html.indexOf('id="open-tasks"')&&html.i
 assert.match(html,/data-team-tab="members">My team<\/button><button role="tab" data-team-tab="workload">Workload<\/button><button role="tab" data-team-tab="reviews">Reviews<\/button>/);
 assert.match(app,/else if\(view==='team'\)\{q\.set\('view','team'\);if\(teamHistoryPersonId\)q\.set\('person',teamHistoryPersonId\);if\(teamReviewId\)q\.set\('review',teamReviewId\);else if\(teamTab!=='members'\)q\.set\('tab',teamTab\);\}/);
 assert.match(app,/else if\(target==='team'\)\{const review=q\.get\('review'\);/);
-assert.match(app,/for\(const id of \['setup','recording','detail','today','tasks','team',/);
+assert.match(app,/for\(const id of \['setup','recording','detail','today','weekly','tasks','team',/);
 // Members: active and former, a project filter, a clear empty screen, and leave/rejoin in the … menu.
 const render=slice('function renderTeam(){');
 assert.match(render,/m\.active===\(teamStatus==='active'\)&&\(!project\|\|m\.project_ids\.includes\(project\)\)/);

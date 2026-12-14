@@ -20,6 +20,29 @@ An empty section stays hidden, except Focus. Checks and delegated work need your
 (**This is me**). **Show in My Work** opens the matching task view. New meeting keeps its own
 address (`/?view=new`), and a recording in progress keeps its own screen.
 
+
+## Weekly review
+
+Open **Weekly review →** at the top of Today (2026-12-15). The page shows one week, Monday to
+Sunday. Use **← Previous week** and **Next week →** to move; a future week is not available.
+
+Atlanta finds the facts of the week in your tasks, meetings and milestones. No AI reads them.
+
+- **Done**, **New tasks** and **Decisions** of the week.
+- **Due dates moved later**: each move in the week, with the old and the new date.
+- **Past due**, **Blocked or waiting** and **Ready for review**: the tasks that are open now.
+  Past due compares the due date with the end of the week, or today for the current week. A task
+  that was late in a past week and is done now does not show.
+- **Milestones at risk**: the late and at-risk milestones of active projects, with their reasons.
+- **Due next week** and the **Meetings** of the week.
+
+Proposed, hidden and archived-only tasks do not count. Each section lists up to 50 rows.
+
+Write up to three **priorities for next week** and an optional note, then **Save priorities**.
+They stay in `weekly-reviews.json` on this Mac and come back from a backup into an empty library.
+**Copy as text** copies the week, the priorities and the facts, so you can paste them where
+you want. Nothing leaves the Mac until you paste it.
+
 ## My Work: one place for meetings, Gmail, Chat and GitHub
 
 Every task, decision and proposal shows a coloured source chip: **Meeting**, **Gmail**, **Chat** or

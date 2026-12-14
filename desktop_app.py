@@ -160,6 +160,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/review-queue':
             from app.review_queue import build
             return self.respond(200, build(self.server.service))
+        if url.path == '/api/calendar/upcoming':
+            return self.respond(200, self.server.service.upcoming_meetings(callback_params.get('refresh', [''])[0] == '1'))
         if url.path == '/api/team/attention':
             from app.manager_attention import build
             return self.respond(200, build(self.server.service, callback_params.get('person', [''])[0]))

@@ -3,8 +3,10 @@
 ## Today: the start page
 
 Atlanta opens on **Today**. Today shows what needs you now, from the data that Atlanta
-already has. It sends no AI request and keeps no data of its own.
+already has and from your calendar. It sends no AI request and keeps no data of its own.
 
+- **Upcoming meetings**: your meetings until the end of tomorrow from Google Calendar, with
+  **Record** (see docs/calendar-and-titles.md).
 - **Focus**: the up to three Focus tasks that you chose in My Work.
 - **Waiting for a decision**, **Checks due** and **I promised to help**: the rows of Team →
   Needs me.

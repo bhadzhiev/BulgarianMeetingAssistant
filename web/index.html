@@ -532,6 +532,8 @@
 <a id="google-auth-link" target="_blank" rel="noopener noreferrer" hidden>Continue sign-in in your browser <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
 <label for="calendar-id">Destination calendar</label><select id="calendar-id"><option value="">Sign in with Google to choose a calendar</option></select><div class="action-group settings-control-actions"><button id="refresh-calendars" class="quiet" type="button">Refresh calendars</button></div>
 <label class="checkbox"><input id="calendar-enabled" type="checkbox"> Add every new meeting to this calendar</label>
+<label class="checkbox"><input id="calendar-upcoming" type="checkbox"> Show my upcoming meetings in Today</label>
+<p class="hint">Atlanta reads the title, the time and the number of people of the meetings until the end of tomorrow from your primary calendar. They stay on this Mac.</p>
 <p class="hint">Google receives the title, recording time, and a link to this Mac. Open links while this app is running. Existing events keep their original calendar.</p>
 <button id="sync-all-meetings" class="secondary" type="button">Sync saved meetings</button><p class="hint">Save the calendar choice first. Repeated sync updates the same events.</p>
 <details id="google-advanced"><summary>Advanced · use your own Google OAuth client</summary><label for="google-client-file">Google Desktop OAuth client JSON</label><input id="google-client-file" type="file" accept="application/json,.json"><p class="hint">Only needed when this app has no built-in Google client. Credentials are stored in macOS Keychain.</p></details>

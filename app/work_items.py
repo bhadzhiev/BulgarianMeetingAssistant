@@ -39,6 +39,7 @@ def task_priority(value: str) -> str:
 
 # Blocked and Ready for review (2026-12-14): blocked separates a person who waits on an obstacle from one who is late;
 # review is delivered work that waits for the person who checks it. Both stay open (status 'open').
+MAX_DEPENDENCIES = 20
 WORKFLOW_STATES = ('todo', 'in_progress', 'waiting', 'blocked', 'review', 'done', 'cancelled')
 
 
@@ -70,6 +71,10 @@ def normalize(item):
         if item['acceptance_state'] not in {'proposed','accepted'}:raise ValueError('Invalid task acceptance')
         for name in ('requester_person_id','assigned_by_person_id','follower_person_id'):
             if item.get(name) is not None and not (isinstance(item[name],str) and re.fullmatch(r'[a-f0-9]{12}',item[name])):raise ValueError('Invalid task person')
+        # Dependencies (2026-12-14): the tasks this task waits for. The save checks that they exist and make no cycle.
+        if item.get('depends_on') is not None:
+            deps=item['depends_on']
+            if not isinstance(deps,list) or len(deps)>MAX_DEPENDENCIES or len(set(deps))!=len(deps) or item['id'] in deps or any(not isinstance(d,str) or not re.fullmatch(r'[a-f0-9]{1,64}',d) for d in deps):raise ValueError('Invalid task dependencies')
         # A task links to at most one milestone of a project (2026-12-14).
         if item.get('milestone_id') is not None and not (isinstance(item['milestone_id'],str) and re.fullmatch(r'[a-f0-9]{12}',item['milestone_id'])):raise ValueError('Invalid task milestone')
         for name in ('details','completion_criteria'):

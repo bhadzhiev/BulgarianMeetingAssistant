@@ -2487,3 +2487,10 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .milestone-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .milestone-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
 .milestone-form input:not([type=date]){min-width:220px}
+
+/* Task dependencies (2026-12-14): what holds a task on its card, and the Waits for list of the editor. */
+.task-fact.task-waits{color:var(--warn)}
+.task-fact.task-waits.ready{color:var(--ok)}
+.task-waits-list{display:grid;gap:4px;margin:4px 0 8px}
+.task-waits-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}
+.task-waits-row .done{color:var(--muted);text-decoration:line-through}

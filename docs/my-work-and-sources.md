@@ -12,6 +12,7 @@ already has and from your calendar. It sends no AI request and keeps no data of 
   Needs me.
 - **Delegated work**: a task that you assigned to someone else, when it is blocked, its check
   date is due, its deadline has passed, or it waits without a check date.
+- **Ready to continue**: your waiting or blocked tasks whose dependencies all finished.
 - **Ready for review**: the delivered work that waits for your check.
 - A note names the proposed tasks that wait in the Inbox.
 

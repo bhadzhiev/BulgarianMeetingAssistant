@@ -133,6 +133,23 @@ The email composer explicitly lists the selected main tasks and available subtas
 
 Task lists use one compact layout. The Compact/Cards switch and its stored density preference have been removed; task selection and hierarchy controls remain available.
 
+### Task dependencies
+
+A task can wait for other tasks (2026-12-14). Open the task and use **Waits for** on the right.
+Choose an open task from the list to add it, or use **Remove**. The section also shows
+**Needed by**: the tasks that wait for this one. A dependency is a link between tasks; it is
+not a subtask, and a task can wait for tasks of other projects.
+
+- The card shows **Waits for N** while a dependency is open. Point at it to see the names.
+- When you set a task to Waiting or Blocked and every dependency finishes, the card shows
+  **Ready to continue**, and Today lists it under **Ready to continue**. A cancelled dependency
+  no longer holds the task.
+- Atlanta does not change the state of a task by itself. You move it on.
+- The save refuses the task itself, a task that does not exist, more than 20 dependencies and a
+  cycle (the other task already waits, directly or not, for this one).
+- Deleting a task removes it from the tasks that waited for it. Their history records the
+  change with the name of the deleted task.
+
 ### Tasks versus suggestions in meeting notes
 
 Meeting notes label accepted linked tasks **Task in My Work**, pending registry proposals **Task proposal · Waiting for acceptance in Inbox**, and uncreated note lines **Suggestion from notes · Not in My Work**. Only created tasks show a workflow state. Suggested owners and deadlines are labelled as suggestions. **Create task in My Work…** remains a visible text action and opens the existing review editor; **Accept into My Work** accepts a pending proposal. Section and owner counts distinguish tasks from suggestions. These labels do not create or accept tasks automatically.

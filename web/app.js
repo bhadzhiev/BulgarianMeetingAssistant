@@ -2015,6 +2015,10 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  const priority=item.priority||'normal',priorityLabel=({critical:'Critical',high:'High',normal:'Normal',low:'Low'})[priority]||'Normal';
  const priorityBadge=el('span','task-fact task-priority '+priority,priorityLabel);priorityBadge.setAttribute('aria-label','Priority: '+priorityLabel);priorityBadge.prepend(icon('flag'));
  meta.append(stateFact,priorityBadge,ownerFact);
+ // Dependencies (2026-12-14): an open one shows what holds the task; a blocked task whose dependencies finished can go on.
+ if((item.depends_on||[]).length){const deps=AtlantaTasks.dependencies(item,hierarchyIndexFor().byId),fact=el('span','task-fact task-waits');fact.append(icon('branch'));
+  if(deps.open.length){fact.append(document.createTextNode('Waits for '+deps.open.length));fact.title='Waits for: '+deps.open.map(d=>d.text).join(' · ');stateFact.after(fact);}
+  else if(['waiting','blocked'].includes(AtlantaTasks.workflow(item))){fact.classList.add('ready');fact.append(document.createTextNode('Ready to continue'));fact.title='Every task it waited for is finished';stateFact.after(fact);}}
  const head=el('div','entity-top task-tile-head'),tags=el('div','task-tile-tags'),chips=el('div','entity-chips'),tools=el('div','task-tile-tools');
  if(showProject&&!nested)for(const project of projects){const chip=projectChip(project);chip.title=project.name;chip.querySelector('.project-dot').style.background='currentColor';chips.append(chip);}
  // The project closes the facts row (2026-11-21), so the title reads from edge to edge.
@@ -3394,6 +3398,7 @@ function renderToday(attention,upcoming={}){
   ['Waiting for a decision',attention.groups.decisions||[],'',null],
   ['Checks due',attention.groups.checks||[],'',()=>openWorkView('followup')],
   ['Delegated work',groups.delegated.map(row=>task(row.item,row.reason,row.date)),'',()=>openWorkView('delegated')],
+  ['Ready to continue',groups.ready.map(item=>task(item,'Every task it waited for is finished',item.due_date)),'',null],
   ['Ready for review',groups.review.map(item=>task(item,'The work is delivered and waits for your check',item.due_date)),'',()=>openWorkView('review')],
   ['I promised to help',attention.groups.help||[],'',null],
  ];
@@ -5304,7 +5309,8 @@ function rowSignature(item,today,options,projects){
  const meetings=itemsData.meetings||{},index=hierarchyIndexFor(),parent=item.parent_task_id&&index.byId.get(item.parent_task_id),children=index.children.get(item.id)||[];
  return JSON.stringify([item,today,options,projects,(item.links||[]).map(link=>meetings[link.meeting_id]||null),itemSources(item),
   (item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)||null),taskCoAssignees(item),taskSelection.has(item.id),
-  parent?parent.text:null,children.length,children.filter(task=>AtlantaTasks.workflow(task)==='done').length]);
+  parent?parent.text:null,children.length,children.filter(task=>AtlantaTasks.workflow(task)==='done').length,
+  (item.depends_on||[]).map(id=>{const d=index.byId.get(id);return d?[d.text,AtlantaTasks.workflow(d)]:null;})]);
 }
 function cachedTaskRow(item,today,options,projects){
  const signature=rowSignature(item,today,options,projects),hit=rowCache.get(item.id);
@@ -5391,6 +5397,19 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const coField=el('div','assignee-field');coField.append(el('p','hint','The owner is accountable. The others share the task and its state.'),coBox);
  const section=(title,...nodes)=>{const box=el('details','task-section'),head=el('summary'),note=el('span','task-section-summary');head.append(el('span','task-section-title',title),note);box.append(head,...nodes);box.note=note;return box;};
  const peopleSection=section('Also working on it',coField),sourcesSection=section('Sources and GitHub'),historySection=el('section','task-history-panel');
+ // Waits for (2026-12-14): the person chooses the tasks this one needs first. The server refuses a cycle.
+ const waits=[...(item.depends_on||[])],tasksById=hierarchyIndexFor().byId,waitsList=el('div','task-waits-list'),waitsPick=el('select');waitsPick.setAttribute('aria-label','Add a task to wait for');
+ const neededBy=hierarchyTasks().filter(t=>(t.depends_on||[]).includes(item.id));
+ const waitsSection=section('Waits for',waitsList,waitsPick,...(neededBy.length?[el('p','hint task-needed-by','Needed by: '+neededBy.map(t=>t.text).join(' · '))]:[]));
+ const drawWaits=()=>{
+  waitsList.replaceChildren(...waits.map(id=>{const d=tasksById.get(id),row=el('div','task-waits-row'),done=d&&!AtlantaTasks.isOpen(d);
+   row.append(el('span',done?'done':'',(d?d.text:'A task that is not in the list')+(d?' · '+(AtlantaTasks.STATES[AtlantaTasks.workflow(d)]||''):'')),btn('quiet small-action','Remove',()=>{waits.splice(waits.indexOf(id),1);drawWaits();dirty();}));return row;}));
+  if(!waits.length)waitsList.append(el('p','hint','Nothing. Add a task that must finish first.'));
+  const choices=hierarchyTasks().filter(t=>t.id!==item.id&&!waits.includes(t.id)&&AtlantaTasks.isOpen(t)).sort((x,y)=>x.text.localeCompare(y.text));
+  waitsPick.replaceChildren(option('Add a task to wait for…',''),...choices.map(t=>option(t.text.slice(0,90),t.id)));waitsPick.hidden=!choices.length;
+  const open=waits.filter(id=>{const d=tasksById.get(id);return d&&AtlantaTasks.isOpen(d);}).length;waitsSection.note.textContent=waits.length?open+' of '+waits.length+' open':'';
+ };
+ waitsPick.onchange=()=>{if(waitsPick.value){waits.push(waitsPick.value);drawWaits();dirty();}};
  const sectionNotes=()=>{
   const names=coChecks.filter(c=>c.checked).map(c=>(state.people||[]).find(p=>p.id===c.value)?.name).filter(Boolean);
   peopleSection.note.textContent=names.join(', ');
@@ -5420,6 +5439,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   if(priority.value!==(item.priority||'normal'))changes.priority=priority.value;
   if(project.value!=='keep')changes.project_ids=project.value==='none'?[]:[project.value];
   if(milestone.value!==(item.milestone_id||''))changes.milestone_id=milestone.value||null;
+  if(JSON.stringify(waits)!==JSON.stringify(item.depends_on||[]))changes.depends_on=waits;
   if(update.value.trim())changes.update_note=update.value.trim();const reviewed=area.value!==item.text||details.value!==(item.details||'')||criterion.value!==(item.completion_criteria||'')||'owner_person_id' in changes||'assignee_person_ids' in changes||'due_date' in changes;
   // Only a pending review or a changed commitment confirms; a progress note or a state change does not.
   if(accept||item.legacy_unreviewed||item.acceptance_state!=='proposed'&&(['needs_review','edited'].includes(item.review_state)||reviewed))changes.acceptance_state='accepted';
@@ -5450,8 +5470,8 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const hierarchy=typeof taskHierarchySection==='function'?taskHierarchySection(item,itemsData,()=>editing,dialog):null,children=hierarchyTasks(itemsData).filter(t=>t.parent_task_id===item.id);
  const tabs=taskTabs([['details','Details',[describe,label('Expected result',criterion),progress,sourcesSection]],...(hierarchy?.childNodes.length?[['subtasks','Subtasks',[hierarchy]]]:[]),['history','History & activity',[historySection]]]);
  if(children.length)tabs.count('subtasks',children.filter(t=>AtlantaTasks.workflow(t)==='done').length+'/'+children.length);
- box.append(taskFormLayout([label('Title',area),tabs.bar,...tabs.panels],[core,el('p','hint','Assigning an owner is saved locally. Atlanta does not send a message or assume the person accepted.'),peopleSection]),footer);
- sectionNotes();
+ box.append(taskFormLayout([label('Title',area),tabs.bar,...tabs.panels],[core,el('p','hint','Assigning an owner is saved locally. Atlanta does not send a message or assume the person accepted.'),peopleSection]),footer);peopleSection.after(waitsSection);
+ sectionNotes();drawWaits();
  const sources=el('section','note-section');sources.append(el('h3','','Sources'),sourceChips(item,itemsData.meetings),evidenceBlock(item,itemsData.meetings));for(const edge of itemsData.graph?.relationships||[]){if(!['derives_from','implements'].includes(edge.kind)||edge.from_id!==item.id)continue;const origin=itemsData.items.find(q=>q.id===edge.to_id)||itemsData.derived_sources?.[edge.to_id];if(!origin||!['question','decision'].includes(origin.kind))continue;sources.append(btn('quiet small-action',(origin.kind==='decision'?'Decision: ':'Question: ')+origin.text,()=>perform(async()=>{if(!(await leaveEdits()))return;dialog.close();const createdFrom=(item.history||[]).find(event=>event.event==='created_from_decision'&&event.decision_id===origin.id);const meetingId=createdFrom?.meeting_id||origin.origin?.meeting_id||origin.links?.at(-1)?.meeting_id;if(meetingId&&itemsData.meetings[meetingId]){if(origin.kind==='decision')await openMeetingDecision(origin,meetingId);else await openMeetingQuestion(origin);}else{show('tasks');lastTasks='';await loadTasks();showWorkTab(origin.kind==='question'?'questions':'task');toast('The saved source is kept; its meeting is no longer available.');}})));}const from=el('select');from.setAttribute('aria-label','Evidence channel');from.append(option('Meeting / transcript','meeting'),option('Gmail','gmail'),option('Chat','chat'),option('GitHub','github'));const attach=btn('secondary','Link another source');attach.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before selecting another source.');taskEvidenceTarget={id:item.id,text:item.text};renderTaskEvidenceContext();dialog.close();if(from.value==='meeting')await openConversations();else{show('tasks');lastTasks='';await loadTasks();showWorkTab(from.value);}});sources.append(from,attach);sourcesSection.append(sources);
  const github=el('section','note-section'),createIssue=el('button','secondary','Create GitHub issue'),linkIssue=el('button','secondary','Link existing issue / PR');createIssue.type=linkIssue.type='button';createIssue.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before preparing an issue.');await openDraft({kind:'item',id:item.id},'issue');});linkIssue.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before linking an issue.');await openLink({kind:'item',id:item.id});});const linkedActions=githubActions({kind:'item',id:item.id});github.append(el('h3','','GitHub'));if(item.acceptance_state==='proposed')github.append(el('p','hint','Accept this task before creating or linking a GitHub issue.'));else github.append(createIssue,linkIssue,linkedActions);
  const destinations=[...new Set((item.effective_project_ids||[]).flatMap(key=>projectList().find(p=>p.id===key)?.repositories||[]))];if(destinations.length){const repository=el('select');repository.setAttribute('aria-label','Repository readiness');repository.append(...destinations.map(name=>option(name,name)));const readiness=btn('quiet','Check repository access'),result=el('p','hint','Read access and issue publication permissions are separate.');readiness.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits first.');readiness.disabled=true;try{const value=await api('/api/items/'+item.id+'/readiness',{repository:repository.value});if(dialog.open&&sequence===taskPanelSequence)result.textContent=value.repository+' · '+value.account+' · '+(value.archived?'Archived or disabled':!value.issues_enabled?'Issues disabled':value.message);}finally{readiness.disabled=false;}});github.append(repository,readiness,result);}sourcesSection.append(github);

@@ -4167,7 +4167,7 @@ async function draftIncrementReport(){
  const preview=await api('/api/increments/report/preview',{increment_id:incrementId});
  const where=preview.base_url?apiHost(preview.base_url):'OpenAI',cloud=!preview.base_url||remoteAPI(preview.base_url);
  const again=incrementReport?.report?' It replaces the saved draft and your edits to it.':'';
- const text='Draft the team report with '+preview.model+' at '+where+'? One request sends the facts below: the numbers, '+AtlantaUX.count(preview.signals,'problem signal')+' and their quotes with names ('+preview.characters.toLocaleString()+' characters)'+(cloud?' to this cloud service':'')+'. No transcript is sent. The draft stays on this Mac until you copy it.'+again;
+ const text='Draft the team report with '+preview.model+' at '+where+'? One request sends the facts below: the numbers, '+AtlantaUX.count(preview.signals,'problem signal')+', the work of '+AtlantaUX.count(preview.people,'person','people')+' and their quotes with names ('+preview.characters.toLocaleString()+' characters)'+(cloud?' to this cloud service':'')+'. No transcript is sent. The draft stays on this Mac until you copy it.'+again;
  if(!(await ask(text,{ok:'Draft report',cancel:'Cancel',danger:!!again})))return;
  incrementReportJob=await api('/api/increments/report/start',{increment_id:incrementId});renderIncrements();pollIncrementReport();
 }
@@ -4189,13 +4189,14 @@ function incrementSignal(row){
  meta.append(el('span','',AtlantaUX.count(row.dailies,'daily','dailies')+' · '+date(row.first)+(row.last!==row.first?' – '+date(row.last):'')));
  if(row.people.length)meta.append(el('span','',row.people.join(', ')));
  main.append(meta);
+ if(row.kind.includes('no_task'))main.append(btn('secondary small-action','Create task…',()=>perform(()=>openManualTask(null,{text:row.title,details:'Open in '+AtlantaUX.count(row.dailies,'daily','dailies')+' of the increment, '+date(row.first)+' – '+date(row.last)+'.'}))));
  const evidence=el('details','increment-evidence');evidence.append(el('summary','',AtlantaUX.count(row.mentions.length,'quote')));
  for(const mention of row.mentions)evidence.append(incrementMention(mention));
  main.append(evidence);card.append(main);return card;
 }
-function downloadIncrementReport(text){
+function downloadIncrementReport(text,version){
  const row=incrementList.increments.find(r=>r.id===incrementId),link=document.createElement('a');
- link.href=URL.createObjectURL(new Blob([text],{type:'text/markdown'}));link.download='increment-'+row.number+'-'+row.start+'.md';
+ link.href=URL.createObjectURL(new Blob([text],{type:'text/markdown'}));link.download='increment-'+row.number+'-'+row.start+(version?'-v'+version:'')+'.md';
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 function renderIncrementReport(panel){
@@ -4205,24 +4206,61 @@ function renderIncrementReport(panel){
  const n=f.numbers,p=f.previous?.numbers,metric=(value,label,key)=>{const box=el('div','metric');box.append(el('strong','',value==null?'—':String(value)),el('span','',label+(p&&p[key]!=null?' · before: '+p[key]:'')));return box;};
  const grid=el('div','metric-grid');grid.append(metric(n.dailies,'Dailies','dailies'),metric(n.done,'Done in the dailies','done'),metric(n.waiting,'Waiting or blocked','waiting'),metric(n.unplanned==null?null:n.unplanned+'%','Unplanned work','unplanned'));
  panel.append(el('h3','','The numbers'),grid);
+ if(f.last_time?.problems.length){
+  const last=el('div','increment-last');last.append(el('h3','','Last time'),el('p','hint','The problems of the final report of increment '+f.last_time.number+' (version '+f.last_time.version+', '+date(f.last_time.finalized_at)+'), checked against the signals of this increment.'));
+  for(const row of f.last_time.problems){const line=el('div','increment-last-row');line.append(el('span','increment-state '+(row.still?'state-waiting':'state-done'),row.still?'Still seen':'Not seen now'),el('span','',row.title));last.append(line);}
+  panel.append(last);
+ }
  panel.append(el('h3','','Where the work stops'),el('p','hint','Found by Atlanta from the read dailies and the tasks, without AI. Most dailies, days and people first. Check the quotes: speaker names of automatic transcripts are often mixed.'));
  const list=el('div','entity-list increment-signals');for(const row of f.problems)list.append(incrementSignal(row));
  if(!f.problems.length)list.append(el('p','hint','No work stops in this increment: nothing waits in several dailies.'));
  panel.append(list);
  const head=el('div','increment-report-head');head.append(el('h3','','Report for the team'));
+ const final=report?.status==='final';
  if(running)head.append(el('p','notice',incrementReportJob.status+'…'));
- else head.append(actionBtn(report?'secondary':'primary',report?'Draft again with AI…':'Draft the report with AI…',draftIncrementReport));
+ else if(!final)head.append(actionBtn(report?'secondary':'primary',report?'Draft again with AI…':'Draft the report with AI…',draftIncrementReport));
  panel.append(head);
- if(!report){panel.append(el('p','hint','The AI writes the text in Bulgarian from the facts above: what happened, what went well, up to three problems with a question for the team each, and the numbers. You edit it before you share it.'));return;}
- if(report.stale)panel.append(el('p','notice','The dailies changed after this draft. Draft again to use the new work, or keep your text.'));
+ if(!report){panel.append(el('p','hint','The AI writes the text in Bulgarian from the facts above: what happened, what went well, up to three problems with a question for the team each, a few lines for each person, and the numbers. You edit it before you share it.'));return;}
+ const version=report.versions.at(-1);
+ if(final)panel.append(el('p','notice','Final · version '+version.version+' · '+dateTime(version.finalized_at)+'. This is the text the team got. Make a new version to change it.'));
+ if(report.stale&&!final)panel.append(el('p','notice','The dailies changed after this draft. Draft again to use the new work, or keep your text.'));
  panel.append(el('p','hint','Drafted '+dateTime(report.created_at)+' with '+report.model+(report.edited_at?' · edited '+dateTime(report.edited_at):'')+'. Read it before you share it: it names people.'));
- const area=el('textarea','increment-report-text');area.value=report.text;area.setAttribute('aria-label','Report for the team');area.rows=24;
+ const area=el('textarea','increment-report-text');area.value=report.text;area.setAttribute('aria-label','Report for the team');area.rows=24;area.readOnly=final;
  area.oninput=()=>editorDirty.set('increment-report',area.value!==report.text);
+ const change=async(path,body)=>{Object.assign(report,await api('/api/increments/report/'+path,{increment_id:incrementId,revision:report.revision,...body}));editorDirty.clear('increment-report');renderIncrements();};
  const actions=el('div','work-actions');
- actions.append(actionBtn('primary','Save',async()=>{const saved=await api('/api/increments/report/save',{increment_id:incrementId,text:area.value,revision:report.revision});Object.assign(report,saved,{text:area.value});editorDirty.clear('increment-report');toast('Report saved');renderIncrements();}),
-  btn('secondary','Copy',()=>perform(async()=>{await copyText(area.value);toast('Copied · paste it into the email or the meeting notes');})),
-  btn('quiet','Download .md',()=>downloadIncrementReport(area.value)));
- panel.append(area,actions);
+ if(!final)actions.append(actionBtn('primary','Save',async()=>{await change('save',{text:area.value});toast('Report saved');}));
+ actions.append(btn('secondary','Copy',()=>perform(async()=>{await copyText(area.value);toast('Copied · paste it into the email or the meeting notes');})),
+  btn('quiet','Download .md',()=>downloadIncrementReport(area.value,final&&version.version)));
+ if(final)actions.append(actionBtn('secondary','New version',async()=>{await change('version',{});toast('A new version is a draft · edit it, then finalize it again');}));
+ else actions.append(actionBtn('secondary','Finalize…',async()=>{
+  if(editorDirty.keys().includes('increment-report'))throw new Error('Save your edits first.');
+  if(!(await ask('Finalize version '+(report.versions.length+1)+' of this report? It becomes the text the team got. The next increment checks whether its problems are still seen. You can make a new version later.',{ok:'Finalize',cancel:'Cancel'})))return;
+  await change('finalize',{});toast('Report finalized · version '+report.versions.length);}));
+ panel.append(area,actions,incrementPeople(report,final,change));
+}
+// Lines for each person (2026-12-14): "to improve" is for the 1:1 by default; only the manager's choice puts it in the team text.
+function incrementPeople(report,final,change){
+ const box=el('section','increment-people'),rows=report.draft.people||[];
+ box.append(el('h3','','For each person'),el('p','hint','Good lines are in the team text. To improve lines stay for the 1:1 until you share them. Choose any line for a person’s 1:1 in Team → Reviews → Private preparation context.'));
+ if(!rows.length){box.append(el('p','hint','The draft has no lines for a person.'));return box;}
+ const quotes=keys=>{const details=el('details','increment-evidence');details.append(el('summary','',AtlantaUX.count(keys.length,'quote')));for(const key of keys)if(report.evidence[key])details.append(incrementMention(report.evidence[key]));return details;};
+ for(const row of rows){
+  const card=el('article','entity-card increment-person-card'),main=el('div','entity-main');main.append(el('strong','entity-title',row.person));
+  for(const line of row.good){const item=el('div','increment-line');item.append(el('span','increment-state state-done','Good · team'),el('p','',line.text),quotes(line.evidence));main.append(item);}
+  for(const line of row.improve){
+   const item=el('div','increment-line'),team=line.share==='team';
+   item.append(el('span','increment-state '+(team?'state-started':'state-waiting'),team?'To improve · team':'To improve · 1:1 only'),el('p','',line.text),quotes(line.evidence));
+   if(!final)item.append(actionBtn('quiet small-action',team?'Keep for the 1:1':'Share with team',async()=>{
+    if(editorDirty.keys().includes('increment-report'))throw new Error('Save your edits first.');
+    if(!team&&!(await ask('Add this line for '+row.person+' to the team text? The whole team reads it. Talk with '+row.person+' first if it is new to them.',{ok:'Share with team',cancel:'Cancel'})))return;
+    await change('share',{line_id:line.id,share:team?'1:1':'team'});
+    if(team&&!report.removed)toast('The line was edited in the text. Remove it there yourself.');else toast(team?'The line is for the 1:1 only':'The line is in the team text');}));
+   main.append(item);
+  }
+  card.append(main);box.append(card);
+ }
+ return box;
 }
 function renderIncrements(){
  const panel=$('team-increments-panel'),rows=incrementList?.increments||[];panel.replaceChildren();

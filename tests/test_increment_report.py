@@ -154,6 +154,109 @@ class IncrementReportTests(unittest.TestCase):
                 target.close()
 
 
+class IncrementPeopleTests(IncrementReportTests):
+    """Lines for each person: "to improve" is 1:1-only until the manager shares it; finalize fixes a version (2026-12-14)."""
+    test_the_facts_find_stuck_work_without_a_task_the_person_the_team_waits_for_and_what_went_well = None
+    test_the_draft_keeps_only_known_signals_and_evidence_and_is_saved_as_markdown = None
+    test_the_person_edits_the_text_and_a_stale_revision_is_refused = None
+    test_an_empty_answer_saves_nothing = test_preview_sends_nothing_and_needs_read_dailies = None
+    test_a_later_increment_is_compared_with_the_previous_one = test_the_job_writes_the_report_in_the_background = None
+    test_backup_keeps_the_report_with_its_increments = None
+
+    def people_answer(self, increment_id=None):
+        data = increment_report.facts(self.service, increment_id or self.increment['id'])
+        increment_report.evidence_table(data)
+        rows = {row['name']: row for row in data['people']}
+        own = lambda name: [k for k, m in zip(rows[name]['evidence'], rows[name]['mentions']) if m['person'] == name]
+        answer = self.draft_answer(data)
+        answer['people'] = [
+            dict(person='Вера', good=[dict(text='Довърши сертификатите в PaperCut.', evidence=own('Вера')[:1])],
+                 improve=[dict(text='Кажи по-рано, когато Борис те чака.', evidence=rows['Вера']['evidence'][-1:])]),
+            dict(person='Борис', good=[dict(text='Чужд цитат', evidence=own('Вера')[:1])],
+                 improve=[dict(text='Поискай dev AWX средата по-рано.', evidence=own('Борис')[:1])]),
+            dict(person='Гошо', good=[dict(text='Непознат', evidence=own('Вера')[:1])], improve=[])]
+        return answer
+
+    def draft(self, increment_id=None):
+        return increment_report.generate(self.service, increment_id or self.increment['id'], lambda *a, **k: self.people_answer(increment_id))
+
+    def test_each_person_gets_lines_from_own_quotes_and_to_improve_stays_out_of_the_team_text(self):
+        data = increment_report.facts(self.service, self.increment['id'])
+        self.assertEqual([(r['name'], r['dailies'], r['waited_for']) for r in data['people']], [('Борис', 3, 0), ('Вера', 3, 3)])
+        calls = []
+        def complete(target, messages, schema, name, timeout, api_key):
+            calls.append(schema)
+            return self.people_answer()
+        report = increment_report.generate(self.service, self.increment['id'], complete)
+        self.assertEqual(calls[0]['properties']['people']['items']['properties']['person']['enum'], ['Борис', 'Вера'])
+        people = report['draft']['people']
+        self.assertEqual([(r['person'], len(r['good']), len(r['improve'])) for r in people], [('Борис', 0, 1), ('Вера', 1, 1)])
+        self.assertTrue(all(line['share'] == '1:1' and len(line['id']) == 12 for r in people for line in r['improve']))
+        text = report['text']
+        self.assertIn('## По хора\n\n### Вера\n- ✅ Довърши сертификатите в PaperCut.\n', text)
+        self.assertNotIn('🔧', text)
+        self.assertNotIn('### Борис', text)
+
+    def test_the_manager_shares_a_line_with_the_team_and_takes_it_back(self):
+        report = self.draft()
+        boris = report['draft']['people'][0]['improve'][0]
+        shared = increment_report.share(self.service, dict(increment_id=self.increment['id'], revision=1, line_id=boris['id'], share='team'))
+        self.assertIn('## По хора\n\n### Вера\n- ✅ Довърши сертификатите в PaperCut.\n\n### Борис\n- 🔧 Поискай dev AWX средата по-рано.\n', shared['text'])
+        vera = report['draft']['people'][1]['improve'][0]
+        shared = increment_report.share(self.service, dict(increment_id=self.increment['id'], revision=2, line_id=vera['id'], share='team'))
+        self.assertIn('### Вера\n- ✅ Довърши сертификатите в PaperCut.\n- 🔧 Кажи по-рано, когато Борис те чака.\n', shared['text'])
+        back = increment_report.share(self.service, dict(increment_id=self.increment['id'], revision=3, line_id=vera['id'], share='1:1'))
+        self.assertTrue(back['removed'])
+        self.assertNotIn('Кажи по-рано', back['text'])
+        edited = back['text'].replace('Поискай dev AWX', 'Поискай навреме dev AWX')
+        increment_report.save(self.service, dict(increment_id=self.increment['id'], revision=4, text=edited))
+        kept = increment_report.share(self.service, dict(increment_id=self.increment['id'], revision=5, line_id=boris['id'], share='1:1'))
+        self.assertFalse(kept['removed'], 'an edited line is left for the manager to remove')
+        self.assertEqual(kept['draft']['people'][0]['improve'][0]['share'], '1:1')
+        with self.assertRaisesRegex(ValueError, 'no longer in the report'):
+            increment_report.share(self.service, dict(increment_id=self.increment['id'], revision=6, line_id='x', share='team'))
+
+    def test_a_final_report_changes_only_in_a_new_version(self):
+        self.draft()
+        final = increment_report.finalize(self.service, dict(increment_id=self.increment['id'], revision=1))
+        self.assertEqual((final['status'], final['versions'][0]['version'], final['versions'][0]['problems'][0]['title']), ('final', 1, 'PacketFence чака'))
+        for change in (lambda: increment_report.save(self.service, dict(increment_id=self.increment['id'], revision=2, text='x')),
+                       lambda: increment_report.finalize(self.service, dict(increment_id=self.increment['id'], revision=2)),
+                       lambda: self.draft(), lambda: self.service.increment_report_job.start(dict(increment_id=self.increment['id']))):
+            with self.assertRaisesRegex(ValueError, 'final'):
+                change()
+        draft = increment_report.new_version(self.service, dict(increment_id=self.increment['id'], revision=2))
+        self.assertEqual(draft['status'], 'draft')
+        increment_report.save(self.service, dict(increment_id=self.increment['id'], revision=3, text='# Втора\n'))
+        again = increment_report.finalize(self.service, dict(increment_id=self.increment['id'], revision=4))
+        self.assertEqual([v['text'][:8] for v in again['versions']], [final['versions'][0]['text'][:8], '# Втора\n'])
+
+    def test_the_next_increment_shows_whether_the_last_problems_are_still_seen(self):
+        self.draft()
+        increment_report.finalize(self.service, dict(increment_id=self.increment['id'], revision=1))
+        later = increments.create(self.service, dict(start='2026-11-06'))['increments'][1]
+        for day in ('2026-11-06', '2026-11-07', '2026-11-08'):
+            increments.extract(self.service, self.daily(day), self.complete(day_answer('continues')))
+        last = increment_report.facts(self.service, later['id'])['last_time']
+        self.assertEqual((last['number'], last['version']), (1, 1))
+        self.assertEqual([(p['title'], p['still']) for p in last['problems']], [('PacketFence чака', True)])
+        report = self.draft(later['id'])
+        self.assertIn('## Миналия път\n\nПроблемите от отчета за инкремент 1:\n\n- PacketFence чака — още се вижда\n', report['text'])
+
+    def test_person_lines_can_be_chosen_for_the_1_1_inside_its_period(self):
+        import datetime as dt
+        from app.team_facts import TZ
+        self.draft()
+        rows = increment_report.person_candidates(self.service, {'вера'}, dt.datetime(2026, 11, 1, tzinfo=TZ), dt.datetime(2026, 12, 1, tzinfo=TZ))
+        self.assertEqual(sorted(r['category'] for r in rows), ['increment_good', 'increment_improve'])
+        good = next(r for r in rows if r['category'] == 'increment_good')
+        self.assertEqual(good['text'], 'Инкремент 1 · добро: Довърши сертификатите в PaperCut.')
+        self.assertEqual(good['quote'], 'Сертификатите в PaperCut са готови')
+        self.assertEqual(len(good['id']), 24)
+        self.assertEqual(increment_report.person_candidates(self.service, {'вера'}, dt.datetime(2026, 12, 1, tzinfo=TZ),
+                                                            dt.datetime(2027, 1, 1, tzinfo=TZ)), [])
+
+
 class IncrementReportHTTPTests(unittest.TestCase):
     from tests.test_http import HTTPTests as _HTTP
     setUp, tearDown, request = _HTTP.setUp, _HTTP.tearDown, _HTTP.request
@@ -168,6 +271,10 @@ class IncrementReportHTTPTests(unittest.TestCase):
         self.assertIn(b'Read the dailies', body)
         status, body, _ = self.request('/api/increments/report/save', dict(increment_id=created['id'], text='x', revision=0))
         self.assertEqual(status, 400)
+        for action in ('share', 'finalize', 'version'):
+            status, body, _ = self.request('/api/increments/report/' + action, dict(increment_id=created['id'], revision=0, share='team'))
+            self.assertEqual((action, status), (action, 400))
+            self.assertIn(b'Draft the report first', body)
         status, body, _ = self.request('/api/increments/report/status?job=x')
         self.assertEqual(status, 400)
 

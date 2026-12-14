@@ -47,6 +47,8 @@ def candidates(service, review: dict) -> list[dict]:
                          transcript=saved['transcript'])
             entry['id'] = hashlib.sha256(json.dumps(entry, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:24]
             rows.append(entry)
+    from .increment_report import person_candidates
+    rows += person_candidates(service, names, start, end)
     return sorted(rows, key=lambda r: (r['occurred_at'], r['timestamp']), reverse=True)[:200]
 
 

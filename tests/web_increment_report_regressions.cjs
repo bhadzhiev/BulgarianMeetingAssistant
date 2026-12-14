@@ -16,7 +16,8 @@ console.log('Increment report consent PASS: preview, names and replace warning b
 // The signals come from code and keep their quotes; the text is edited, saved with its revision, copied or downloaded.
 const view=slice('function renderIncrementReport(','function renderIncrements(');
 assert.match(view,/Found by Atlanta from the read dailies and the tasks, without AI\./);
-assert.match(view,/\/api\/increments\/report\/save',\{increment_id:incrementId,text:area\.value,revision:report\.revision\}/);
+assert.match(view,/api\('\/api\/increments\/report\/'\+path,\{increment_id:incrementId,revision:report\.revision,\.\.\.body\}\)/);
+assert.match(view,/await change\('save',\{text:area\.value\}\)/);
 assert.match(view,/Read it before you share it: it names people\./);
 assert.match(view,/btn\('secondary','Copy'/);
 assert.match(view,/btn\('quiet','Download \.md'/);
@@ -26,3 +27,19 @@ assert.match(slice('function incrementSignal(','function downloadIncrementReport
 assert.equal((app.match(/editorDirty\.keys\(\)\.includes\('increment-report'\)&&!\(await ask\('Leave the report without saving your edits\?'/g)||[]).length,2);
 assert.match(css,/\.increment-report-text\{width:100%;min-height:420px;/);
 console.log('Increment report edit PASS: code signals with quotes, save with revision, copy, download, dirty guard.');
+// Lines for each person: "to improve" is 1:1-only until the manager shares it, after a warning (2026-12-14).
+const people=slice('function incrementPeople(','function renderIncrements(');
+assert.match(people,/team\?'To improve · team':'To improve · 1:1 only'/);
+assert.match(people,/The whole team reads it\. Talk with '\+row\.person\+' first if it is new to them\./);
+assert.ok(people.indexOf('await ask(')<people.indexOf("await change('share'"),'confirm before sharing');
+assert.match(people,/if\(!final\)item\.append/);
+assert.match(people,/Choose any line for a person’s 1:1 in Team → Reviews → Private preparation context\./);
+console.log('Increment report people PASS: 1:1-only default, confirmed sharing, no change when final.');
+// Finalize fixes a version; a final report is read-only until a new version; the next increment shows last time.
+assert.match(view,/area\.readOnly=final;/);
+assert.match(view,/if\(!final\)actions\.append\(actionBtn\('primary','Save'/);
+assert.match(view,/It becomes the text the team got\. The next increment checks whether its problems are still seen\./);
+assert.match(view,/if\(final\)actions\.append\(actionBtn\('secondary','New version'/);
+assert.match(view,/row\.still\?'Still seen':'Not seen now'/);
+assert.match(slice('function incrementSignal(','function downloadIncrementReport('),/if\(row\.kind\.includes\('no_task'\)\)main\.append\(btn\('secondary small-action','Create task…',\(\)=>perform\(\(\)=>openManualTask\(null,\{text:row\.title/);
+console.log('Increment report versions PASS: finalize, read-only final, new version, last time, create task.');

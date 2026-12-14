@@ -1709,7 +1709,13 @@ function sourceLabel(source){return source.remote?.authority==='github_code'?sou
 function itemProviders(item){return new Set([...(item.created_by==='user'?['manual']:[]),...(item.links.length?['meeting']:[]),...itemSources(item).map(s=>s.provider)]);}
 function sourceChips(item,meetings,{withMeetings=true}={}){const box=withMeetings?meetingChips(item,meetings):el('div','item-meetings');for(const source of itemSources(item))box.append(originChip(source.provider,sourceLabel(source),()=>openSource(source)));return box;}
 function historyBlock(item,meetings) {
- const box=el('details','item-history'), list=el('ol'); box.append(el('summary','','History · '+item.history.length));
+ const box=el('details','item-history'), list=el('ol');
+ // A light list row has no history (2026-12-14): the block reads the full item when the person opens it.
+ if(!item.history){const summary=el('summary','','History');box.append(summary);
+  box.addEventListener('toggle',()=>{if(!box.open||box.dataset.loaded)return;box.dataset.loaded='1';
+   api('/api/items/'+item.id).then(full=>{const filled=historyBlock(full.item,meetings);summary.textContent=filled.firstChild.textContent;box.append(filled.lastChild);}).catch(problem=>{box.dataset.loaded='';error(problem.message);});});
+  return box;}
+ box.append(el('summary','','History · '+item.history.length));
  // The same event right after itself (for example a confirmation that was repeated) shows once, with how many times.
  const events=[];for(const event of [...item.history].reverse()){const last=events.at(-1);
   if(last&&last.event===event.event&&last.meeting_id===event.meeting_id&&last.by===event.by&&!Object.keys(event.changes||{}).length&&!Object.keys(last.changes||{}).length&&!event.text&&!last.text){last.times=(last.times||1)+1;continue;}

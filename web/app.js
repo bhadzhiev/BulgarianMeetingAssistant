@@ -5422,7 +5422,7 @@ function emailMark(item){
  const sent=item.email_sent!==undefined?item.email_sent:(item.history||[]).findLast(event=>event.event==='email_sent'&&event.email);
  const draft=item.email_draft;if(!sent&&!draft)return null;
  const mark=el('span','email-mark task-link-icon');
- const recipients=(sent?.email||draft).to||[];
+ const recipients=(sent?.email||draft||{}).to||[];
  mark.title=(sent?'Email sent from Atlanta · '+dateTime(sent.at):'Email draft saved in Gmail · '+dateTime(draft.saved_at))+(recipients.length?' · to '+recipients.join(', '):'');
  mark.setAttribute('aria-label',mark.title);mark.append(icon('mail'));return mark;
 }

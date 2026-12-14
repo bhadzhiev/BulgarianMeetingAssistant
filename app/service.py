@@ -59,7 +59,7 @@ DEFAULTS = dict(transcription='local', local_model='large-v3-turbo', cloud_model
                 local_ai_base_url=DEFAULT_BASE_URL, local_ai_model=DEFAULT_MODEL, local_ai_format='json_schema', local_ai_max_tokens=4096, local_ai_reasoning='default', local_ai_context=DEFAULT_CONTEXT, local_ai_temperature='zero', task_matching_target='', auto_process=True, live_transcription=True,
                 whisper_vad=True, whisper_vocabulary='', audio_preparation='off',
                 diarization_enabled=True, auto_title=True, meeting_task_ai=False, title_provider='local', title_model='gpt-4.1-mini',
-                calendar_enabled=False, calendar_id='', calendar_name='', calendar_account='',
+                calendar_enabled=False, calendar_id='', calendar_name='', calendar_account='', calendar_upcoming=True,
                 # The name of the person who runs Atlanta, as a speaker: the team analysis coaches this person (2026-11-13).
                 self_name='')
 
@@ -255,7 +255,7 @@ class MeetingService:
         if values['transcription'] == 'mai':
             from .mai_transcribe import keyterms as mai_keyterms
             mai_keyterms(vocabulary)
-        for field in ['auto_process', 'live_transcription', 'whisper_vad', 'diarization_enabled', 'auto_title', 'meeting_task_ai', 'calendar_enabled']:
+        for field in ['auto_process', 'live_transcription', 'whisper_vad', 'diarization_enabled', 'auto_title', 'meeting_task_ai', 'calendar_enabled', 'calendar_upcoming']:
             if type(values[field]) is not bool:
                 raise ValueError(f'{field} must be true or false')
         if values['title_provider'] not in {'local','openai'}:
@@ -3094,6 +3094,30 @@ class MeetingService:
         with self.lock, self.items.lock:
             self._refresh_items()
             return [dict(item) for item in self.items.items.values() if item['kind'] == 'task']
+
+    UPCOMING_SECONDS = 300
+
+    def upcoming_meetings(self, refresh=False):
+        """The meetings from now to the end of tomorrow, from the primary Google calendar (Today, 2026-12-14).
+        Read on request, kept 5 minutes in memory, never saved, never sent to AI."""
+        if not self.settings.get('calendar_upcoming', True):
+            return dict(enabled=False, connected=False, events=[], error=None)
+        status = self.google.status()
+        connected = bool(status.get('connected')) and status.get('capabilities', {}).get('calendar', True)
+        if not connected:
+            return dict(enabled=True, connected=False, events=[], error=None)
+        cached = getattr(self, '_upcoming', None)
+        if cached and not refresh and time.monotonic() - cached[0] < self.UPCOMING_SECONDS and cached[1] == status.get('account'):
+            return cached[2]
+        now = dt.datetime.now().astimezone()
+        end = (now + dt.timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
+        try:
+            events = self.google.upcoming(now.isoformat(), end.isoformat())
+            result = dict(enabled=True, connected=True, events=events, error=None)
+        except CalendarError as exc:
+            return dict(enabled=True, connected=True, events=[], error=str(exc))
+        self._upcoming = (time.monotonic(), status.get('account'), result)
+        return result
 
     def task_summary(self):
         today = dt.date.today().isoformat()

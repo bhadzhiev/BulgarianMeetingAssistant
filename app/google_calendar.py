@@ -462,6 +462,19 @@ class GoogleCalendar:
             self.last_error = warning
             return self.status()
 
+    def upcoming(self, time_min: str, time_max: str):
+        """The meetings of the primary calendar between two times, for Today (2026-12-14). The Calendar permission
+        that writes meeting events also reads them; nothing new is asked. The rows stay on this Mac."""
+        with self.lock:
+            if not set(SCOPES).issubset(self._scopes()):
+                raise CalendarError('Connect Calendar permission in Settings first.')
+            token = self._access()
+            query = dict(timeMin=time_min, timeMax=time_max, singleEvents='true', orderBy='startTime', maxResults=50,
+                         fields='items(id,status,summary,start,end,attendees(self,resource,responseStatus),hangoutLink,'
+                                'conferenceData(entryPoints(entryPointType)),extendedProperties)')
+            result = self.request(API_URL+'/calendars/primary/events?'+urllib.parse.urlencode(query), token=token)
+            return upcoming_rows(result.get('items') or [])
+
     def upsert(self, calendar_id: str, meeting: dict, link: str, event_id: str, expected_account=None):
         with self.lock:
             if expected_account is not None and self._load().get('account_id') != expected_account:
@@ -498,6 +511,29 @@ class GoogleCalendar:
                 if getattr(exc,'status',None) in {404,410}:
                     return False
                 raise
+
+
+def upcoming_rows(items):
+    """A meeting is an event with at least one other person. Declined, cancelled and all-day events are not meetings,
+    and the events that this app wrote for its own recordings are not upcoming meetings. Only the title, the times,
+    the number of people and whether it is online are kept: no emails and no description."""
+    rows = []
+    for item in items:
+        if not isinstance(item, dict) or item.get('status') == 'cancelled':
+            continue
+        if (item.get('extendedProperties') or {}).get('private', {}).get('meetingAssistantId'):
+            continue
+        start, end = (item.get('start') or {}).get('dateTime'), (item.get('end') or {}).get('dateTime')
+        if not isinstance(start, str) or not isinstance(end, str):
+            continue
+        people = [a for a in item.get('attendees') or [] if isinstance(a, dict) and not a.get('resource')]
+        me = next((a for a in people if a.get('self')), None)
+        if (me or {}).get('responseStatus') == 'declined' or not any(not a.get('self') for a in people):
+            continue
+        online = bool(item.get('hangoutLink')) or any(p.get('entryPointType') == 'video' for p in (item.get('conferenceData') or {}).get('entryPoints') or [])
+        rows.append(dict(id=str(item.get('id', ''))[:1024], title=(item.get('summary') or '').strip()[:300] or '(No title)', start=start, end=end,
+                         people=len(people), online=online, response=(me or {}).get('responseStatus')))
+    return rows
 
 
 def event_payload(meeting: dict, link: str):

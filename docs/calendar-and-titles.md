@@ -81,3 +81,20 @@ Google OAuth, token refresh, event writes, conflict handling, account changes, A
 and browser deep links are tested with isolated fakes. The production connection and
 macOS Keychain prompts require your actual client JSON, Google sign-in, and chosen calendar;
 no live event creation has been verified as part of this setup.
+
+## Upcoming meetings in Today
+
+Today shows your meetings from now to the end of tomorrow (2026-12-14). Atlanta reads them
+from your primary Google calendar with the Calendar permission that it already has. It asks
+for no new permission.
+
+- A meeting is an event with at least one other person. Declined, cancelled and all-day
+  events do not show. The events that Atlanta wrote for its own recordings do not show.
+- Atlanta keeps only the title, the start and end time, the number of people, whether the
+  meeting is online, and your answer. It keeps no email addresses and no description.
+- The read happens when Today opens. Atlanta keeps the result in memory for 5 minutes and
+  never saves it. **Refresh** reads again. Nothing goes to AI.
+- **Record** opens New meeting with the title of the event.
+- To turn the section off, clear **Show my upcoming meetings in Today** in Settings →
+  Google. When the calendar cannot be read, Today shows the error in the section and
+  the other sections still show.

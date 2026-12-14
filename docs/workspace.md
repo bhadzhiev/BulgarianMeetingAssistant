@@ -31,6 +31,22 @@ Archive/Restore retains assignments and maps project IDs to restored projects.
 Projects now also link transcript excerpts and cached Gmail/Chat conversations directly, without requiring a WorkItem.
 
 
+### Project owner and dates
+
+The project overview has **Owner and dates** (2026-12-15). Choose the owner from People, and
+set an optional start date and target date; the start cannot be after the target. **Save
+details** stores them in `projects.json`. The project card shows the owner and the target date.
+
+Atlanta compares the dates with the open work by code and shows the result next to the title:
+
+- **Late**: the target date passed and open tasks remain.
+- **At risk**: an open task is due after the target date, or an open milestone targets after it.
+- **Planned**: a date is set and nothing above applies.
+
+The notes under the fields say how many days are left, or how long ago the target passed, and
+name each task count or milestone that does not fit. Deleting a person removes them as the
+owner and keeps the dates. A restored project keeps its owner and dates.
+
 ### Project milestones
 
 A milestone is a named target in a project, with an optional target date (2026-12-14). Add it

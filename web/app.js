@@ -4018,6 +4018,19 @@ function repositoryEditor(project,{open=false,onSaved=null}={}){
  linkButton.onclick=()=>{selection.hidden=manual.hidden=save.hidden=edits.hidden=refresh.hidden=status.hidden=box.children[9].hidden=false;if(!opened){opened=true;catalog();}search.focus();};
  draw();changed();if(open)linkButton.click();return box;
 }
+// Project owner and dates (2026-12-15): the person chooses them; code compares the dates with the open work.
+const PROJECT_SCHEDULE={late:['danger','Late'],at_risk:['warn','At risk'],set:['ok','Planned']};
+function projectDetails(project){
+ const box=el('form','project-details'),owner=el('select'),start=el('input'),target=el('input'),save=el('button','primary small-action','Save details');
+ owner.setAttribute('aria-label','Project owner');owner.append(option('No owner',''),...personOptions(state.people||[]));owner.value=project.owner_person_id||'';
+ start.type=target.type='date';start.value=project.start_date||'';target.value=project.target_date||'';start.setAttribute('aria-label','Start date');target.setAttribute('aria-label','Target date');save.type='submit';
+ const head=el('div','milestone-top');head.append(el('h3','','Owner and dates'));const [tone,label]=PROJECT_SCHEDULE[project.schedule?.state]||[];if(label)head.append(statusBadge({tone,label}));
+ const fields=el('div','project-details-fields');fields.append(fieldLabel('Owner',owner),fieldLabel('Start',start),fieldLabel('Target',target),save);
+ box.append(head,fields);if(project.schedule?.notes?.length)box.append(el('p','hint project-schedule',project.schedule.notes.join(' · ')));
+ box.onsubmit=event=>{event.preventDefault();perform(async()=>{if(!validDates(box))return;state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'details',value:{owner_person_id:owner.value||null,start_date:start.value||null,target_date:target.value||null}})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project details saved');});};
+ return box;
+}
+function fieldLabel(text,control){const node=el('label','',text);node.append(control);return node;}
 // Milestones (2026-12-14): the person names them and links tasks; the state and its reasons come from code.
 const MILESTONE_STATES={reached:['ok','Reached'],late:['danger','Late'],at_risk:['warn','At risk'],on_track:['ok','On track'],no_tasks:['muted','No tasks']};
 async function changeMilestone(body){state.projects=(await api('/api/projects/milestone',body)).projects;lastProjects='';syncProjects();await loadWorkspace();}
@@ -4060,7 +4073,8 @@ function renderWorkspace(){
   const toggle=btn('secondary small-action',showArchivedProjects?'Show active projects':'Show archived projects');
   toggle.onclick=()=>{showArchivedProjects=!showArchivedProjects;renderWorkspace();};cards.append(toggle);
  }
- for(const project of data.projects.filter(p=>!!p.archived===showArchivedProjects)){const b=el('button','project-card'+(data.project_id===project.id?' selected':''));const head=el('div','project-card-head');head.append(projectDot(project),el('strong','',project.name));const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));if(project.color){b.classList.add('has-project-line');b.style.setProperty('--project-color',project.color);}b.append(head,el('span','hint',counts.join(' · ')||'No meetings or work yet'));b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value=project.id;await loadWorkspace();});cards.append(b);}
+ for(const project of data.projects.filter(p=>!!p.archived===showArchivedProjects)){const b=el('button','project-card'+(data.project_id===project.id?' selected':''));const head=el('div','project-card-head');head.append(projectDot(project),el('strong','',project.name));const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));if(project.color){b.classList.add('has-project-line');b.style.setProperty('--project-color',project.color);}b.append(head,el('span','hint',counts.join(' · ')||'No meetings or work yet'));
+  const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,plan=[owner&&'Owner '+owner,project.target_date&&'Target '+date(project.target_date)].filter(Boolean);if(plan.length)b.append(el('span','hint project-card-plan',plan.join(' · ')));b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value=project.id;await loadWorkspace();});cards.append(b);}
  const activeSection=['task','decision','question'].includes(workspaceSection)?'work':workspaceSection;
  for(const b of $('workspace-tabs').querySelectorAll('button')){const on=b.dataset.section===activeSection;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));const count=b.dataset.section==='meetings'?data.meetings.length:b.dataset.section==='work'?data.items.length:b.dataset.section==='conversations'?(data.conversations||[]).length:0;const title={overview:'Overview',work:'Work',meetings:'Meetings',timeline:'Timeline',conversations:'Conversations'}[b.dataset.section];b.textContent=title+(count?' · '+count:'');}
  const extraSection={sources:'Sources'}[activeSection];$('workspace-more-label').textContent='...';$('workspace-more-label').setAttribute('aria-label','More project sections'+(extraSection?' · '+extraSection+' selected':''));$('workspace-more-label').title='More project sections'+(extraSection?' · '+extraSection+' selected':'');$('workspace-more-label').classList.toggle('selected',!!extraSection);
@@ -4087,7 +4101,7 @@ function renderWorkspace(){
    lastProjects='';syncProjects();await loadWorkspace();toast(current.archived?'Project restored':'Project archived');
   }));
   box.append(el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects. Source states and saved quotes remain unchanged.'));
-  if(current&&current.id!=='__none__')box.append(milestoneBlock(current));
+  if(current&&current.id!=='__none__')box.append(projectDetails(current),milestoneBlock(current));
   if(current&&current.id!=='__none__')box.append(repositoryEditor(current));else{const repositories=el('section','project-repos');repositories.append(el('h3','','Repositories'),el('p','hint','Choose a project above to view and link its repositories.'));box.append(repositories);}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?i.status==='open':i.status==='accepted'));

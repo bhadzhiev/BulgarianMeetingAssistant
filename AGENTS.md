@@ -17,7 +17,7 @@ backend into `/Applications/Atlanta.app`.
 ```sh
 .venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 151 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 152 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -44,7 +44,7 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 
 - `app/` — backend package. Entry: `desktop_app.py` (server + browser UI). Key modules:
   `service.py` (HTTP API surface, item_list, task matching orchestration), `items.py`
-  (Registry: tasks/decisions/questions, text-similarity candidate matching), `milestones.py` (project milestones: the state and its reasons by code), `workload.py` (the open tasks of each team member, counted by code), `weekly_review.py` (the facts of a week by code and the person's priorities), `increments.py` (team increments:
+  (Registry: tasks/decisions/questions, text-similarity candidate matching), `milestones.py` (project milestones and the project schedule: the state and its reasons by code), `workload.py` (the open tasks of each team member, counted by code), `weekly_review.py` (the facts of a week by code and the person's priorities), `increments.py` (team increments:
   the work of each daily read from its transcript, grouped across dailies), `increment_report.py` (the report of an
   increment to the team: problem signals by code, one AI draft that cites them, the person's edit), `work_graph.py`
   (source-backed proposals: accept/link/dismiss/snooze, meeting matches, supersede),

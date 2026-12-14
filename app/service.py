@@ -1662,7 +1662,7 @@ class MeetingService:
 
     def change_scope(self, kind, entry_id, action, name=None, value=None):
         """Update project and series metadata or remove a project or series."""
-        if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'archive', 'restore'} or action == 'type' and kind != 'series' or action in {'color', 'goal', 'archive', 'restore'} and kind != 'projects':
+        if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore'} or action == 'type' and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore'} and kind != 'projects':
             raise ValueError('Invalid change')
         with self.lock, self.projects.lock:
             if action == 'type':
@@ -1672,6 +1672,13 @@ class MeetingService:
                 self.projects.set_color(entry_id, value)
             elif action == 'goal':
                 self.projects.set_goal(entry_id, value)
+            elif action == 'details':
+                if not isinstance(value, dict):
+                    raise ValueError('Invalid project details')
+                owner = value.get('owner_person_id') or None
+                if owner and not self.people.get(owner):
+                    raise ValueError('This person no longer exists. Reload and try again.')
+                self.projects.set_details(entry_id, owner, value.get('start_date') or None, value.get('target_date') or None)
             elif action in {'archive', 'restore'}:
                 self.projects.set_archived(entry_id, action == 'archive')
             elif action == 'rename':
@@ -1961,7 +1968,14 @@ class MeetingService:
         if isinstance(person_id, str) and re.fullmatch(r'[a-f0-9]{12}', person_id) and self.team_reviews.list(person_id):
             raise ValueError('This person has 1:1 reviews. Delete them in Team → Reviews first, or keep the person.')
         self.people.delete(person_id, revision)
-        return dict(people=self.people.list(), speakers=self.library.speakers())
+        # A deleted person no longer owns a project; the project keeps its other details.
+        with self.projects.lock:
+            owned = [p for p in self.projects.data['projects'] if p.get('owner_person_id') == person_id]
+            for project in owned:
+                self.projects.set_details(project['id'], None, project.get('start_date'), project.get('target_date'))
+            if owned:
+                self.projects.save()
+        return dict(people=self.people.list(), speakers=self.library.speakers(), projects=self.projects.data)
 
     def github_user(self, login):
         """The stable GitHub ID of a username, so a later rename keeps the same person."""
@@ -2207,7 +2221,7 @@ class MeetingService:
             all_meetings = self.library.list()
             meetings = [m for m in all_meetings if includes([m['project_id']] if m.get('project_id') else [], project_id)]
             rows = [i for i in data['items'] if includes(i['effective_project_ids'], project_id)]
-            from .milestones import status as milestone_status
+            from .milestones import schedule as project_schedule, status as milestone_status
             today = self.task_summary()['today']
             cards = []
             for p in [dict(id='__none__', name='Unassigned'), *projects]:
@@ -2217,7 +2231,8 @@ class MeetingService:
                     repository_projects={r:[q['name'] for q in projects if any(v.casefold()==r.casefold() for v in q.get('repositories',[]))] for r in p.get('repositories',[])},
                     open_tasks=sum(i['kind']=='task' and i['status']=='open' and i.get('workflow_state')!='cancelled' and i.get('acceptance_state')!='proposed' and not i.get('dismissed') for i in items_here),
                     open_questions=sum(i['kind']=='question' and i['status']=='open' for i in items_here),
-                    milestones=[milestone_status(m, items_here, today) for m in p.get('milestones') or []]))
+                    milestones=(rows_here := [milestone_status(m, items_here, today) for m in p.get('milestones') or []]),
+                    schedule=project_schedule(p, items_here, rows_here, today)))
             return dict(project_id=project_id, projects=cards, meetings=meetings, items=rows, graph=data['graph'], conversations=self.conversations.attachments(project_id), timeline=self.conversations.timeline(project_id, rows, meetings))
 
     def prepare(self, project_id=None, series_id=None, meeting_type=None):

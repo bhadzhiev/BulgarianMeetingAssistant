@@ -30,6 +30,17 @@ def _color(value) -> str | None:
 GOAL_LIMIT = 500
 
 
+def _details(owner, start, target):
+    """The owner and the dates of a project (2026-12-15). Each one is optional; the start is not after the target."""
+    from .milestones import _date
+    if owner is not None and not (isinstance(owner, str) and re.fullmatch(r'[a-f0-9]{12}', owner)):
+        raise ValueError('Choose a person as the project owner')
+    start, target = _date(start), _date(target)
+    if start and target and start > target:
+        raise ValueError('The start date is after the target date')
+    return owner, start, target
+
+
 def _goal(value) -> str | None:
     """The goal of a project: free text (newlines allowed), empty or None means no goal (2026-11-13)."""
     if value is None:
@@ -68,6 +79,9 @@ class Projects(SafeJSON):
                 if kind=='projects' and 'milestones' in entry:
                     from .milestones import validate
                     validate(entry['milestones'])
+                if kind=='projects' and any(k in entry for k in ('owner_person_id','start_date','target_date')):
+                    try:_details(entry.get('owner_person_id'),entry.get('start_date'),entry.get('target_date'))
+                    except ValueError:raise ValueError('Invalid project owner or dates')
                 if kind=='series':
                     if 'daily_agenda' in entry:
                         from .daily import validate_agenda
@@ -165,6 +179,18 @@ class Projects(SafeJSON):
             project['goal'] = goal
         else:
             project.pop('goal', None)
+
+    def set_details(self, project_id, owner, start, target) -> None:
+        """The owner and the start and target dates of a project. None clears each one."""
+        self.guard_write()
+        project = self.get('projects', project_id)
+        if not project:
+            raise ValueError('This project no longer exists. Reload and try again.')
+        for name, value in zip(('owner_person_id', 'start_date', 'target_date'), _details(owner, start, target)):
+            if value:
+                project[name] = value
+            else:
+                project.pop(name, None)
 
     def set_color(self, project_id, color) -> None:
         """The color of a project, shown next to its name. Empty or None clears it."""
@@ -280,6 +306,12 @@ class Projects(SafeJSON):
                         goal = None
                     if goal:
                         added['goal'] = goal
+                if kind == 'projects':
+                    try:
+                        details = _details(entry.get('owner_person_id'), entry.get('start_date'), entry.get('target_date'))
+                    except ValueError:
+                        details = (None, None, None)
+                    added.update({k: v for k, v in zip(('owner_person_id', 'start_date', 'target_date'), details) if v})
                 if kind == 'projects' and entry.get('milestones'):
                     # A restored project keeps its milestones and their IDs, so its tasks stay linked.
                     from .milestones import validate

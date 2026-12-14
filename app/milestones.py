@@ -105,3 +105,30 @@ def status(milestone: dict, tasks: list[dict], today: str) -> dict:
         if not open_:
             reasons.append('mark it reached when the result is checked')
     return dict(milestone, state=state, reasons=reasons, total=len(linked), done=len(done), open=len(open_), blocked=blocked, late=late)
+
+
+def schedule(project: dict, tasks: list[dict], milestones: list[dict], today: str) -> dict:
+    """The dates of a project against its open work, by code (2026-12-15): what does not fit the target date."""
+    target, start = project.get('target_date'), project.get('start_date')
+    open_ = [t for t in tasks if t.get('kind') == 'task' and t.get('status') == 'open' and t.get('workflow_state') not in ('done', 'cancelled')
+             and t.get('acceptance_state') != 'proposed' and not t.get('dismissed')]
+    notes = []
+    if start and start > today:
+        wait = (dt.date.fromisoformat(start) - dt.date.fromisoformat(today)).days
+        notes.append('Starts tomorrow' if wait == 1 else f'Starts in {wait} days')
+    if target:
+        days = (dt.date.fromisoformat(target) - dt.date.fromisoformat(today)).days
+        if days < 0:
+            notes.append((f'The target date passed {-days} day ago' if days == -1 else f'The target date passed {-days} days ago') + (f' with {len(open_)} open task' + ('s' if len(open_) > 1 else '') if open_ else ''))
+        else:
+            notes.append('Target today' if days == 0 else '1 day to the target date' if days == 1 else f'{days} days to the target date')
+        after = [t for t in open_ if t.get('due_date') and t['due_date'] > target]
+        beyond = [m for m in milestones if not m.get('reached') and m.get('target_date') and m['target_date'] > target]
+        if after:
+            notes.append(f'{len(after)} open {"task is" if len(after) == 1 else "tasks are"} due after the target date')
+        notes += [f'The milestone {m["name"]} targets after the project end' for m in beyond]
+        if days < 0 and open_:
+            return dict(state='late', notes=notes)
+        if after or beyond:
+            return dict(state='at_risk', notes=notes)
+    return dict(state='set' if target or start else 'none', notes=notes)

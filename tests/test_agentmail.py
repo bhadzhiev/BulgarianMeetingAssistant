@@ -101,6 +101,9 @@ class AgentMailTests(TestCase):
         events = [event for event in stored['items'][task['id']]['history'] if event['event'] == 'email_sent']
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0]['email'], dict(receipt, subject=body['subject']))
+        # The light list row has the same shape as the event, which the task card reads (time and recipients).
+        row = next(i for i in self.service.item_list(light=True)['items'] if i['id'] == task['id'])
+        self.assertEqual(row['email_sent'], dict(at=events[0]['at'], email=events[0]['email']))
         self.assertEqual(submitted[0], submitted[1])
         self.assertEqual(submitted[0][0], dict(to=['reviewer@example.test'],
                                               subject='Verify pilot', text='Review the result.'))

@@ -89,6 +89,7 @@ def normalize(item):
         elif not owner and ids:item['owner_person_id']=ids[0]
         item['assignee_person_ids']=ids
         if item.get('follow_up_date') is not None and dt.date.fromisoformat(item['follow_up_date']).isoformat()!=item['follow_up_date']:raise ValueError('Invalid follow-up date')
+        if item.get('start_date') is not None and not (isinstance(item['start_date'],str) and dt.date.fromisoformat(item['start_date']).isoformat()==item['start_date']):raise ValueError('Invalid start date')
         if item.get('due_date') is not None:
             if not isinstance(item['due_date'], str):
                 raise ValueError('Invalid due date')

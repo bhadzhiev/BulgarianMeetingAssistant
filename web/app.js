@@ -2029,6 +2029,8 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  const priority=item.priority||'normal',priorityLabel=({critical:'Critical',high:'High',normal:'Normal',low:'Low'})[priority]||'Normal';
  const priorityBadge=el('span','task-fact task-priority '+priority,priorityLabel);priorityBadge.setAttribute('aria-label','Priority: '+priorityLabel);priorityBadge.prepend(icon('flag'));
  meta.append(stateFact,priorityBadge,ownerFact);
+ // A task that starts later says when (2026-12-15); it is planned work, not late work.
+ if(item.start_date&&item.start_date>today&&AtlantaTasks.isOpen(item)&&!['in_progress','review'].includes(item.workflow_state)){const fact=el('span','task-fact task-start','Starts '+date(item.start_date));fact.prepend(icon('calendar'));stateFact.after(fact);}
  // Ready for review shows who accepts the result: the owner of the task's project (2026-12-15).
  if(item.workflow_state==='review'){const by=reviewerOf(item);if(by){const fact=el('span','task-fact task-reviewer','Accepts: '+((state.people||[]).find(p=>p.id===by)?.name||'Removed person'));fact.title='The project owner accepts this result';stateFact.after(fact);}}
  // Dependencies (2026-12-14): an open one shows what holds the task; a blocked task whose dependencies finished can go on.
@@ -3468,6 +3470,7 @@ function renderToday(attention,upcoming={}){
   ['Waiting for a decision',attention.groups.decisions||[],'',null],
   ['Checks due',attention.groups.checks||[],'',()=>openWorkView('followup')],
   ['Delegated work',groups.delegated.map(row=>task(row.item,row.reason,row.date)),'',()=>openWorkView('delegated')],
+  ['Time to start',groups.starting.map(item=>task(item,item.start_date===today?'The planned start is today':'The planned start was '+date(item.start_date),item.due_date)),'',null],
   ['Ready to continue',groups.ready.map(item=>task(item,'Every task it waited for is finished',item.due_date)),'',null],
   ['Ready for review',groups.review.map(item=>task(item,'The work is delivered and waits for your check',item.due_date)),'',()=>openWorkView('review')],
   ['I promised to help',attention.groups.help||[],'',null],
@@ -5346,7 +5349,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
 $('new-task').onclick=()=>perform(()=>openManualTask());
 $('meeting-add-task').onclick=()=>perform(()=>openManualTask(selected));
 
-function progressChangeText(changes){return Object.entries(changes||{}).filter(([key])=>!['legacy_unreviewed'].includes(key)).map(([key,[before,after]])=>{const name={owner:'Owner',owner_person_id:'Owner',assignee_person_ids:'Assignees',requester_person_id:'Received from',assigned_by_person_id:'Assigned by',follower_person_id:'Followed by',workflow_state:'State',priority:'Priority',follow_up_date:'Next check',due_date:'Due',text:'Title',acceptance_state:'Acceptance',reviewed_by_person_id:'Accepted by'}[key]||key.replaceAll('_',' ');const format=value=>key==='assignee_person_ids'?(value||[]).map(id=>(state.people||[]).find(p=>p.id===id)?.name||'Removed person').join(', ')||'—':key.endsWith('_person_id')?(state.people||[]).find(p=>p.id===value)?.name||(value?'Removed person':'—'):['due_date','follow_up_date'].includes(key)&&value?date(value):key==='workflow_state'?AtlantaTasks.STATES[value]||value:typeof value==='string'?value.slice(0,300):value==null?'—':Array.isArray(value)?value.join(', '):String(value);return name+': '+format(before)+' → '+format(after);}).join(' · ');}
+function progressChangeText(changes){return Object.entries(changes||{}).filter(([key])=>!['legacy_unreviewed'].includes(key)).map(([key,[before,after]])=>{const name={owner:'Owner',owner_person_id:'Owner',assignee_person_ids:'Assignees',requester_person_id:'Received from',assigned_by_person_id:'Assigned by',follower_person_id:'Followed by',workflow_state:'State',priority:'Priority',follow_up_date:'Next check',due_date:'Due',text:'Title',acceptance_state:'Acceptance',reviewed_by_person_id:'Accepted by',start_date:'Start'}[key]||key.replaceAll('_',' ');const format=value=>key==='assignee_person_ids'?(value||[]).map(id=>(state.people||[]).find(p=>p.id===id)?.name||'Removed person').join(', ')||'—':key.endsWith('_person_id')?(state.people||[]).find(p=>p.id===value)?.name||(value?'Removed person':'—'):['due_date','follow_up_date','start_date'].includes(key)&&value?date(value):key==='workflow_state'?AtlantaTasks.STATES[value]||value:typeof value==='string'?value.slice(0,300):value==null?'—':Array.isArray(value)?value.join(', '):String(value);return name+': '+format(before)+' → '+format(after);}).join(' · ');}
 function renderTaskProgress(box,progress,item,{alive,dirty,editing,setWorkflow,onLinks=()=>{}}){
  box.replaceChildren(el('h3','','Task timeline'),el('span','badge','Local: '+(AtlantaTasks.STATES[progress.local_state]||progress.local_state)),el('p','hint','Your task state is kept separate from GitHub. Check GitHub activity to refresh its status.'));onLinks(progress.links||[]);
  const links=el('div','task-progress-links');
@@ -5536,6 +5539,8 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const coChecks=(({team,others})=>[...team,...others])(peopleByTeam()).map(p=>{const l=el('label','project-choice'),c=el('input');c.type='checkbox';c.value=p.id;c.checked=coStart.includes(p.id);l.append(c,document.createTextNode(p.name));coBox.append(l);return c;});
  const priority=el('select');priority.setAttribute('aria-label','Priority');priority.append(...[['critical','Critical'],['high','High'],['normal','Normal'],['low','Low']].map(([key,name])=>option(name,key)));priority.value=item.priority||'normal';
  const due=el('input');due.type='date';due.value=item.due_date||'';due.setAttribute('aria-label','Due date');
+ // The start date (2026-12-15): when the work begins. The server refuses a start after the due date.
+ const start=el('input');start.type='date';start.value=item.start_date||'';start.setAttribute('aria-label','Start date');
  const follow=el('input');follow.type='date';follow.value=item.follow_up_date||'';follow.setAttribute('aria-label','Next follow-up');
  const workflow=el('select');workflow.setAttribute('aria-label','State');workflow.append(...Object.entries(AtlantaTasks.STATES).map(([key,title])=>option(title,key)));workflow.value=AtlantaTasks.workflow(item);
  const update=el('textarea');update.maxLength=5000;update.rows=2;update.setAttribute('aria-label','Add an update');update.placeholder='What changed? Who or what are we waiting for?';
@@ -5544,7 +5549,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  // Received from, Assigned by, Followed by and the evidence of an update are not in the editor (2026-11-12): the
  // person does not use them. Saving keeps their saved values, because the editor sends only the fields it shows.
  const core=el('div','task-card-grid task-core');
- core.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('State',taskFieldMark(workflow,TASK_MARKS.state)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Project',project),label('Milestone',milestone),label('Due date',due),label('Next follow-up',follow));milestoneOptions();
+ core.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('State',taskFieldMark(workflow,TASK_MARKS.state)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Project',project),label('Milestone',milestone),label('Start date',start),label('Due date',due),label('Next follow-up',follow));milestoneOptions();
  const firstDue=AtlantaTasks.originalDue(item);if(firstDue&&item.due_date&&firstDue!==item.due_date)due.closest('label').append(el('small','hint task-first-due','First due '+date(firstDue)));
  const coField=el('div','assignee-field');coField.append(el('p','hint','The owner is accountable. The others share the task and its state.'),coBox);
  const section=(title,...nodes)=>{const box=el('details','task-section'),head=el('summary'),note=el('span','task-section-summary');head.append(el('span','task-section-title',title),note);box.append(head,...nodes);box.note=note;return box;};
@@ -5566,7 +5571,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   const names=coChecks.filter(c=>c.checked).map(c=>(state.people||[]).find(p=>p.id===c.value)?.name).filter(Boolean);
   peopleSection.note.textContent=names.join(', ');
  };
- let editing=false;const dirty=()=>{editing=true;close.textContent='Cancel';github.inert=true;editorDirty.set('task-panel',true);};for(const control of [...coChecks,area,details,criterion,owner,priority,due,follow,project,milestone,workflow,update]){control.oninput=control.onchange=()=>{dirty();sectionNotes();};}
+ let editing=false;const dirty=()=>{editing=true;close.textContent='Cancel';github.inert=true;editorDirty.set('task-panel',true);};for(const control of [...coChecks,area,details,criterion,owner,priority,start,due,follow,project,milestone,workflow,update]){control.oninput=control.onchange=()=>{dirty();sectionNotes();};}
  // The owner is not in the list of the others: choosing an owner takes them out of it.
  const syncCo=()=>{for(const c of coChecks){const own=c.value===owner.value;c.closest('label').hidden=own;if(own)c.checked=false;}};syncCo();owner.addEventListener('change',syncCo);
  const save=el('button',item.acceptance_state==='proposed'?'secondary':'primary',item.acceptance_state==='proposed'?'Save draft':item.review_state==='needs_review'||item.review_state==='edited'?'Save & confirm':'Save changes'),close=el('button','secondary','Close'),footer=el('div','task-card-footer');save.type=close.type='button';
@@ -5587,7 +5592,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
    if(!owner.value||owner.value==='__current__'){if(co.length)throw new Error('Choose the owner from People before you add others to the task.');Object.assign(changes,{assignee_person_ids:[]},owner.value?{}:{owner:null});}
    else changes.assignee_person_ids=[owner.value,...co];
   }else if(ownerChanged)Object.assign(changes,owner.value?{owner_person_id:owner.value}:{owner_person_id:null,owner:null});
-  for(const [key,value] of [['due_date',due.value||null],['follow_up_date',follow.value||null],['workflow_state',workflow.value]])if(value!==(item[key]??(key==='workflow_state'?AtlantaTasks.workflow(item):null)))changes[key]=value;
+  for(const [key,value] of [['start_date',start.value||null],['due_date',due.value||null],['follow_up_date',follow.value||null],['workflow_state',workflow.value]])if(value!==(item[key]??(key==='workflow_state'?AtlantaTasks.workflow(item):null)))changes[key]=value;
   if(priority.value!==(item.priority||'normal'))changes.priority=priority.value;
   if(project.value!=='keep')changes.project_ids=project.value==='none'?[]:[project.value];
   if(milestone.value!==(item.milestone_id||''))changes.milestone_id=milestone.value||null;

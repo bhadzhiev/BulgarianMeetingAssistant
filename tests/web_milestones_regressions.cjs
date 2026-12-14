@@ -21,6 +21,6 @@ assert.match(editor,/filter\(m=>!m\.reached\|\|m\.id===chosen\)/);
 assert.match(editor,/milestone\.closest\?\.\('label'\)\?\.toggleAttribute\('hidden',!rows\.length&&!item\.milestone_id\)/);
 assert.match(editor,/project\.addEventListener\('change',milestoneOptions\);/);
 assert.match(app,/if\(milestone\.value!==\(item\.milestone_id\|\|''\)\)changes\.milestone_id=milestone\.value\|\|null;/);
-assert.match(app,/for\(const control of \[\.\.\.coChecks,area,details,criterion,owner,priority,due,follow,project,milestone,workflow,update\]\)/);
+assert.match(app,/for\(const control of \[\.\.\.coChecks,area,details,criterion,owner,priority,start,due,follow,project,milestone,workflow,update\]\)/);
 assert.match(css,/\.milestone-row\{display:flex;justify-content:space-between;/);
 console.log('Milestones editor PASS: project milestones only, follows the project, hidden without milestones, saved when changed.');

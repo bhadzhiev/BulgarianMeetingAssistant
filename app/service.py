@@ -1684,6 +1684,30 @@ class MeetingService:
             self.projects.save()
             return dict(projects=self.projects.data)
 
+    def _dependencies(self, item, value):
+        """The tasks that this task waits for: existing tasks, not itself, at most 20, and no cycle (2026-12-14)."""
+        from .work_items import MAX_DEPENDENCIES
+        if not isinstance(value, list) or len(value) > MAX_DEPENDENCIES or any(not isinstance(d, str) for d in value):
+            raise ValueError(f'A task can wait for at most {MAX_DEPENDENCIES} tasks')
+        deps = list(dict.fromkeys(value))
+        if item['id'] in deps:
+            raise ValueError('A task cannot wait for itself')
+        for key in deps:
+            other = self.items.items.get(key)
+            if not other or other['kind'] != 'task':
+                raise ValueError('Choose existing tasks to wait for')
+        # A cycle: one of the new dependencies already waits, directly or not, for this task.
+        seen, stack = set(), list(deps)
+        while stack:
+            key = stack.pop()
+            if key == item['id']:
+                raise ValueError('This dependency makes a cycle: the other task already waits for this one')
+            if key in seen:
+                continue
+            seen.add(key)
+            stack.extend((self.items.items.get(key) or {}).get('depends_on') or [])
+        return deps
+
     def change_milestone(self, body):
         """Add, edit, reach, reopen or delete a milestone. A deleted milestone leaves its tasks; they lose the link."""
         if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'reach', 'reopen', 'delete'}:
@@ -3340,7 +3364,7 @@ class MeetingService:
     def _clean_item_changes(self, item, changes):
         allowed = {'text', 'owner', 'owner_person_id', 'assignee_person_ids', 'destination_repository', 'deadline', 'due_date', 'status'} if item['kind'] == 'task' else {'text', 'status'}
         allowed |= {'dismissed', 'snoozed_until'}
-        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id'}
+        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id','depends_on'}
         if set(changes) - allowed:
             raise ValueError('These fields cannot change here')
         clean = {}
@@ -3359,6 +3383,8 @@ class MeetingService:
                 clean[name]=value.strip()
             elif name=='priority':
                 clean[name]=task_priority(value)
+            elif name=='depends_on':
+                clean[name]=self._dependencies(item,value)
             elif name=='milestone_id':
                 # Only a milestone of a project of the task: a milestone links work of one project.
                 if value is not None:

@@ -50,6 +50,8 @@
   const change=(item.history||[]).map(entry=>entry.changes?.due_date).find(value=>Array.isArray(value)&&value.length>1);
   return change?change[0]||change[1]:item.due_date||null;
  }
+ // Dependencies (2026-12-14): the tasks that a task waits for, open and finished. A cancelled one no longer holds it.
+ function dependencies(item,byId){const rows=(item.depends_on||[]).map(id=>byId.get(id)).filter(Boolean);return {open:rows.filter(isOpen),done:rows.filter(row=>!isOpen(row))};}
  // Today (2026-12-14): the tasks that need the person now, from the saved list only (no request, no new data).
  // Focus keeps the person's order; delegated work shows only when it needs a check; review is delivered work.
  function todayGroups(items,{self='',people=[],today='',focus=[],archived=new Set()}={}){
@@ -62,10 +64,13 @@
    const reason=state==='blocked'?'Blocked':check&&check<=today?'Next check is due':item.due_date&&item.due_date<today?'Deadline has passed':state==='waiting'&&!check?'Waiting with no check date':'';
    if(reason)delegated.push({item,reason,date:check&&check<=today?check:item.due_date||null});
   }
+  // Ready to continue: my waiting or blocked task whose every dependency is finished.
+  const all=new Map(items.map(item=>[item.id,item]));
+  const ready=accepted.filter(item=>['waiting','blocked'].includes(workflow(item))&&(item.depends_on||[]).length&&inView(item,'mine',{self,people,today})&&!dependencies(item,all).open.length).sort((a,b)=>a.text.localeCompare(b.text));
   delegated.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.item.text.localeCompare(b.item.text));
   return {focus:focus.map(id=>byId.get(id)).filter(Boolean).slice(0,3),delegated,
    review:accepted.filter(item=>workflow(item)==='review').sort((a,b)=>a.text.localeCompare(b.text)),
-   inbox:active.filter(item=>item.acceptance_state==='proposed').length};
+   inbox:active.filter(item=>item.acceptance_state==='proposed').length,ready};
  }
  function lastUpdate(item){
   if('last_update' in item)return item.last_update;
@@ -106,5 +111,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,todayGroups,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,todayGroups,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
 });

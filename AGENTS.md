@@ -17,7 +17,7 @@ backend into `/Applications/Atlanta.app`.
 ```sh
 .venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 148 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 149 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -96,6 +96,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Daily stand-ups group saved notes by participant for the review and use a series agenda (up to three topics). Only
   an explicit review applies a source-backed update to a selected open task across projects. Team's Needs me view
   reads daily reviews, open agreements and due task checks without sending new AI requests.
+- Task dependencies: `depends_on` lists the tasks a task waits for; the save refuses a cycle and a deleted task leaves
+  the lists. Atlanta never changes a state because a dependency finished.
 - Task hierarchy: `parent_task_id` links one level of subtasks; `app/task_hierarchy.py` owns revision-checked, idempotent grouping. Detaching preserves tasks, deleting a parent detaches its children, and email drafts include only explicitly selected tasks.
 
 ## Code conventions

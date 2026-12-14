@@ -31,6 +31,14 @@ class ReviewHistoryTests(unittest.TestCase):
         self.assertNotIn('review_md', row)
         self.assertNotIn('private_preparation', row)
 
+    def test_a_task_blocked_on_its_due_date_is_not_labelled_overdue(self):
+        review = self.review()
+        atomic_json(self.s.team_reviews.directory(review['id']) / 'evidence.json', [
+            dict(kind='task_overdue', occurred_at='2026-10-21T10:00:00+03:00', source_ref=dict(item_id='one'), facts=dict(text='Licence server', state_at_due='blocked')),
+            dict(kind='task_overdue', occurred_at='2026-10-21T11:00:00+03:00', source_ref=dict(item_id='two'), facts=dict(text='Firewall patch', state_at_due='in_progress'))])
+        self.assertEqual(self.s.team_reviews.history(self.maria['id'])[0]['highlights'],
+                         [dict(label='Past due while blocked', text='Licence server'), dict(label='Overdue', text='Firewall patch')])
+
     def test_overlap_requires_explicit_acknowledgment_and_boundaries_do_not_overlap(self):
         first = self.review()
         draft = self.review('2026-10-26T00:00', '2026-11-02T00:00', final=False)

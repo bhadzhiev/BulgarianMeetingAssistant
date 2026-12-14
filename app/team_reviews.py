@@ -153,7 +153,10 @@ class TeamReviews:
                     if key in seen or not _moment(review['period']['start'], 'Start') <= when < _moment(review['period']['end'], 'End'):
                         continue
                     seen.add(key)
-                    highlights.append(dict(label=labels[record['kind']], text=(record.get('facts') or {}).get('text', '')))
+                    facts = record.get('facts') or {}
+                    # Blocked is not late (2026-12-14): a task stopped on its due date keeps its own label.
+                    label = 'Past due while blocked' if record['kind'] == 'task_overdue' and facts.get('state_at_due') in ('blocked', 'waiting') else labels[record['kind']]
+                    highlights.append(dict(label=label, text=facts.get('text', '')))
                 rows.append(dict(review, agreements=self._agreements(directory), overlaps=self.overlaps(review), highlights=highlights[:3]))
             return rows
 

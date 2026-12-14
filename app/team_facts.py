@@ -8,6 +8,8 @@ Attribution:
 - The accountable person (the owner, the first assignee) gets "assigned", "taken on" and "overdue".
 - The others of a shared task "took part"; a person removed from a task "took part until" that day.
 - An overdue task counts for the person who owned it on its due date, not for a later owner.
+- Blocked is not late (2026-12-14): a task that was Blocked or Waiting on its due date is "past due while blocked",
+  not "late". A moved due date is "due date moved", a renegotiation and not a miss.
 - A commitment is a task that the person owns at the end of the period. A task moved to another owner is not one.
 - A decision is listed when the person said it or when it names them. The other decisions of meetings where the
   person speaks are only a count: speaking in a meeting does not make its decisions theirs.
@@ -28,6 +30,7 @@ TZ = ZoneInfo('Europe/Sofia')
 QUOTE = 500
 FIELDS = ('owner', 'owner_person_id', 'assignee_person_ids', 'due_date', 'workflow_state', 'status', 'acceptance_state')
 DONE = {'done'}
+BLOCKED = ('blocked', 'waiting')
 SPEAKER = re.compile(r'SPEAKER[ _-]?\d+', re.I)
 
 
@@ -272,7 +275,8 @@ class Collector:
             change = (event.get('changes') or {}).get('due_date')
             if self.in_period(moment) and event.get('by') == 'user' and isinstance(change, list) and line.role(line.state(moment), pid):
                 facts['refs'].append(self.add('due_changed', item, moment, 'A person changed the due date', dict(base, before=change[0], after=change[1])))
-                facts['marks'].append('due changed')
+                # Setting the first due date is not a move; a moved date is a renegotiation, not a miss.
+                facts['marks'].append('due moved' if change[0] and change[1] and change[0] != change[1] else 'due set' if change[1] else 'due removed')
         # Progress notes and intermediate states connect the promise to the eventual result. They are reports,
         # not proof of progress or acceptance, and they keep the original history time and source.
         for event in line.events:
@@ -323,8 +327,12 @@ class Collector:
                 at_due = line.state(limit - dt.timedelta(microseconds=1))
                 # Overdue in this period, or still overdue and open at its end.
                 if line.role(at_due, pid) == 'accountable' and (limit >= self.start or facts['open_at_end']):
-                    facts['refs'].append(self.add('task_overdue', item, limit, 'The due date passed while the person owned the task', dict(base, due_date=due, finished=done.date().isoformat() if done else None)))
-                    facts['marks'].append('overdue')
+                    state_at_due = (at_due or {}).get('workflow_state')
+                    blocked = state_at_due in BLOCKED
+                    facts['refs'].append(self.add('task_overdue', item, limit, 'The due date passed while the task was blocked or waiting' if blocked
+                        else 'The due date passed while the person owned the task', dict(base, due_date=due, finished=done.date().isoformat() if done else None,
+                        state_at_due=state_at_due)))
+                    facts['marks'].append('overdue while blocked' if blocked else 'overdue')
         if facts['open_at_end'] and not facts['refs']:
             facts['refs'].append(self.add('task_open', item, self.end, 'Current assignees, set by a person' if item.get('owner_person_id') else 'Current owner', dict(base, role=end_role, state=end_state.get('workflow_state'), due_date=end_state.get('due_date'))))
         return facts
@@ -378,7 +386,7 @@ class Collector:
             limitations.append('No confirmed Gmail or Chat identity: email and Chat facts come only from tasks and decisions with those sources.')
         if not self.names:
             limitations.append('The person has no unique confirmed name, so their words in transcripts cannot be found.')
-        return dict(fact_version=2, sources=sources, limitations=limitations, meetings=len(meetings), transcribed=len(transcribed), speaking=len(speaking),
+        return dict(fact_version=3, sources=sources, limitations=limitations, meetings=len(meetings), transcribed=len(transcribed), speaking=len(speaking),
                     work_items=sum(1 for i in items if i['kind'] in {'task', 'decision'}), excluded=len(self.excluded))
 
     # Previous agreements --------------------------------------------------------------------------
@@ -401,7 +409,8 @@ class Collector:
 AtlantaState = {'todo': 'to do', 'in_progress': 'in progress', 'waiting': 'waiting', 'blocked': 'blocked', 'review': 'ready for review',
                 'done': 'done', 'cancelled': 'cancelled'}
 COUNTS = (('assigned', 'Assigned'), ('taken on', 'Taken on (own words)'), ('completed', 'Completed'), ('result confirmed', 'Result confirmed'),
-          ('overdue', 'Overdue'), ('cancelled', 'Cancelled'), ('transferred', 'Transferred to someone else'), ('joined', 'Added as a co-assignee'), ('left', 'Took part until a date'))
+          ('overdue', 'Late (the work went on after the due date)'), ('overdue while blocked', 'Past due while blocked or waiting'),
+          ('due moved', 'Due date moved'), ('cancelled', 'Cancelled'), ('transferred', 'Transferred to someone else'), ('joined', 'Added as a co-assignee'), ('left', 'Took part until a date'))
 
 
 def collect(service, person, start, end, previous=None):
@@ -453,8 +462,10 @@ def blockers(c, items, tasks):
     for t in tasks:
         if not t['open_at_end']:
             continue
-        if t.get('end_role', t['role']) == 'accountable' and t['state'] in ('waiting', 'blocked'):
-            rows['waits'].append(dict(text=t['text'], on=None, ref=t['refs'][-1]))
+        if t.get('end_role', t['role']) == 'accountable' and t['state'] in BLOCKED:
+            item = next((i for i in items if i['id'] == t['item_id']), None)
+            since, reason = blocked_since(item, t['state'], c.end) if item else (None, '')
+            rows['waits'].append(dict(text=t['text'], on=None, ref=t['refs'][-1], state=t['state'], since=since, reason=reason))
         if t['requester'] and t['requester'] != pid:
             rows['waited_on'].append(dict(text=t['text'], by=c.name(t['requester']), ref=t['refs'][-1]))
     for item in items:
@@ -465,6 +476,25 @@ def blockers(c, items, tasks):
             ref = c.add('waits_for', item, c.end, 'A person recorded who asked for the task', dict(text=item['text'], owner=c.name(owner)))
             rows['waits'].append(dict(text=item['text'], on=c.name(owner), ref=ref))
     return rows
+
+
+def blocked_since(item, state, end):
+    """When the task entered its blocked or waiting state before the end, and the first update saved after that change.
+    The editor saves the update as its own event right after the state change. The reason is that saved text, never a guess."""
+    since, reason = None, ''
+    for event in item.get('history', []):
+        moment = _time(event.get('at'))
+        if not moment or moment >= end:
+            continue
+        change = (event.get('changes') or {}).get('workflow_state')
+        if isinstance(change, list) and len(change) == 2:
+            if change[1] == state and change[0] != state:
+                since, reason = moment, ''
+            elif change[1] != state:
+                since, reason = None, ''
+        elif since and not reason and event.get('event') == 'progress_update' and event.get('text'):
+            reason = _quote(event['text'])
+    return since, reason
 
 
 def _duration(value):
@@ -558,7 +588,13 @@ def markdown(c, tasks, decisions, waits, carried, coverage, counts, agreements=(
         out.append(f"- {c.other_decisions} other accepted decisions of meetings where {person} speaks are not listed: "
                    f"{person} did not say them and they do not name {person}.")
     out += ['', '## Blockers', '']
-    lines = [f"- {person} waits{(' for ' + w['on']) if w['on'] else ''}: {w['text']} [{w['ref']}]" for w in waits['waits']]
+    def wait_line(w):
+        if w.get('state') == 'blocked':
+            head = f"- {person} is blocked" + (f" since {_fmt_day(w['since'].astimezone(TZ).isoformat())}" if w.get('since') else '')
+        else:
+            head = f"- {person} waits{(' for ' + w['on']) if w['on'] else ''}" + (f" since {_fmt_day(w['since'].astimezone(TZ).isoformat())}" if w.get('since') else '')
+        return head + f": {w['text']}" + (f" · reason: {w['reason']}" if w.get('reason') else '') + f" [{w['ref']}]"
+    lines = [wait_line(w) for w in waits['waits']]
     lines += [f"- {w['by']} waits for {person}: {w['text']} [{w['ref']}]" for w in waits['waited_on']]
     out += lines or ['_No recorded waiting in this period._']
     out += ['', '## GitHub contribution', '', '_Not collected yet. Choose Collect GitHub contribution… on the draft._', '']

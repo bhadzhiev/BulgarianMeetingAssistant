@@ -33,12 +33,16 @@ class TeamCompareTests(unittest.TestCase):
         task_time = datetime.fromisoformat(self.task['created']).astimezone(TZ)
         start = task_time.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
         previous = dict(period=dict(start=(start - timedelta(days=7)).isoformat(), end=start.isoformat()),
-                        coverage=dict(fact_version=2, sources=['meetings', 'tasks', 'decisions'], meetings=2,
+                        coverage=dict(fact_version=3, sources=['meetings', 'tasks', 'decisions'], meetings=2,
                                       speaking=1, counts=dict(assigned=3)), evidence=[])
         text = collect(self.s, self.maria, start.isoformat(), (start + timedelta(days=7)).isoformat(), previous)['review_md']
         self.assertIn('| Fact | Last review | This review | Change |', text)
         self.assertIn('| Assigned | 3 | 0 | -3 |', text)
         self.assertIn('A change in a count is not a measure of performance.', text)
+        # Blocked is not late since 2026-12-14: a review counted with the older rules does not compare.
+        previous['coverage']['fact_version'] = 2
+        text = collect(self.s, self.maria, start.isoformat(), (start + timedelta(days=7)).isoformat(), previous)['review_md']
+        self.assertIn('Not comparable: The counting rules changed.', text)
 
     def test_different_periods_are_not_comparable(self):
         previous = dict(period=dict(start=DAY(1, 0), end=DAY(3, 0)), coverage=dict(sources=['meetings', 'tasks', 'decisions'], counts=dict(assigned=1)), evidence=[])

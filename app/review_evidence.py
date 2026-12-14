@@ -19,7 +19,7 @@ REFERENCE = re.compile(r'[A-Za-z0-9_.:-]{1,128}')
 CONTEXT_KINDS = {'review_context', 'team_observation'}
 FACT_FIELDS = {'text', 'role', 'shared', 'state', 'until', 'to', 'before', 'after', 'owner', 'open_at_end',
                'kind', 'status', 'task_state', 'criterion', 'checked_by', 'result_evidence', 'event', 'unlinked',
-               'hotfix', 'commits', 'due_date', 'finished', 'update', 'recorded_by', 'agreed_at', 'status_recorded_at'}
+               'hotfix', 'commits', 'due_date', 'finished', 'state_at_due', 'update', 'recorded_by', 'agreed_at', 'status_recorded_at'}
 
 
 def moment(value: object) -> dt.datetime | None:

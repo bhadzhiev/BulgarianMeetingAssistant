@@ -4,7 +4,7 @@ const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.
 // Team → Increments: a tab, its panel and its route.
 assert.match(html,/data-team-tab="reviews">Reviews<\/button><button role="tab" data-team-tab="increments">Increments<\/button>/);
 assert.match(html,/<div id="team-increments-panel" role="tabpanel" hidden><\/div>/);
-assert.match(app,/\['reviews','members','attention','increments'\]\.includes\(q\.get\('tab'\)\)/);
+assert.match(app,/\['reviews','members','attention','workload','increments'\]\.includes\(q\.get\('tab'\)\)/);
 assert.match(app,/if\(teamTab==='increments'\)\{await loadIncrements\(sequence\);return;\}/);
 // Every other Team view hides the increments panel.
 assert.match(app,/\$\('team-increments-panel'\)\.hidden=true;\n if\(teamTab==='attention'\)/);

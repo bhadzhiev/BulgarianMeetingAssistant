@@ -184,6 +184,23 @@ accountable for it. Record **I promised to help** and **Mark help provided**
 in the daily review. The dashboard and agenda use saved local records without
 requesting another AI analysis.
 
+### Workload: the open tasks of the team
+
+**Team → Workload** shows one row for each person in your team today (2026-12-15). Atlanta
+counts the open tasks from the task list; no AI reads them, and nothing leaves the Mac.
+
+- **Owner** and **Shared**: the open tasks the person owns, and the tasks they share as a
+  co-assignee.
+- **In progress**, **Waiting or blocked** and **Ready for review**: the states of those tasks.
+- **Past due**, **Due in 7 days** and **No due date**: the due dates.
+- **High priority**: tasks with the High or Critical priority.
+
+The person with the most owned tasks comes first. Click a name to see the tasks, and click a
+task to open it. A task with an owner name that several people share counts for nobody, and the
+line under the table counts the open tasks with no owner. Tasks only in archived projects, and
+proposed, hidden, done or cancelled tasks, do not count. A count does not judge a person: open
+the tasks to see the work.
+
 ### Increments: the work of the team between two discussions
 
 Open **Team → Increments**. An increment is the period between two team discussions.

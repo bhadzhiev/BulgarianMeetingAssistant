@@ -17,7 +17,8 @@ MAX_HISTORY = 8
 QUOTE_CHARS = 300
 # The email text limit is 20000 characters. Above this length, the tasks lose their quotes and history.
 FULL_TEXT_CHARS = 18000
-STATES = dict(todo='за изпълнение', in_progress='в процес', waiting='чака', done='готова', cancelled='отказана')
+STATES = dict(todo='за изпълнение', in_progress='в процес', waiting='чака', blocked='блокирана', review='за преглед', done='готова',
+              cancelled='отказана')
 PROVIDERS = dict(gmail='Gmail', chat='Google Chat', github='GitHub', report='отчет за хранилище', manual='ваш текст')
 # The note at the end shows that Atlanta made the draft. A saved draft always has it.
 FOOTER = '—\nГенерирано от Atlanta'

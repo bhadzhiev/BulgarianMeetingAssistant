@@ -1,5 +1,6 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.AtlantaTasks=api;})(globalThis,()=>{
- const STATES={todo:'To do',in_progress:'In progress',waiting:'Waiting',done:'Done',cancelled:'Cancelled'};
+ // Blocked and Ready for review (2026-12-14): an obstacle is not a delay, and delivered work waits for its check.
+ const STATES={todo:'To do',in_progress:'In progress',waiting:'Waiting',blocked:'Blocked',review:'Ready for review',done:'Done',cancelled:'Cancelled'};
  const workflow=item=>item.workflow_state||(item.status==='done'?'done':'todo');
  // The same person and the same search for every row of one render: keep their derived values until the inputs change.
  let identity={people:null,self:null,names:[]},needle={text:null,value:''};
@@ -13,7 +14,8 @@
   const mine=!!self&&(item.owner_person_id===self||(item.assignee_person_ids||[]).includes(self)||!!item.manual?.includes('owner')&&names.includes((item.owner||'').toLowerCase()));
   if(view==='mine')return mine;
   if(view==='delegated')return !!self&&item.assigned_by_person_id===self&&!mine;
-  if(view==='followup')return !['done','cancelled'].includes(workflow(item))&&((item.follow_up_date&&item.follow_up_date<=today)||(item.due_date&&item.due_date<today)||workflow(item)==='waiting'&&!item.follow_up_date);
+  if(view==='followup')return !['done','cancelled'].includes(workflow(item))&&((item.follow_up_date&&item.follow_up_date<=today)||(item.due_date&&item.due_date<today)||['waiting','blocked'].includes(workflow(item))&&!item.follow_up_date);
+  if(view==='review')return workflow(item)==='review';
   return true;
  }
  const isOpen=item=>!['done','cancelled'].includes(workflow(item));
@@ -41,6 +43,12 @@
   const priority={critical:0,high:1,normal:2,low:3};
   return items.filter(item=>item.due_date&&item.due_date<=horizon)
    .sort((a,b)=>a.due_date.localeCompare(b.due_date)||(priority[a.priority]??2)-(priority[b.priority]??2)||a.id.localeCompare(b.id));
+ }
+ // The first due date: a light row carries it; the editor's full item reads the first due date change of its history.
+ function originalDue(item){
+  if(item.original_due_date!==undefined)return item.original_due_date;
+  const change=(item.history||[]).map(entry=>entry.changes?.due_date).find(value=>Array.isArray(value)&&value.length>1);
+  return change?change[0]||change[1]:item.due_date||null;
  }
  function lastUpdate(item){
   if('last_update' in item)return item.last_update;
@@ -81,5 +89,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
 });

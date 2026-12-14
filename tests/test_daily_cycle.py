@@ -157,6 +157,14 @@ class DailyCycleTests(unittest.TestCase):
         with self.assertRaises(WorkItemConflict):
             daily.review(self.service, meeting, dict(common, action='skip'))
 
+    def test_my_blocked_task_without_a_check_date_reaches_needs_me(self):
+        manager = self.service.save_person(dict(name='Manager'))['person']
+        self.service.update_item(self.task['id'], self.task['text'], dict(owner_person_id=manager['id'], workflow_state='blocked'),
+                                 self.task['revision'])
+        help_rows = manager_attention.build(self.service, manager['id'])['groups']['help']
+        self.assertEqual([(row['task_id'], row['reason']) for row in help_rows],
+                         [(self.task['id'], 'Your task is blocked and has no check date')])
+
     def test_a_done_task_leaves_results_to_check(self):
         manager = self.service.save_person(dict(name='Manager'))['person']
         task = self.service.update_item(self.task['id'], self.task['text'], dict(owner_person_id=manager['id'],

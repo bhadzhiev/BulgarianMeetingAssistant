@@ -88,8 +88,9 @@ def build(service, person_id):
                     if shared and not following and owner:
                         reason += ' · ' + owner['name'] + ' owns the check'
                     groups['checks'].append(dict(text=task['text'], task_id=task['id'], date=chosen, reason=reason))
-                elif mine and task.get('workflow_state') == 'waiting' and not check and task['id'] not in owned_help:
-                    groups['help'].append(dict(text=task['text'], task_id=task['id'], reason='Your task is waiting and has no check date'))
+                elif mine and task.get('workflow_state') in ('waiting', 'blocked') and not check and task['id'] not in owned_help:
+                    reason = 'Your task is ' + ('blocked' if task['workflow_state'] == 'blocked' else 'waiting') + ' and has no check date'
+                    groups['help'].append(dict(text=task['text'], task_id=task['id'], reason=reason))
         for rows in groups.values():
             rows.sort(key=lambda row: (row.get('date') or '9999', row['text'].casefold()))
         return dict(groups=groups, series=series, person_id=person['id'] if person else None)

@@ -13,7 +13,8 @@ assert.match(section,/\.task-priority\.critical\{--tone:var\(--tone-rose\)\}/);
 assert.match(section,/\.task-priority\.high\{--tone:var\(--tone-amber\)\}/);
 assert.match(section,/\.task-priority\.normal\{--tone:var\(--tone-emerald\)\}/);
 assert.match(section,/\[data-state=in_progress\][^{]*\{--tone:var\(--tone-sky\)\}/);
-assert.match(section,/\[data-state=done\]\{--tone:var\(--tone-emerald\)\}/);
+assert.match(section,/:is\(\[data-state=done\],\[data-state=review\]\)\{--tone:var\(--tone-emerald\)\}/);
+assert.match(section,/\[data-state=blocked\]\{--tone:var\(--tone-rose\)\}/);
 assert.match(section,/\.due-label\.overdue[^{]*\{color:var\(--tone-rose\)\}/);
 assert.match(section,/\.due-label\.today[^{]*\{color:var\(--tone-amber\)\}/);
 // Badges share one shape; due dates are coloured text without a box.

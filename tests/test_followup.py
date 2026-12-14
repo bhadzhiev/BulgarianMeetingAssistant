@@ -39,6 +39,11 @@ class FollowupTests(unittest.TestCase):
         result=build(self.service,self.brief,[self.item],[self.meeting],{})
         self.assertEqual(result['unchanged'],[]);self.assertEqual(result['updated'][0]['last_update']['text'],'Waiting for access');self.assertEqual(len(result['waiting']),1)
 
+    def test_a_blocked_task_is_in_the_waiting_list_of_the_daily(self):
+        self.item['workflow_state']='blocked'
+        result=build(self.service,self.brief,[self.item],[self.meeting],{})
+        self.assertEqual(len(result['waiting']),1)
+
     def test_same_second_progress_notes_keep_the_latest_history_entry(self):
         self.item['history']=[dict(event='progress_update',at='2026-01-11T12:00:00Z',text='First'),dict(event='progress_update',at='2026-01-11T12:00:00Z',text='Second')]
         result=build(self.service,self.brief,[self.item],[self.meeting],{})

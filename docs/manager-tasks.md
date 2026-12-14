@@ -6,8 +6,12 @@ Meetings remain the source of notes. A proposed action is not yet an accepted co
 - Use **New task** for work received outside an imported source. Manual tasks are accepted locally; no AI or external message is sent.
 - Open a task title anywhere to edit the same task card: title, description, expected result, owner, state, project, dates and progress updates. Since 2026-11-12 the card does not show Received from, Assigned by, Followed by or the evidence of an update; their saved values stay unchanged.
 - Set **This is me** to an existing People profile. When a People profile has the email of the connected Google account, My Work and Team's Needs me ask "Are you …?" once. **Yes, this is me** sets it; **Not me** hides the question for that person on this Mac. **My tasks** uses a confirmed owner identity, a manually assigned matching name/alias, or a place in the task's assignees (shared tasks). The **Assigned by me** view and the **Received from** / **Followed by** filters were removed on 2026-11-12, because nobody sets these roles. These roles do not mean the recipient has accepted externally.
-- **Follow-up** shows active tasks with a due follow-up, an overdue deadline or Waiting state. Add a dated progress update to retain what changed.
-- Local states: To do, In progress, Waiting, Done, Cancelled. Only accepted, non-cancelled tasks count as active commitments. Existing tasks retain their IDs, links and history and default to accepted locally without fabricated review receipts.
+- **Delegated** shows the tasks that you assigned to someone else (Assigned by is you, and you do not work on them).
+- **Follow-up** shows active tasks with a due follow-up, an overdue deadline, or the Waiting or Blocked state without a follow-up date. Add a dated progress update to retain what changed.
+- **Review** shows the tasks in Ready for review: the work is delivered and waits for its check. Mark it done when you accept the result, or move it back to In progress.
+- Local states: To do, In progress, Waiting, Blocked, Ready for review, Done, Cancelled. Waiting means that the task waits for a person or an answer. Blocked means that an obstacle stops the work, so the task is not simply late. The task editor asks for an update that says what blocks the task. Blocked and Ready for review stay open. The AI task matching may propose Blocked, but never Ready for review.
+- The first due date stays. When the due date moves, the card shows the first one crossed out ("was …"), and the editor shows "First due …" under the due date. Atlanta reads the first due date from the append-only history, so older tasks show it too.
+- Only accepted, non-cancelled tasks count as active commitments. Existing tasks retain their IDs, links and history and default to accepted locally without fabricated review receipts.
 - **Create GitHub issue** opens the existing editable preview and explicit publication flow. Linking or publishing preserves the Atlanta task. GitHub state remains separate; closing an issue does not silently finish the local task.
 
 All task edits use one revision-checked save. Conflicts retain the winning stored version; failed writes restore the in-memory snapshot. Project links are preserved unless explicitly changed. Local updates appear in history at their actual event time. Meeting confirmation becomes stale when either the task content or the source changes.
@@ -153,7 +157,7 @@ The controls above the cards (approved 2026-11-19):
 
 - Search and Choose my profile are at the right of the section tabs. They show on the Tasks
   section only.
-- The views (Inbox, My tasks, Follow-up, All tasks) and the status buttons share one row.
+- The views (Inbox, My tasks, Delegated, Follow-up, Review, All tasks) and the status buttons share one row.
   Open and Overdue show their counts.
 - The filter fields have visible labels: Source, State, Project and Owner. Each field shows
   "All" when it does not filter.

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from .work_graph import WorkGraph, validate_graph, digest as graph_digest
-from .work_items import COLLECTIONS, normalize, task_priority
+from .work_items import COLLECTIONS, WORKFLOW_STATES, normalize, task_priority
 import copy
 import json
 import re
@@ -2776,6 +2776,16 @@ class MeetingService:
         return max(updates, key=lambda event: event.get('at') or '') if updates else None
 
     @staticmethod
+    def _original_due(item):
+        """The first due date the task had (2026-12-14): a later change shows as a renegotiated deadline. The history is
+        append-only, so the first due date change holds it; a task never changed keeps its current due date."""
+        for event in item.get('history', []):
+            change = (event.get('changes') or {}).get('due_date')
+            if isinstance(change, list) and len(change) > 1:
+                return change[0] or change[1]
+        return item.get('due_date')
+
+    @staticmethod
     def _completed_at(item):
         def reached_done(value):
             return isinstance(value, list) and len(value) > 1 and value[1] == 'done'
@@ -2809,6 +2819,8 @@ class MeetingService:
                 row = {key: value for key, value in item.items() if key not in self.LIST_HIDDEN_FIELDS}
                 row['effective_project_ids'] = self.effective_project_ids(item, meetings)
                 row['review_state'] = review_state(item, sources)
+                if item['kind'] == 'task':
+                    row['original_due_date'] = self._original_due(item)
                 if light:
                     row['last_update'] = self._last_update(item)
                     row['completed_at'] = self._completed_at(item)
@@ -3307,7 +3319,7 @@ class MeetingService:
             elif name=='priority':
                 clean[name]=task_priority(value)
             elif name=='workflow_state':
-                if value not in {'todo','in_progress','waiting','done','cancelled'}:raise ValueError('Choose a task state')
+                if value not in WORKFLOW_STATES:raise ValueError('Choose a task state')
                 clean[name]=value
             elif name=='acceptance_state':
                 if value!='accepted':raise ValueError('Use Skip to hide a proposal')

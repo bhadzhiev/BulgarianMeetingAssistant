@@ -2546,3 +2546,14 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .risk-form{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:6px;max-width:760px}
 .risk-form textarea{grid-column:1/-1}
 .risk-form button{justify-self:start}
+
+/* Skip to content (2026-12-07): the first tab stop, visible only while it has the focus. */
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:100;padding:8px 12px;border-radius:8px;background:var(--card);color:var(--ink)}
+.skip-link:focus{left:8px}
+main:focus{outline:none}
+
+/* Small controls stay at least 24 px (2026-12-07): a timestamp is the way to jump the audio, and a row menu is the only way to reach its actions. */
+.stamp,.row-menu>summary,.restore-original,.date-trigger{min-height:24px;min-width:24px}
+.row-menu>summary,.restore-original{display:inline-flex;align-items:center}
+.row-task-link{height:24px}
+.listen-icon{width:24px;height:24px}

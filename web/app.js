@@ -2917,6 +2917,8 @@ function renderTasks() {
  segmentedChoice($('source-filter'),[['','All sources'],['manual','Manual'],['meeting','Meetings'],['gmail','Gmail'],['agentmail','AgentMail'],['google_chat','Chat'],['github','GitHub']],sourceFilter,value=>{sourceFilter=value;store('tasks-source',value);renderTasks();});
  const sourceSelect=$('task-source-select');sourceSelect.replaceChildren(...[['','All'],['manual','Manual'],['meeting','Meetings'],['gmail','Gmail'],['agentmail','AgentMail'],['google_chat','Chat'],['github','GitHub']].map(([value,label])=>option(label,value)));sourceSelect.value=sourceFilter;sourceSelect.onchange=()=>{sourceFilter=sourceSelect.value;store('tasks-source',sourceFilter);renderTasks();};
  $('task-owner').hidden=itemKind!=='task';
+ // The order of the task list (2026-12-15): Due date by default, or Start date. A preference, so Reset filters keeps it.
+ const sort=$('task-sort');sort.value=stored('task-sort')==='start'?'start':'';$('task-sort-field').hidden=itemKind!=='task';sort.onchange=()=>{store('task-sort',sort.value);renderTasks();};
  const owner=$('task-owner').value||stored('tasks-owner')||'', owners=[...new Set(tasks.flatMap(taskPeopleNames))].sort((a,b)=>a.localeCompare(b));
  $('task-owner').replaceChildren(option('All',''),...owners.map(name=>option(name,name)),option('No owner','__none__'));
  $('task-owner').value=[...$('task-owner').options].some(o=>o.value===owner)?owner:'';
@@ -2926,7 +2928,7 @@ function renderTasks() {
  const personal=item=>filter==='snoozed'?!!item.snoozed_until&&item.snoozed_until>today&&!item.dismissed:filter==='dismissed'?!!item.dismissed:filter==='all'||!item.dismissed&&(!item.snoozed_until||item.snoozed_until<=today);
  if(itemKind==='task') rows=tasks.filter(personal).filter(t=>['all','snoozed','dismissed'].includes(filter)||(filter==='done'?t.status==='done':t.status==='open'&&(filter==='open'&&t.workflow_state!=='cancelled'||t.workflow_state!=='cancelled'&&t.due_date&&t.due_date<today)))
   .filter(t=>inbox||!$('task-owner').value||($('task-owner').value==='__none__'?!t.owner:taskPeopleNames(t).includes($('task-owner').value)))
-  .sort((a,b)=>(a.status===b.status?0:a.status==='open'?-1:1)||(a.due_date||'9999').localeCompare(b.due_date||'9999')||latest(b).localeCompare(latest(a)));
+  .sort((a,b)=>(a.status===b.status?0:a.status==='open'?-1:1)||(sort.value==='start'?AtlantaTasks.byStart(a,b):(a.due_date||'9999').localeCompare(b.due_date||'9999'))||latest(b).localeCompare(latest(a)));
  else rows=decisions.filter(personal).filter(d=>['all','snoozed','dismissed'].includes(filter)||(filter==='current'?d.status==='accepted':d.status===filter)).sort((a,b)=>latest(b).localeCompare(latest(a)));
  if(itemKind==='task'&&managerView==='mine'&&!managerSelf)taskSummary('Choose “This is me” to show your responsibilities.');
  if(sourceFilter&&!inbox)rows=rows.filter(item=>itemProviders(item).has(sourceFilter));

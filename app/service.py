@@ -3708,13 +3708,19 @@ class MeetingService:
             return result
 
     def open_subtask_parents(self, item_ids):
-        """The ids that still have an unfinished subtask: completing a main task needs a yes or no per task, not the list."""
+        """The ids that still have an unfinished subtask: completing a main task needs a yes or no per task, not the list.
+        With them, the tasks that wait for acceptance and their projects (2026-12-16), so the acceptance check reads the
+        stored state, not a list in the page that may lack the task."""
         from .task_hierarchy import unfinished
         if not isinstance(item_ids, list) or len(item_ids) > 200 or any(
                 not isinstance(value, str) or not re.fullmatch(r'[a-f0-9]{1,64}', value) for value in item_ids):
             raise ValueError('Invalid item ids')
         with self.lock, self.items.lock:
-            return dict(parents=[value for value in dict.fromkeys(item_ids) if unfinished(self.items.items, value)])
+            ids = list(dict.fromkeys(item_ids)); meetings = self._meeting_refs()
+            review = [dict(id=value, effective_project_ids=self.effective_project_ids(self.items.items[value], meetings))
+                      for value in ids if (self.items.items.get(value) or {}).get('kind') == 'task'
+                      and self.items.items[value].get('workflow_state') == 'review']
+            return dict(parents=[value for value in ids if unfinished(self.items.items, value)], review=review)
 
     def vocabulary_suggestions(self, old, new):
         """Terms that a text correction teaches, which the vocabulary and the known names do not have yet."""

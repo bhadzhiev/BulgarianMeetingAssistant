@@ -3601,6 +3601,11 @@ class MeetingService:
         if item['kind']=='task' and ('start_date' in clean or 'due_date' in clean):
             start,due=clean.get('start_date',item.get('start_date')),clean.get('due_date',item.get('due_date'))
             if start and due and start>due:raise ValueError('The start date is after the due date')
+        # Review acceptance on every path (2026-12-16): the person who accepted a result is saved only when the task
+        # moves from Ready for review to Done, whether the change comes from the card, the editor, the bulk bar or a daily.
+        if item['kind']=='task' and clean.get('reviewed_by_person_id') and not (
+                (item.get('workflow_state') or 'todo')=='review' and clean.get('workflow_state')=='done'):
+            clean.pop('reviewed_by_person_id')
         # A new owner name that the linked person does not have ends the link.
         linked = self.people.get(item.get('owner_person_id')) if item.get('owner_person_id') else None
         if 'owner' in clean and 'owner_person_id' not in clean and item.get('owner_person_id') and (
@@ -3715,7 +3720,8 @@ class MeetingService:
         """One explicit selection, one revision-checked commit; never writes externally."""
         selected=body.get('items');changes=body.get('changes');operation=body.get('request_id')
         if not isinstance(selected,list) or not 1<=len(selected)<=100:raise ValueError('Select 1–100 tasks')
-        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','project_ids','start_date','due_date','follow_up_date','update_note'}:raise ValueError('Choose owner, state, project or dates')
+        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','project_ids','start_date','due_date','follow_up_date','update_note','reviewed_by_person_id'}:raise ValueError('Choose owner, state, project or dates')
+        if 'reviewed_by_person_id' in changes and changes.get('workflow_state')!='done':raise ValueError('Accept results only when you mark them done')
         # Move to project (2026-12-15): one active project, or none. The milestone of another project leaves the task.
         if 'project_ids' in changes:
             moved=changes['project_ids']

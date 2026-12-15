@@ -6,7 +6,7 @@
  let identity={people:null,self:null,names:[]},needle={text:null,value:''};
  // Review acceptance (2026-12-15): the owner of the task's project accepts delivered work. A task without a project
  // owner can be accepted by anyone. The first project of the task that has an owner decides.
- function reviewer(item,projects=[]){const owners=new Map(projects.filter(p=>p.owner_person_id).map(p=>[p.id,p.owner_person_id]));return (item.effective_project_ids||item.project_ids||[]).map(id=>owners.get(id)).find(Boolean)||'';}
+ function reviewers(item,projects=[]){const owners=new Map(projects.filter(p=>p.owner_person_id).map(p=>[p.id,p.owner_person_id]));return [...new Set((item.effective_project_ids||item.project_ids||[]).map(id=>owners.get(id)).filter(Boolean))];}
  function inView(item,view,{self='',people=[],today='',search='',proposalFilter='pending',projects=[]}={}){
   if(search){if(needle.text!==search)needle={text:search,value:search.toLowerCase()};if(![item.text,item.details,item.owner].join(' ').toLowerCase().includes(needle.value))return false;}
   const proposed=item.acceptance_state==='proposed';if(view==='inbox')return proposalFilter!=='stale'&&proposed&&(proposalFilter==='all'||(proposalFilter==='dismissed'?!!item.dismissed:!item.dismissed&&(proposalFilter==='snoozed'?item.snoozed_until>today:!item.snoozed_until||item.snoozed_until<=today)));
@@ -18,7 +18,7 @@
   if(view==='mine')return mine;
   if(view==='delegated')return !!self&&item.assigned_by_person_id===self&&!mine;
   if(view==='followup')return !['done','cancelled'].includes(workflow(item))&&((item.follow_up_date&&item.follow_up_date<=today)||(item.due_date&&item.due_date<today)||['waiting','blocked'].includes(workflow(item))&&!item.follow_up_date);
-  if(view==='review'){const by=reviewer(item,projects);return workflow(item)==='review'&&(!self||!by||by===self);}
+  if(view==='review'){const by=reviewers(item,projects);return workflow(item)==='review'&&(!self||!by.length||by.includes(self));}
   return true;
  }
  const isOpen=item=>!['done','cancelled'].includes(workflow(item));
@@ -154,5 +154,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,mergeToday,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewers,todayGroups,mergeToday,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
 });

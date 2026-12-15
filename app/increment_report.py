@@ -123,13 +123,16 @@ def numbers(service, detail) -> dict:
     states = collections.Counter(m['state'] for m in mentions)
     tasks = [t for t in service.tasks() if t.get('acceptance_state', 'accepted') == 'accepted' and not t.get('dismissed')]
     read = detail['coverage']['ready'] + detail['coverage']['stale']
+    # Task start dates (2026-12-15): only the two counts reach the report and its request, never the task titles.
+    planned = detail['planned'] if 'planned' in detail else increments.planned(service, detail['increment'])
     return dict(dailies=detail['coverage']['total'], read=read, mentions=len(mentions), done=states['done'],
                 waiting=states['waiting'] + states['blocked'],
                 unplanned=round(100 * sum(1 for m in mentions if m.get('unplanned')) / len(mentions)) if mentions else None,
                 repeated=sum(1 for t in detail['threads'] if t['dailies'] >= STUCK_DAILIES),
                 decisions=len(detail['decisions']), open_questions=len(detail['open_questions']),
                 tasks_created=sum(1 for t in tasks if _within(_created_on(t), start, end)),
-                tasks_closed=sum(1 for t in tasks if _within(_closed_on(t), start, end)))
+                tasks_closed=sum(1 for t in tasks if _within(_closed_on(t), start, end)),
+                planned_starts=len(planned), not_started=sum(1 for row in planned if row['not_started']))
 
 
 def _evidence(mentions, prefer=()) -> list[dict]:
@@ -393,7 +396,7 @@ def _date(value) -> str:
 ROWS = (('dailies', 'Дейли срещи'), ('mentions', 'Споменавания на работа'), ('done', '„Готово“ в дейлитата'),
         ('waiting', '„Чака“ или „блокирано“'), ('unplanned', 'Непланирана работа, %'), ('repeated', 'Работа в 3+ дейли'),
         ('decisions', 'Решения'), ('open_questions', 'Въпроси без отговор'), ('tasks_created', 'Нови задачи'),
-        ('tasks_closed', 'Затворени задачи'))
+        ('tasks_closed', 'Затворени задачи'), ('planned_starts', 'Задачи с начало в периода'), ('not_started', 'От тях незапочнати'))
 
 
 def markdown(draft, data, table) -> str:

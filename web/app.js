@@ -4480,7 +4480,9 @@ function renderIncrementReport(panel){
  const f=data.facts,report=data.report,running=!!incrementReportJob?.running;
  if(!f.numbers.read){panel.append(el('p','hint','Read the dailies of this increment first. The report is built from the work found in them.'));return;}
  const n=f.numbers,p=f.previous?.numbers,metric=(value,label,key)=>{const box=el('div','metric');box.append(el('strong','',value==null?'—':String(value)),el('span','',label+(p&&p[key]!=null?' · before: '+p[key]:'')));return box;};
- const grid=el('div','metric-grid');grid.append(metric(n.dailies,'Dailies','dailies'),metric(n.done,'Done in the dailies','done'),metric(n.waiting,'Waiting or blocked','waiting'),metric(n.unplanned==null?null:n.unplanned+'%','Unplanned work','unplanned'));
+ const grid=el('div','metric-grid');grid.append(metric(n.dailies,'Dailies','dailies'),metric(n.done,'Done in the dailies','done'),metric(n.waiting,'Waiting or blocked','waiting'),metric(n.unplanned==null?null:n.unplanned+'%','Unplanned work','unplanned'),
+  // Task start dates (2026-12-15): how many tasks planned to start in the increment are still To do.
+  metric(n.planned_starts==null?null:n.not_started+' of '+n.planned_starts,'Planned starts not begun','not_started'));
  panel.append(el('h3','','The numbers'),grid);
  if(f.last_time?.problems.length){
   const last=el('div','increment-last');last.append(el('h3','','Last time'),el('p','hint','The problems of the final report of increment '+f.last_time.number+' (version '+f.last_time.version+', '+date(f.last_time.finalized_at)+'), checked against the signals of this increment.'));

@@ -56,3 +56,21 @@ assert.match(html,/<label class="checkbox"><input id="calendar-upcoming" type="c
 assert.equal((app.match(/calendar_upcoming:\$\('calendar-upcoming'\)\.checked/g)||[]).length,2);
 assert.match(app,/\$\('calendar-upcoming'\)\.checked=s\.calendar_upcoming!==false/);
 console.log('Today meetings PASS: connected and on only, error in place, Record with the title, the setting.');
+// One task, one card (2026-12-15): the first section keeps the task and the later reasons join it; Focus and
+// Starts soon keep their rows and do not hide them elsewhere.
+{
+ const T=require('../web/task-model.js');
+ const merged=T.mergeToday([
+  {keep:true,rows:[{task_id:'a',reason:'In progress'}]},
+  {rows:[{task_id:'a',reason:'Next check is due'},{text:'Decision',reason:'Raised at a daily'}]},
+  {rows:[{task_id:'a',reason:'Blocked'},{task_id:'b',reason:'Blocked'},{task_id:'a',reason:'Next check is due'}]},
+  {keep:true,rows:[{task_id:'b',reason:'Starts tomorrow'}]},
+  {rows:[{task_id:'b',reason:'The work is delivered and waits for your check'}]}]);
+ assert.deepEqual(merged,[[{task_id:'a',reason:'In progress'}],
+  [{task_id:'a',reason:'Next check is due · Blocked'},{text:'Decision',reason:'Raised at a daily'}],
+  [{task_id:'b',reason:'Blocked · The work is delivered and waits for your check'}],
+  [{task_id:'b',reason:'Starts tomorrow'}],[]]);
+ const app=require('node:fs').readFileSync('web/app.js','utf8');
+ assert.match(app,/AtlantaTasks\.mergeToday\(sections\.map\(\(\[,rows,,,ahead\],i\)=>\(\{rows,keep:i===0\|\|!!ahead\}\)\)\)\.forEach\(\(rows,i\)=>\{sections\[i\]\[1\]=rows;\}\);/);
+ console.log('Today one task one card PASS: first section keeps it, later reasons join, Focus and Starts soon apart.');
+}

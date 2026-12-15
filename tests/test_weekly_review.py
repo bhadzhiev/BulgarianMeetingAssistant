@@ -55,6 +55,14 @@ class WeeklyFactsTests(unittest.TestCase):
         self.assertEqual(ids['meetings'], ['m1'])
         self.assertEqual(result['counts']['done'], 1)
 
+    def test_start_dates_show_work_not_started_and_work_starting_next_week(self):
+        items = [task('missed', start_date='2026-12-10'), task('begun', start_date='2026-12-10', workflow_state='in_progress'),
+                 task('sunday', start_date='2026-12-13'), task('soon', start_date='2026-12-16'), task('far', start_date='2026-12-28')]
+        result = facts(items, [], [], lambda i: '', START, TODAY)
+        ids = {k: [r['id'] for r in v] for k, v in result['sections'].items()}
+        self.assertEqual((ids['unstarted'], ids['starting']), (['missed'], ['soon']))
+        self.assertEqual((result['sections']['unstarted'][0]['detail'], result['sections']['starting'][0]['date']), ('Planned start', '2026-12-16'))
+
     def test_the_current_week_reads_the_state_as_of_today(self):
         result = facts([task('late', due_date='2026-12-15'), task('yesterday', due_date='2026-12-14')], [], [], lambda i: '', '2026-12-14', TODAY)
         self.assertEqual((result['as_of'], [r['id'] for r in result['sections']['late']]), (TODAY, ['yesterday']))

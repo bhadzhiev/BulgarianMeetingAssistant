@@ -33,4 +33,7 @@ assert.deepEqual(order,['soon1','soon2','late','none']);
 assert.match(app,/\(sort\.value==='start'\?AtlantaTasks\.byStart\(a,b\):\(a\.due_date\|\|'9999'\)\.localeCompare\(b\.due_date\|\|'9999'\)\)/);
 assert.match(app,/sort\.onchange=\(\)=>\{store\('task-sort',sort\.value\);renderTasks\(\);\};/);
 assert.doesNotMatch(app.slice(app.indexOf('function resetTaskFilters'),app.indexOf('function resetTaskFilters')+600),/task-sort/);
+// Daily review (2026-12-15): a note can set the start date of the task it updates; sent only when chosen.
+assert.match(app,/field\('State',workflow\),field\('New start date \(optional\)',start\),field\('New due date \(optional\)',due\),/);
+assert.match(app,/if\(start\.value\)changes\.start_date=start\.value;/);
 console.log('Start date editor and card PASS: field order, save on change, later start on the card, history date.');

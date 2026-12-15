@@ -13,7 +13,8 @@ from .work_items import WorkItemConflict
 
 LIMIT = 3
 FIELDS = ('decisions', 'tasks', 'updates', 'blockers', 'needs_decision', 'open_questions')
-CHANGES = {'workflow_state', 'due_date', 'follow_up_date'}
+# A note can also set the start date (2026-12-15), for example "I start on Monday"; the save checks it against the due date.
+CHANGES = {'workflow_state', 'start_date', 'due_date', 'follow_up_date'}
 RECEIPTS = 'daily-review.json'
 
 

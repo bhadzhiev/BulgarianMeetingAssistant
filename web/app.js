@@ -279,13 +279,14 @@ async function api(path,body) {
  try{
   // The update from After the daily asks the same question as the task editor (2026-11-23).
   const daily=/^\/api\/daily\/[^/]+\/review$/.test(path)&&body?.action==='update';
-  if(body&&(daily||/^\/api\/items(?:\/[a-f0-9]{1,64}|\/bulk)$/.test(path))&&(body.changes?.workflow_state==='done'||body.changes?.status==='done')&&!body.confirm_subtasks){
+  if(body&&(daily||/^\/api\/items(?:\/[a-f0-9]{1,64}|\/bulk)$/.test(path))&&(body.changes?.workflow_state==='done'||body.changes?.status==='done')){
    // Only the parents that still have an open subtask matter; the whole item list would be megabytes for one count.
-   const ids=[...new Set(body.items?.map(t=>t.id)||[daily?body.task_id:path.split('/').at(-1)])],open=(await api('/api/items/open-subtasks?ids='+ids.join(','))).parents||[];
+   // The same answer names the tasks that wait for acceptance, read from the store (2026-12-16), not from the page.
+   const ids=[...new Set(body.items?.map(t=>t.id)||[daily?body.task_id:path.split('/').at(-1)])],check=await api('/api/items/open-subtasks?ids='+ids.join(',')),open=body.confirm_subtasks?[]:check.parents||[];
    if(open.length){if(!(await ask(open.length+' unfinished subtasks will stay open. Mark the main task done anyway?',{ok:'Mark main task done',cancel:'Keep editing'})))throw Object.assign(new Error('Main task completion cancelled'),{cancelled:true});body={...body,confirm_subtasks:true};}
+   // Review acceptance on every path (2026-12-16): the card, the editor, the bulk bar and a daily ask the same question.
+   if(body.changes?.workflow_state==='done')body=await acceptReview(body,check.review||[]);
   }
-  // Review acceptance on every path (2026-12-16): the card, the editor, the bulk bar and a daily ask the same question.
-  if(body&&(daily||/^\/api\/items(?:\/[a-f0-9]{1,64}|\/bulk)$/.test(path))&&body.changes?.workflow_state==='done')body=await acceptReview(body,[...new Set(body.items?.map(t=>t.id)||[daily?body.task_id:path.split('/').at(-1)])]);
   const response=await fetch(path, body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await readApiResponse(response);ok=true;
   // A correction of a term in a task or decision offers that term for the vocabulary.
@@ -1797,8 +1798,8 @@ async function changeWithUndo(item,changes,message,undo){
 // projects with different owners (2026-12-16): any of them accepts; the order of the projects decides nothing.
 function reviewersOf(item){return AtlantaTasks.reviewers(item,state.projects?.projects||[]);}
 function reviewerNames(item){return reviewersOf(item).map(id=>(state.people||[]).find(p=>p.id===id)?.name||'Removed person').join(' or ');}
-async function acceptReview(body,ids){
- const review=ids.map(id=>(itemsData?.items||[]).find(t=>t.id===id)).filter(t=>t&&AtlantaTasks.workflow(t)==='review');if(!review.length)return body;
+async function acceptReview(body,review){
+ if(!review.length)return body;
  const others=review.filter(t=>{const by=reviewersOf(t);return by.length&&!by.includes(managerSelf);});
  if(others.length&&!(await ask(others.length===1?reviewerNames(others[0])+(reviewersOf(others[0]).length>1?' own the projects and accept':' owns the project and accepts')+' this result. Mark it done anyway?':others.length+' results are accepted by other project owners. Mark them done anyway?',{ok:'Mark done'})))throw Object.assign(new Error('Review acceptance cancelled'),{cancelled:true});
  return managerSelf?{...body,changes:{...body.changes,reviewed_by_person_id:managerSelf}}:body;
@@ -2868,7 +2869,9 @@ function renderManagerControls(){
 async function sendBulkTasks(body){
  if(bulkSaving)return;bulkSaving=true;
  try{
-  await withEditorSave($('task-bulk-bar'),async()=>{try{await api('/api/items/bulk',body);}catch(e){if(e.status>=400&&e.status<500){bulkPending=null;taskSelection.clear();}throw e;}});
+  await withEditorSave($('task-bulk-bar'),async()=>{try{await api('/api/items/bulk',body);}catch(e){if(e.status>=400&&e.status<500){bulkPending=null;taskSelection.clear();}
+   // A question that the person cancelled sent nothing (2026-12-16): no uncertain result, the selection stays.
+   if(e.cancelled)bulkPending=null;throw e;}});
   taskSelection.clear();bulkPending=null;toast(AtlantaUX.count(body.items.length,'task')+' updated on this Mac');
  }finally{bulkSaving=false;renderBulkTasks();}
  await refreshAfterItemChange();

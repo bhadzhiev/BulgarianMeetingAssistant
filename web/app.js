@@ -4556,6 +4556,12 @@ function renderIncrements(){
  if(running){status.append(el('p','notice',incrementJob.status+' · '+incrementJob.done+' of '+incrementJob.total),btn('quiet','Stop',()=>perform(async()=>{incrementJob=await api('/api/increments/stop',{job:incrementJob.id});renderIncrements();})));}
  else if(toRead)status.append(actionBtn('secondary','Read dailies with AI…',readIncrementDailies));
  panel.append(status);
+ // Planned to start (2026-12-15): the tasks whose start date falls in the increment, by code; a To do task has not started.
+ const planned=data.planned||[];
+ if(planned.length){const box=el('details','card increment-planned'),late=planned.filter(row=>row.not_started).length;box.open=true;
+  box.append(el('summary','','Planned to start · '+planned.length+(late?' · '+late+' not started':'')));
+  for(const row of planned){const line=el('div','increment-planned-row');line.append(btn('quiet weekly-title',row.text,()=>perform(()=>openTaskPanel(row.id))),el('span','hint',[row.owner,'Start '+date(row.start_date),row.due_date&&'Due '+date(row.due_date),row.not_started?'Not started':AtlantaTasks.STATES[row.state]||row.state].filter(Boolean).join(' · ')));box.append(line);}
+  panel.append(box);}
  if(!c.total){panel.append(el('p','hint','No daily stand-up in this period yet. Record a meeting of the type Daily stand-up.'));return;}
  const choice=el('div','segmented');choice.setAttribute('role','group');choice.setAttribute('aria-label','Show');
  segmentedChoice(choice,[['work','Work across dailies'],['report','Report']],incrementView,value=>perform(async()=>{if(value===incrementView)return;if(editorDirty.keys().includes('increment-report')&&!(await ask('Leave the report without saving your edits?',{ok:'Leave',danger:true})))return;editorDirty.clear('increment-report');incrementView=value;await loadTeam();}));

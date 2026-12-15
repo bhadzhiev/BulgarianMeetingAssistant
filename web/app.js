@@ -3500,6 +3500,8 @@ function renderToday(attention,upcoming={}){
   ['Ready for review',groups.review.map(item=>task(item,'The work is delivered and waits for your check',item.due_date)),'',()=>openWorkView('review')],
   ['I promised to help',attention.groups.help||[],'',null],
  ];
+ // One task, one card (2026-12-15): later sections add their reason to the first card instead of repeating the task.
+ AtlantaTasks.mergeToday(sections.map(([,rows,,,ahead],i)=>({rows,keep:i===0||!!ahead}))).forEach((rows,i)=>{sections[i][1]=rows;});
  let shown=0;
  for(const [title,rows,empty,more,ahead] of sections){
   if(!rows.length&&!empty)continue;

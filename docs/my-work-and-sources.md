@@ -19,6 +19,10 @@ already has and from your calendar. It sends no AI request and keeps no data of 
 - **Ready for review**: the delivered work that waits for your check: the tasks of projects you own, and of projects with no owner.
 - A note names the proposed tasks that wait in the Inbox.
 
+One task shows once (2026-12-15). It stays in the first section above that lists it, and the
+reasons of the later sections join its reason, for example "Next check is due · Blocked". The
+section counts count each task once. Focus and Starts soon keep their own rows.
+
 An empty section stays hidden, except Focus. Checks and delegated work need your profile
 (**This is me**). **Show in My Work** opens the matching task view. New meeting keeps its own
 address (`/?view=new`), and a recording in progress keeps its own screen.

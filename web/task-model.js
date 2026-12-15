@@ -79,6 +79,22 @@
    // Starts soon (2026-12-15): my To do tasks whose planned start comes in the next 7 days, nearest first.
    soon:accepted.filter(item=>item.start_date&&item.start_date>today&&workflow(item)==='todo'&&inView(item,'mine',{self,people,today})&&(Date.parse(item.start_date)-Date.parse(today))/864e5<=7).sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.text.localeCompare(b.text))};
  }
+ // Today consolidation (2026-12-15): a task shows once, in the first section that lists it; the reasons of the later
+ // sections join its reason, so one card says everything. A kept section (Focus, the person's own choice, and Starts
+ // soon, a look ahead) shows its rows unchanged and does not hide them elsewhere.
+ function mergeToday(sections){
+  const first=new Map(),out=sections.map(section=>{
+   if(section.keep)return section.rows;
+   const rows=[];
+   for(const row of section.rows){
+    const kept=row.task_id&&first.get(row.task_id);
+    if(kept){if(row.reason&&!kept.reasons.includes(row.reason))kept.reasons.push(row.reason);continue;}
+    const copy={...row,reasons:row.reason?[row.reason]:[]};if(row.task_id)first.set(row.task_id,copy);rows.push(copy);
+   }
+   return rows;
+  });
+  return out.map((rows,i)=>sections[i].keep?rows:rows.map(({reasons,...row})=>({...row,reason:reasons.join(' · ')})));
+ }
  // Sort by start date (2026-12-15): the nearest planned start first, tasks without one after them, then by due date.
  function byStart(a,b){return (a.start_date||'9999').localeCompare(b.start_date||'9999')||(a.due_date||'9999').localeCompare(b.due_date||'9999');}
  // Subtask start dates (2026-12-15): a soft check, never a refusal. A subtask that starts before its main task, and
@@ -138,5 +154,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,mergeToday,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
 });

@@ -131,6 +131,15 @@ def schedule(project: dict, tasks: list[dict], milestones: list[dict], today: st
     if start and start > today:
         wait = (dt.date.fromisoformat(start) - dt.date.fromisoformat(today)).days
         notes.append('Starts tomorrow' if wait == 1 else f'Starts in {wait} days')
+    # Task start dates (2026-12-15): facts only, the state stays from the target date. Only To do tasks count.
+    soon = (dt.date.fromisoformat(today) + dt.timedelta(days=7)).isoformat()
+    todo = [t for t in open_ if (t.get('workflow_state') or 'todo') == 'todo' and t.get('start_date')]
+    missed = sum(t['start_date'] < today for t in todo)
+    coming = sum(today < t['start_date'] <= soon for t in todo)
+    if missed:
+        notes.append(f'{missed} {"task" if missed == 1 else "tasks"} not started on time')
+    if coming:
+        notes.append(f'{coming} {"task starts" if coming == 1 else "tasks start"} in the next 7 days')
     if target:
         days = (dt.date.fromisoformat(target) - dt.date.fromisoformat(today)).days
         if days < 0:

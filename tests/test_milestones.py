@@ -35,6 +35,31 @@ class MilestoneStatusTests(unittest.TestCase):
                          ('on_track', ['1 of 1 tasks done', 'mark it reached when the result is checked']))
         self.assertEqual(self.state([task('a')], reached=True, target_date='2026-12-01'), ('reached', ['Marked reached', '1 linked task is still open']))
 
+    def test_a_start_date_with_no_task_begun_is_at_risk(self):
+        self.assertEqual(self.state([task('a'), task('b')], start_date='2026-12-10'),
+                         ('at_risk', ['0 of 2 tasks done', 'the planned start passed and no task has begun']))
+        for begun in (task('b', workflow_state='in_progress'), task('b', workflow_state='done', status='done')):
+            with self.subTest(begun=begun['workflow_state']):
+                self.assertEqual(self.state([task('a'), begun], start_date='2026-12-10')[0], 'on_track')
+        self.assertEqual(self.state([task('a')], start_date='2026-12-14')[0], 'on_track')
+        self.assertEqual(self.state([], start_date='2026-12-10')[0], 'no_tasks')
+        self.assertEqual(self.state([task('a')], start_date='2026-12-15'), ('on_track', ['0 of 1 tasks done', 'starts tomorrow']))
+        self.assertEqual(self.state([task('a')], start_date='2026-12-20')[1][-1], 'starts in 6 days')
+
+    def test_the_start_date_is_saved_and_not_after_the_target(self):
+        project = dict(milestones=[])
+        mid = milestones.change(project, 'add', dict(name='Pilot', start_date='2026-12-16', target_date='2026-12-31'))
+        self.assertEqual((project['milestones'][0]['start_date'], project['milestones'][0]['target_date']), ('2026-12-16', '2026-12-31'))
+        for body, message in ((dict(start_date='2027-01-05', target_date='2026-12-31'), 'The start date is after the target date'),
+                              (dict(start_date='16.12.2026'), 'A start date must use YYYY-MM-DD')):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, message):
+                milestones.change(project, 'edit', dict(id=mid, name='Pilot', **body))
+        milestones.change(project, 'edit', dict(id=mid, name='Pilot', start_date=None, target_date='2026-12-31'))
+        self.assertIsNone(project['milestones'][0]['start_date'])
+        bad = [dict(project['milestones'][0], start_date='2027-02-01')]
+        with self.assertRaisesRegex(ValueError, 'The start date is after the target date'):
+            milestones.validate(bad)
+
     def test_only_accepted_visible_active_tasks_of_the_milestone_count(self):
         counted = milestones.status(self.m, [task('a'), task('b', milestone_id='m2'), task('c', acceptance_state='proposed'),
                                              task('d', dismissed=True), task('e', workflow_state='cancelled'), dict(task('f'), kind='decision')], TODAY)

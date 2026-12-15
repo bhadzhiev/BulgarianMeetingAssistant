@@ -15,7 +15,7 @@ ID = re.compile(r'[a-f0-9]{12}')
 STATES = ('reached', 'late', 'at_risk', 'on_track', 'no_tasks')
 
 
-def _date(value) -> str | None:
+def _date(value, label='A target date') -> str | None:
     if value in (None, ''):
         return None
     try:
@@ -23,7 +23,15 @@ def _date(value) -> str | None:
             return value
     except ValueError:
         pass
-    raise ValueError('A target date must use YYYY-MM-DD')
+    raise ValueError(f'{label} must use YYYY-MM-DD')
+
+
+def _dates(body) -> dict:
+    """The start and target dates of a milestone (start since 2026-12-15): both optional, the start not after the target."""
+    start, target = _date(body.get('start_date'), 'A start date'), _date(body.get('target_date'))
+    if start and target and start > target:
+        raise ValueError('The start date is after the target date')
+    return dict(start_date=start, target_date=target)
 
 
 def validate(milestones) -> list[dict]:
@@ -38,7 +46,7 @@ def validate(milestones) -> list[dict]:
             raise ValueError('Invalid project milestone')
         seen.add(row['id'])
         _name(row.get('name'))
-        _date(row.get('target_date'))
+        _dates(row)
     return milestones
 
 
@@ -52,7 +60,7 @@ def change(project: dict, action: str, body: dict) -> str:
         name = _name(body.get('name'))
         if any(r['name'].casefold() == name.casefold() for r in rows):
             raise ValueError('This project already has a milestone with this name')
-        row = dict(id=secrets.token_hex(6), name=name, target_date=_date(body.get('target_date')), reached=False,
+        row = dict(id=secrets.token_hex(6), name=name, **_dates(body), reached=False,
                    created=dt.datetime.now(dt.timezone.utc).isoformat())
         rows.append(row)
         return row['id']
@@ -63,7 +71,7 @@ def change(project: dict, action: str, body: dict) -> str:
         name = _name(body.get('name'))
         if any(r['id'] != row['id'] and r['name'].casefold() == name.casefold() for r in rows):
             raise ValueError('This project already has a milestone with this name')
-        row.update(name=name, target_date=_date(body.get('target_date')))
+        row.update(name=name, **_dates(body))
     elif action in ('reach', 'reopen'):
         row['reached'] = action == 'reach'
     elif action == 'delete':
@@ -81,19 +89,26 @@ def status(milestone: dict, tasks: list[dict], today: str) -> dict:
     open_ = [t for t in linked if t not in done]
     blocked = sum(t.get('workflow_state') == 'blocked' for t in open_)
     late = sum(bool(t.get('due_date')) and t['due_date'] < today for t in open_)
-    target = milestone.get('target_date')
+    target, start = milestone.get('target_date'), milestone.get('start_date')
+    # The planned start passed while every open linked task is still To do and none is done: the work did not begin.
+    unstarted = bool(start and start < today and open_ and not done and all((t.get('workflow_state') or 'todo') == 'todo' for t in open_))
     soon = (dt.date.fromisoformat(today) + dt.timedelta(days=SOON_DAYS)).isoformat()
     reasons = [f'{len(done)} of {len(linked)} tasks done'] if linked else ['No tasks are linked yet']
     if blocked:
         reasons.append(f'{blocked} blocked')
     if late:
         reasons.append(f'{late} past {"its" if late == 1 else "their"} due date')
+    if unstarted:
+        reasons.append('the planned start passed and no task has begun')
+    elif start and start > today and not milestone['reached']:
+        wait = (dt.date.fromisoformat(start) - dt.date.fromisoformat(today)).days
+        reasons.append('starts tomorrow' if wait == 1 else f'starts in {wait} days')
     if milestone['reached']:
         state, reasons = 'reached', ['Marked reached'] + ([f'{len(open_)} linked task is still open' if len(open_) == 1 else f'{len(open_)} linked tasks are still open'] if open_ else [])
     elif target and target < today:
         state = 'late'
         reasons.insert(0, 'The target date passed')
-    elif blocked or late:
+    elif blocked or late or unstarted:
         state = 'at_risk'
     elif target and open_ and target <= soon:
         state = 'at_risk'

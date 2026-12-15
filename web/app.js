@@ -4089,10 +4089,12 @@ function fieldLabel(text,control){const node=el('label','',text);node.append(con
 const MILESTONE_STATES={reached:['ok','Reached'],late:['danger','Late'],at_risk:['warn','At risk'],on_track:['ok','On track'],no_tasks:['muted','No tasks']};
 async function changeMilestone(body){state.projects=(await api('/api/projects/milestone',body)).projects;lastProjects='';syncProjects();await loadWorkspace();}
 function milestoneForm(project,row){
- const form=el('form','milestone-form'),name=el('input'),target=el('input'),save=el('button','primary small-action',row?'Save milestone':'Add milestone');
+ const form=el('form','milestone-form'),name=el('input'),start=el('input'),target=el('input'),save=el('button','primary small-action',row?'Save milestone':'Add milestone');
  name.maxLength=80;name.required=true;name.placeholder='Milestone name';name.value=row?.name||'';name.setAttribute('aria-label','Milestone name');
+ // The start date (2026-12-15) is optional and not after the target; a passed start with no task begun is at risk.
+ start.type='date';start.value=row?.start_date||'';start.setAttribute('aria-label','Start date');
  target.type='date';target.value=row?.target_date||'';target.setAttribute('aria-label','Target date');save.type='submit';
- form.append(name,target,save);form.onsubmit=event=>{event.preventDefault();perform(async()=>{await changeMilestone({project_id:project.id,action:row?'edit':'add',id:row?.id,name:name.value,target_date:target.value||null});toast(row?'Milestone saved':'Milestone added');});};
+ form.append(name,start,target,save);form.onsubmit=event=>{event.preventDefault();perform(async()=>{await changeMilestone({project_id:project.id,action:row?'edit':'add',id:row?.id,name:name.value,start_date:start.value||null,target_date:target.value||null});toast(row?'Milestone saved':'Milestone added');});};
  return form;
 }
 function milestoneBlock(project){
@@ -4102,7 +4104,7 @@ function milestoneBlock(project){
  for(const row of rows){
   const line=el('div','milestone-row'),main=el('div'),top=el('div','milestone-top'),[tone,label]=MILESTONE_STATES[row.state]||['muted',row.state];
   top.append(el('strong','',row.name),statusBadge({tone,label}));
-  main.append(top,el('p','hint',[row.target_date?'Target '+date(row.target_date):'No target date',...row.reasons].join(' · ')));
+  main.append(top,el('p','hint',[row.start_date?'Start '+date(row.start_date):'',row.target_date?'Target '+date(row.target_date):'No target date',...row.reasons].filter(Boolean).join(' · ')));
   const actions=el('div','action-group');
   actions.append(actionBtn('secondary small-action',row.reached?'Reopen':'Mark reached',()=>changeMilestone({project_id:project.id,action:row.reached?'reopen':'reach',id:row.id})));
   const edit=el('details','milestone-edit');edit.append(el('summary','','Edit'),milestoneForm(project,row));

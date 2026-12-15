@@ -6,7 +6,10 @@ assert.match(app,/if\(current&&current\.id!=='__none__'\)box\.append\(healthBloc
 const block=slice('function milestoneBlock(','async function loadWorkspace(');
 // Open milestones first, then by target date; every row shows the state from code and its reasons.
 assert.match(block,/sort\(\(a,b\)=>Number\(a\.reached\)-Number\(b\.reached\)\|\|\(a\.target_date\|\|'9999'\)\.localeCompare\(b\.target_date\|\|'9999'\)/);
-assert.match(block,/\[row\.target_date\?'Target '\+date\(row\.target_date\):'No target date',\.\.\.row\.reasons\]\.join\(' · '\)/);
+assert.match(block,/\[row\.start_date\?'Start '\+date\(row\.start_date\):'',row\.target_date\?'Target '\+date\(row\.target_date\):'No target date',\.\.\.row\.reasons\]\.filter\(Boolean\)\.join\(' · '\)/);
+// The form has the start date before the target, and sends both (2026-12-15).
+assert.match(app,/form\.append\(name,start,target,save\);/);
+assert.match(app,/name:name\.value,start_date:start\.value\|\|null,target_date:target\.value\|\|null\}\);/);
 assert.match(app,/const MILESTONE_STATES=\{reached:\['ok','Reached'\],late:\['danger','Late'\],at_risk:\['warn','At risk'\],on_track:\['ok','On track'\],no_tasks:\['muted','No tasks'\]\};/);
 assert.match(block,/row\.reached\?'Reopen':'Mark reached'/);
 // Delete asks first and says that the tasks stay.

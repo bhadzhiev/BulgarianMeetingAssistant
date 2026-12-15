@@ -378,7 +378,8 @@ class Conversations:
                     change=code.get((link['repository'].casefold(),'pr:'+str(link['number']))) if pull else None
                     if change:found['code'].append(dict(id='change:'+change['report_id']+':'+change['id'],kind='code',label=change['label'],date=change.get('date'),ref=dict(url=change['url'],report_id=change['report_id'],sha=change.get('sha'))))
                 stages['conversation']+=origins(item)+found['conversation'];stages['github']+=found['github'];stages['code']+=found['code']
-                stages['task' if item['kind']=='task' else 'decision'].append(dict(id='item:'+key,kind=item['kind'],label=item['text'],date=item.get('created'),status=item['status'],ref=dict(item_id=key)))
+                stages['task' if item['kind']=='task' else 'decision'].append(dict(id='item:'+key,kind=item['kind'],label=item['text'],date=item.get('created'),status=item['status'],ref=dict(item_id=key),
+                                                                                   **({k:item[k] for k in ('start_date','due_date') if item['kind']=='task' and item.get(k)})))
             for name in stages:stages[name]=list({node['id']:node for node in stages[name]}.values())
             dates=[node['date'] for nodes in stages.values() for node in nodes if node.get('date')]
             chains.append(dict(id=start,stages=stages,relationships=[copy.deepcopy(e) for e in edges if e['from_id'] in group],

@@ -132,6 +132,10 @@ PR with the same repository and number in a repository report of the connected
 GitHub account. Each step opens its evidence. **Timeline → Events** lists the same
 records by day, including those merged code changes.
 
+The planned dates (2026-12-15) appear in both views. A task step shows its **Start** and
+**Due** date. Under the title, a short list shows the **Start** and **Target** dates of the
+project and of its open milestones, ordered by date. Set those dates in Overview.
+
 Projects have **Conversations** and **Timeline** tabs. The timeline combines
 meeting/source dates, recorded WorkItem history and dated GitHub source captures,
 with evidence navigation and explicitly stored relationships. It does not infer

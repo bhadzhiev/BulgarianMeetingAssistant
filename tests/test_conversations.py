@@ -204,6 +204,13 @@ class TraceTests(unittest.TestCase):
         self.s.active=self.meeting
         try:self.assertFalse(self.s.item_list()['meetings'][self.meeting]['has_audio'])
         finally:self.s.active=None
+    def test_a_task_step_carries_its_start_and_due_date(self):
+        _,chain=self.chain();node=chain['stages']['task'][0]
+        self.assertNotIn('start_date',node);self.assertNotIn('due_date',node)
+        item=self.s.items.items[self.task['id']]
+        self.s.update_item(self.task['id'],item['text'],dict(start_date='2026-12-16',due_date='2026-12-20'),item.get('revision'))
+        _,chain=self.chain();node=chain['stages']['task'][0]
+        self.assertEqual((node['start_date'],node['due_date']),('2026-12-16','2026-12-20'))
     def test_without_a_saved_relationship_similar_items_stay_in_separate_chains(self):
         self.report()
         with patch.object(self.s.repo_reports,'account',return_value='1'):timeline,chain=self.chain()

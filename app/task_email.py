@@ -189,6 +189,9 @@ def _history(service, item):
             due = _pair(changes, 'due_date')
             if due:
                 lines.append('Срок: ' + (_date(due[0]) or 'без срок') + ' → ' + (_date(due[1]) or 'без срок'))
+            start = _pair(changes, 'start_date')
+            if start:
+                lines.append('Начало: ' + (_date(start[0]) or 'без начало') + ' → ' + (_date(start[1]) or 'без начало'))
             state = _pair(changes, 'workflow_state') or _pair(changes, 'status')
             if state and state[1] in STATES:
                 lines.append('Статус: ' + STATES[state[1]])
@@ -205,8 +208,11 @@ def _block(service, item, number=None, full=True):
         lines += ['Подробности: ' + item['details'].strip()]
     if (item.get('completion_criteria') or '').strip():
         lines += ['Очакван резултат: ' + item['completion_criteria'].strip()]
-    lines += ['Отговорник: ' + (owner['name'] if owner else 'без отговорник'),
-              'Срок: ' + (_date(item.get('due_date')) or 'без срок')]
+    lines.append('Отговорник: ' + (owner['name'] if owner else 'без отговорник'))
+    # The start date (2026-12-15) shows only when it is set: most tasks have none, and "no start" says nothing.
+    if _date(item.get('start_date')):
+        lines.append('Начало: ' + _date(item['start_date']))
+    lines.append('Срок: ' + (_date(item.get('due_date')) or 'без срок'))
     state = item.get('workflow_state') or ('done' if item.get('status') == 'done' else 'todo')
     lines.append('Статус: ' + STATES.get(state, state))
     projects = [p['name'] for p in (service.projects.get('projects', key) for key in item.get('project_ids') or []) if p]

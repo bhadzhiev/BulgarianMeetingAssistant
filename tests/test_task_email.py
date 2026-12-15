@@ -120,6 +120,18 @@ class TaskEmailTests(unittest.TestCase):
         self.assertIn('Създадена', lines[0]);self.assertIn('Стъпка 11', lines[-1]);self.assertNotIn('Стъпка 0', body)
         self.assertNotIn('Обсъдена', body)
 
+    def test_the_start_date_shows_only_when_set_and_its_changes_are_history(self):
+        body = task_email.prepare(self.s, dict(item_id=self.first['id']))['body']
+        self.assertNotIn('Начало', body)
+        item = self.s.items.items[self.first['id']]
+        self.s.update_item(item['id'], item['text'], dict(start_date='2026-11-10'), item.get('revision'))
+        item = self.s.items.items[self.first['id']]
+        self.s.update_item(item['id'], item['text'], dict(start_date='2026-11-11'), item.get('revision'))
+        body = task_email.prepare(self.s, dict(item_id=self.first['id'], include_context=True))['body']
+        self.assertIn('Отговорник: Maria\nНачало: 11.11.2026\nСрок: 12.11.2026', body)
+        self.assertIn('Начало: без начало → 10.11.2026', body)
+        self.assertIn('Начало: 10.11.2026 → 11.11.2026', body)
+
     def test_a_task_without_quotes_or_changes_has_no_empty_sections(self):
         body = task_email.prepare(self.s, dict(item_id=self.second['id']))['body']
         self.assertIn('Статус: за изпълнение', body)

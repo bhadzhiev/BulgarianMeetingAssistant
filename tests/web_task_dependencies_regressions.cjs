@@ -30,4 +30,9 @@ assert.match(editor,/btn\('quiet small-action','Remove',\(\)=>\{waits\.splice\(w
 assert.match(app,/peopleSection\]\),footer\);peopleSection\.after\(waitsSection\);/);
 assert.match(app,/if\(JSON\.stringify\(waits\)!==JSON\.stringify\(item\.depends_on\|\|\[\]\)\)changes\.depends_on=waits;/);
 assert.match(css,/\.task-fact\.task-waits\.ready\{color:var\(--ok\)\}/);
+// New task: the same Waits for list; it works without a loaded task list; sent only when tasks are chosen.
+assert.match(app,/const open=\(\)=>\(typeof itemsData!=='undefined'&&itemsData\?\.items\|\|\[\]\)\.filter\(t=>t\.kind==='task'&&t\.acceptance_state!=='proposed'&&!t\.dismissed&&t\.status!=='done'&&!\['done','cancelled'\]\.includes\(t\.workflow_state\)\);/);
+assert.match(app,/const choices=open\(\)\.filter\(t=>!waits\.includes\(t\.id\)\)/);
+assert.match(app,/grid\.append\(label\('Waits for',waitsPick\),waitsList\);drawWaits\(\);/);
+assert.equal((app.match(/\.\.\.\(waits\.length\?\{depends_on:\[\.\.\.waits\]\}:\{\}\),/g)||[]).length,2);
 console.log('Dependencies editor PASS: chosen list, open tasks to add, needed by, save on change.');

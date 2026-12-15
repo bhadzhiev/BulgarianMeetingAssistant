@@ -259,6 +259,7 @@ def create(service, body):
     projects=body.get('project_ids')
     if projects is not None and (not isinstance(projects,list) or len(projects)>50 or any(not isinstance(p,str) or not service.projects.get('projects',p) for p in projects)):raise ValueError('Choose existing projects')
     if body.get('milestone_id') is not None:fields['milestone_id']=service._milestone_of(body['milestone_id'],projects)
+    if body.get('depends_on'):fields['depends_on']=service._dependencies(dict(id=''),body['depends_on'])
     provider=body.get('provider')
     capture_meeting=body.get('capture_meeting_id') if provider=='manual' else None
     if capture_meeting:

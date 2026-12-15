@@ -112,6 +112,13 @@ class DraftTests(unittest.TestCase):
         result=task_draft.create(self.s,dict(self.approved(),title='Check backup',project_ids=[project],milestone_id=mid,operation_id='2'*32))
         self.assertEqual(self.s.items.items[result['item_id']]['milestone_id'],mid)
 
+    def test_source_task_waits_for_existing_tasks(self):
+        other=self.s.create_task(dict(request_id='9'*32,text='Restore test'))
+        with self.assertRaisesRegex(ValueError,'Choose existing tasks'):
+            task_draft.create(self.s,dict(self.approved(),title='Check backup',depends_on=['f'*16],operation_id='3'*32))
+        result=task_draft.create(self.s,dict(self.approved(),title='Check backup',depends_on=[other['id']],operation_id='4'*32))
+        self.assertEqual(self.s.items.items[result['item_id']]['depends_on'],[other['id']])
+
     def test_source_task_keeps_person_selected_priority(self):
         body=dict(self.approved(),title='Check backup',priority='high',operation_id='c'*32)
         result=task_draft.create(self.s,body)

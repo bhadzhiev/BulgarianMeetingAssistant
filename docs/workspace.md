@@ -13,6 +13,13 @@ done and the work that remains: open tasks, results that wait for acceptance, op
 and milestones that are not reached. Nothing closes by itself; open work stays open until you close or
 move it.
 
+A project without a goal, an owner, a target date or a milestone shows **Set up this project** on its
+overview. Write the goal there, and go to the owner, the target date or a first milestone in one step. The
+section shows the existing work of the project. It lists open tasks without a project whose repository is
+one of the project's repositories; **Add to project** adds one task at a time. **Review tasks without a
+project** opens the unassigned work. Atlanta never assigns a task by itself, and the section uses no AI. It
+leaves when all four steps are done.
+
 Use **Archive project…** from the project overview to take a finished or paused
 project out of active project browsing. The confirmation shows open tasks and
 questions. Archived projects keep their ID, source links, meetings and tasks.

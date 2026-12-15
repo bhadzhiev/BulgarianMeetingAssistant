@@ -4207,6 +4207,32 @@ function projectStage(project,items){
  box.append(fieldLabel('Stage',stage));if(project.lifecycle_at&&project.lifecycle)box.append(el('span','hint',PROJECT_STAGE[project.lifecycle][1]+' since '+date(project.lifecycle_at+'T12:00:00')));
  return box;
 }
+// Project setup (2026-12-16): a project grows its plan step by step, beside the work it already has. Code finds the
+// candidates (a task without a project whose repository is one of the project's); the person adds each one. No AI.
+function setupSteps(project){return [['goal','A goal',!!project.goal],['owner','An owner',!!project.owner_person_id],['target','A target date',!!project.target_date],['milestone','A first milestone',!!(project.milestones||[]).length]];}
+function setupCandidates(project,items){
+ const repos=new Set((project.repositories||[]).map(r=>r.toLowerCase()));if(!repos.size)return [];
+ return items.filter(i=>i.kind==='task'&&AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed'&&!i.dismissed&&!(i.effective_project_ids||[]).length&&repos.has((i.destination_repository||'').toLowerCase()));
+}
+function projectSetup(project,data){
+ const steps=setupSteps(project),done=steps.filter(([, ,ok])=>ok).length;if(done===steps.length)return null;
+ const box=el('section','project-setup'),head=el('div','milestone-top');head.append(el('h3','','Set up this project'),el('span','hint',done+' of '+steps.length+' done'));box.append(head);
+ if(!project.goal){const area=el('textarea','project-goal-edit'),save=btn('primary small-action','Save goal');area.maxLength=500;area.rows=2;area.placeholder='What should this project achieve?';area.setAttribute('aria-label','Goal of '+project.name);
+  save.onclick=()=>perform(async()=>{if(!area.value.trim())return toast('Write the goal first');state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'goal',value:area.value})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project goal saved');});
+  const goal=el('div','project-setup-goal');goal.append(area,save);box.append(goal);}
+ const list=el('ul','project-setup-steps');
+ for(const [key,label,ok] of steps.filter(([key])=>key!=='goal')){const row=el('li',ok?'done':'');row.append(icon(ok?'check':'circle'),document.createTextNode(' '+label));
+  if(!ok){const go=btn('quiet small-action',key==='milestone'?'Add milestone':'Set in Owner and dates',()=>{if(key==='milestone'){const add=document.querySelector('.project-milestones .milestone-add');if(add){add.open=true;add.scrollIntoView({block:'center'});add.querySelector('input')?.focus();}}else{const field=document.querySelector('.project-details '+(key==='owner'?'select':'input[aria-label="Target date"]'));field?.scrollIntoView({block:'center'});field?.focus();}});row.append(go);}
+  list.append(row);}
+ box.append(list);
+ const tasks=(data.items||[]).filter(i=>i.kind==='task'),counts=[[project.meetings,'meeting'],[tasks.filter(t=>AtlantaTasks.isOpen(t)&&t.acceptance_state!=='proposed'&&!t.dismissed).length,'open task'],[tasks.filter(t=>AtlantaTasks.workflow(t)==='done').length,'completed task'],[(data.items||[]).filter(i=>i.kind==='decision'&&i.status==='accepted').length,'decision'],[project.open_questions,'open question']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));
+ box.append(el('p','hint','Existing work: '+(counts.join(' · ')||'none yet')));
+ const all=itemsData?.items||[],candidates=setupCandidates(project,all),loose=all.filter(i=>i.kind==='task'&&AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed'&&!i.dismissed&&!(i.effective_project_ids||[]).length);
+ if(candidates.length){box.append(el('p','project-setup-label','Tasks without a project, in a repository of '+project.name));
+  for(const task of candidates.slice(0,5)){const row=el('div','project-setup-task');row.append(el('span','',task.text),btn('secondary small-action','Add to '+project.name,()=>perform(async()=>{await api('/api/items/'+task.id,{text:task.text,revision:task.revision,changes:{project_ids:[project.id]}});lastTasks='';itemsData=await api('/api/items?light=1');await loadWorkspace();toast('Added to '+project.name);})));box.append(row);}}
+ if(loose.length)box.append(btn('quiet small-action','Review '+AtlantaUX.count(loose.length,'task')+' without a project',()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value='__none__';await loadWorkspace();})));
+ return box;
+}
 function fieldLabel(text,control){const node=el('label','',text);node.append(control);return node;}
 // Milestones (2026-12-14): the person names them and links tasks; the state and its reasons come from code.
 const MILESTONE_STATES={reached:['ok','Reached'],late:['danger','Late'],at_risk:['warn','At risk'],on_track:['ok','On track'],no_tasks:['muted','No tasks']};
@@ -4283,7 +4309,7 @@ function renderWorkspace(){
    lastProjects='';syncProjects();await loadWorkspace();toast(current.archived?'Project restored':'Project archived');
   }));
   box.append(el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects. Source states and saved quotes remain unchanged.'));
-  if(current&&current.id!=='__none__')box.append(...[projectNowBlock(current),healthBlock(current)].filter(Boolean),projectDetails(current),riskBlock(current),milestoneBlock(current));
+  if(current&&current.id!=='__none__')box.append(...[projectSetup(current,data),projectNowBlock(current),healthBlock(current)].filter(Boolean),projectDetails(current),riskBlock(current),milestoneBlock(current));
   if(current&&current.id!=='__none__')box.append(repositoryEditor(current));else{const repositories=el('section','project-repos');repositories.append(el('h3','','Repositories'),el('p','hint','Choose a project above to view and link its repositories.'));box.append(repositories);}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?i.status==='open':i.status==='accepted'));

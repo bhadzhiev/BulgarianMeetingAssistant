@@ -2489,6 +2489,16 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .project-stage{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:8px 0}
 .project-stage label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
 .project-card-head .status-badge{margin-left:auto}
+/* Project setup (2026-12-16): the steps that are missing, the existing work and the candidate tasks. */
+.project-setup{display:grid;gap:8px;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+.project-setup-goal{display:flex;gap:8px;align-items:flex-end}
+.project-setup-goal textarea{flex:1}
+.project-setup-steps{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.project-setup-steps li{display:flex;align-items:center;gap:6px}
+.project-setup-steps li.done{color:var(--muted)}
+.project-setup-label{margin:4px 0 0;font-weight:600}
+.project-setup-task{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.project-setup>button{justify-self:start}
 .project-details-fields{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .project-details-fields label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
 .project-card-plan{font-size:.8rem}

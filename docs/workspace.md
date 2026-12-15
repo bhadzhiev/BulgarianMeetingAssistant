@@ -66,7 +66,8 @@ owner and keeps the dates. A restored project keeps its owner and dates.
 
 ### Project milestones
 
-A milestone is a named target in a project, with an optional target date (2026-12-14). Add it
+A milestone is a named target in a project, with an optional start date (2026-12-15) and
+target date (2026-12-14). The start cannot be after the target. Add it
 in the project overview with **＋ Milestone**. Link a task to it with the **Milestone** field
 of New task or the task editor. The field lists the milestones of the task's project and hides when the
 project has none.
@@ -76,7 +77,8 @@ Atlanta sets the state of each milestone by code and shows the reasons next to i
 - **Reached**: you marked it reached. Open linked tasks are named.
 - **Late**: the target date passed and you did not mark it reached.
 - **At risk**: a linked task is blocked or past its due date, or the target is within 7 days
-  and tasks are still open.
+  and tasks are still open, or the start date passed and every open linked task is still To do.
+  A start date in the future shows as "starts in N days".
 - **On track**: the other cases with linked tasks. When every linked task is done, the reason
   asks you to mark it reached after you check the result.
 - **No tasks**: no task is linked yet.

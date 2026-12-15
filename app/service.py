@@ -2979,8 +2979,9 @@ class MeetingService:
                     row['email_sent'] = next((dict(at=event.get('at'), email=event['email']) for event in reversed(item.get('history', []))
                                               if event.get('event') == 'email_sent' and event.get('email')), None)
                     row.pop('history', None)
-                    # A question card shows its evidence quotes; a task or decision card does not.
-                    if item['kind'] != 'question':
+                    # Decision and question cards show their Saved quotes in the list (#303, 2026-12-15); only the
+                    # compact task card drops them. History loads when the person opens it (historyBlock).
+                    if item['kind'] == 'task':
                         row.pop('evidence', None)
                 rows.append(row)
             graph = WorkGraph(self.items).snapshot()

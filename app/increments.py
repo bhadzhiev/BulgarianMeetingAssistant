@@ -228,7 +228,7 @@ def planned(service, increment) -> list[dict]:
     """The tasks planned to start in the increment (2026-12-15), by code from their start dates, with their state now.
 
     The open increment counts starts up to today. A task still To do is "not started". Proposed, hidden and cancelled
-    tasks and tasks only in archived projects do not count. Nothing goes to AI: the report facts do not use this list.
+    tasks and tasks only in archived projects do not count. The report uses only the two counts, never the titles.
     """
     end = increment['end'] or (dt.date.fromisoformat(_today()) + dt.timedelta(days=1)).isoformat()
     archived = {p['id'] for p in service.projects.data['projects'] if p.get('archived')}

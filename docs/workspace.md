@@ -257,7 +257,7 @@ dailies then belong to the increment before it.
 **Planned to start** (2026-12-15) lists the tasks whose start date falls in the increment, with
 the owner, the start and due dates and the state now. The open increment counts starts up to
 today. A task still To do shows **Not started**, and the heading counts them. The list comes from
-the task dates by code. It needs no read dailies, and it is not part of the report facts.
+the task dates by code. It needs no read dailies. The report gets only its two counts (below).
 
 **Read dailies with AI…** shows the model, the address and the size of the requests first.
 Nothing is sent before you confirm. Atlanta then reads each daily of the increment, oldest
@@ -283,7 +283,9 @@ itself, without AI: the numbers (compared with the previous increment) and where
 stops. A signal is work that stays open in three or more dailies, open work in three or more
 dailies with no task, work that is open a week or more after it was called done, and a person
 or an outside party that the team waits for in two or more dailies. The signals with the most
-dailies, days and people come first, each with its quotes.
+dailies, days and people come first, each with its quotes. The numbers also count the tasks
+with a start date in the increment and how many of them are still To do (2026-12-15). Only the
+two counts go into the request, not the task titles.
 
 **Draft the report with AI…** shows the model, the address and the size first. One request
 sends the numbers, the signals and their quotes with names; no transcript is sent. The AI writes

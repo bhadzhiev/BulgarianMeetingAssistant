@@ -42,4 +42,6 @@ assert.match(view,/It becomes the text the team got\. The next increment checks 
 assert.match(view,/if\(final\)actions\.append\(actionBtn\('secondary','New version'/);
 assert.match(view,/row\.still\?'Still seen':'Not seen now'/);
 assert.match(slice('function incrementSignal(','function downloadIncrementReport('),/if\(row\.kind\.includes\('no_task'\)\)main\.append\(btn\('secondary small-action','Create task…',\(\)=>perform\(\(\)=>openManualTask\(null,\{text:row\.title/);
+// Planned starts (2026-12-15): the not started count of the tasks planned to start in the increment.
+assert.match(app,/metric\(n\.planned_starts==null\?null:n\.not_started\+' of '\+n\.planned_starts,'Planned starts not begun','not_started'\)\);/);
 console.log('Increment report versions PASS: finalize, read-only final, new version, last time, create task.');

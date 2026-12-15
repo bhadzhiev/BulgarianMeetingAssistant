@@ -89,6 +89,24 @@ class IncrementReportTests(unittest.TestCase):
         increments.extract(self.service, self.daily('2026-11-06'), self.complete(day_answer('done')))
         self.assertTrue(increment_report.read(self.service, self.increment['id'])['stale'])
 
+    def test_the_numbers_count_planned_starts_and_send_no_task_titles(self):
+        made = [self.service.create_task(dict(request_id=c * 32, text='Задача ' + c, start_date=start))
+                for c, start in (('a', '2026-11-05'), ('b', '2026-11-10'), ('c', '2099-01-01'))]
+        self.service.update_item(made[1]['id'], made[1]['text'], dict(workflow_state='in_progress'),
+                                 self.service.items.items[made[1]['id']].get('revision'))
+        data = increment_report.facts(self.service, self.increment['id'])
+        self.assertEqual((data['numbers']['planned_starts'], data['numbers']['not_started']), (2, 1))
+        calls = []
+        def complete(target, messages, schema, name, timeout, api_key):
+            calls.append(messages)
+            return self.draft_answer(increment_report.facts(self.service, self.increment['id']))
+        report = increment_report.generate(self.service, self.increment['id'], complete)
+        request = calls[0][1]['content']
+        self.assertIn('"planned_starts": 2, "not_started": 1', request)
+        self.assertNotIn('Задача a', request)
+        self.assertIn('| Задачи с начало в периода | 2 |', report['text'])
+        self.assertIn('| От тях незапочнати | 1 |', report['text'])
+
     def test_the_person_edits_the_text_and_a_stale_revision_is_refused(self):
         with self.assertRaisesRegex(ValueError, 'Draft the report first'):
             increment_report.save(self.service, dict(increment_id=self.increment['id'], text='x', revision=0))

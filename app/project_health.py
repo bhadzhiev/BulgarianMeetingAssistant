@@ -73,7 +73,12 @@ def change(project: dict, action: str, body: dict) -> str:
 
 
 def health(project: dict, tasks: list[dict], milestones: list[dict], schedule: dict, today: str) -> dict:
-    """Off track, needs attention, on track or no plan, with the reasons by code."""
+    """Off track, needs attention, on track, not enough dates or no plan, with the reasons by code.
+
+    A missed planned start needs attention (2026-12-15), as in the schedule notes. On track needs a date to measure
+    against: the target date, a milestone date or the due date of an open task. Open work without any of them is
+    "not enough dates", not "on track".
+    """
     open_ = [t for t in tasks if t.get('kind') == 'task' and t.get('status') == 'open' and t.get('workflow_state') not in ('done', 'cancelled')
              and t.get('acceptance_state') != 'proposed' and not t.get('dismissed')]
     risks = [r for r in project.get('risks') or [] if r['open']]
@@ -96,12 +101,20 @@ def health(project: dict, tasks: list[dict], milestones: list[dict], schedule: d
     blocked = sum(t.get('workflow_state') == 'blocked' for t in open_)
     if blocked:
         amber.append(f'{blocked} {"task is" if blocked == 1 else "tasks are"} blocked')
+    missed = sum(bool(t.get('start_date')) and t['start_date'] < today and (t.get('workflow_state') or 'todo') == 'todo' for t in open_)
+    if missed:
+        amber.append(f'{missed} {"task" if missed == 1 else "tasks"} not started on time')
     if red:
         return dict(state='off_track', reasons=red + amber)
     if amber:
         return dict(state='attention', reasons=amber)
     if not (open_ or milestones or risks or project.get('target_date')):
         return dict(state='no_plan', reasons=['No open tasks, dates, milestones or risks yet'])
+    dated = project.get('target_date') or any(m.get('target_date') or m.get('start_date') for m in milestones if m.get('state') != 'reached') \
+        or any(t.get('due_date') for t in open_)
+    if open_ and not dated:
+        return dict(state='no_dates', reasons=[f'{len(open_)} open {"task" if len(open_) == 1 else "tasks"} without a due date',
+                                               'Set a target date, a milestone date or due dates to measure progress'])
     reasons = [f'{len(open_)} open {"task" if len(open_) == 1 else "tasks"}, none past due or blocked'] if open_ else ['No open tasks']
     if risks:
         reasons.append(f'{len(risks)} open {"risk" if len(risks) == 1 else "risks"} with low or medium impact')

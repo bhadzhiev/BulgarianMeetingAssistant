@@ -68,7 +68,7 @@ owner and keeps the dates. A restored project keeps its owner and dates.
 
 A milestone is a named target in a project, with an optional target date (2026-12-14). Add it
 in the project overview with **＋ Milestone**. Link a task to it with the **Milestone** field
-of the task editor. The field lists the milestones of the task's project and hides when the
+of New task or the task editor. The field lists the milestones of the task's project and hides when the
 project has none.
 
 Atlanta sets the state of each milestone by code and shows the reasons next to it:

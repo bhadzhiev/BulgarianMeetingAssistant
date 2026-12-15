@@ -104,6 +104,14 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(task['start_date'],'2026-12-16')
         self.assertIn('start_date',task['manual'])
 
+    def test_source_task_keeps_a_milestone_of_its_project(self):
+        project=self.s.create_project('Platform')['id']
+        mid=self.s.change_milestone(dict(project_id=project,action='add',name='Pilot'))['id']
+        with self.assertRaisesRegex(ValueError,'Choose a milestone of the project of this task'):
+            task_draft.create(self.s,dict(self.approved(),title='Check backup',milestone_id=mid,operation_id='1'*32))
+        result=task_draft.create(self.s,dict(self.approved(),title='Check backup',project_ids=[project],milestone_id=mid,operation_id='2'*32))
+        self.assertEqual(self.s.items.items[result['item_id']]['milestone_id'],mid)
+
     def test_source_task_keeps_person_selected_priority(self):
         body=dict(self.approved(),title='Check backup',priority='high',operation_id='c'*32)
         result=task_draft.create(self.s,body)

@@ -23,4 +23,11 @@ assert.match(editor,/project\.addEventListener\('change',milestoneOptions\);/);
 assert.match(app,/if\(milestone\.value!==\(item\.milestone_id\|\|''\)\)changes\.milestone_id=milestone\.value\|\|null;/);
 assert.match(app,/for\(const control of \[\.\.\.coChecks,area,details,criterion,owner,priority,start,due,follow,project,milestone,workflow,update\]\)/);
 assert.match(css,/\.milestone-row\{display:flex;justify-content:space-between;/);
+// New task: the same field after Project; the list follows the project and the meeting's project; sent only when set.
+const newTask=slice("// A task links to one milestone of its project (2026-12-14), here as in Edit task","const label=(name,input)");
+assert.match(newTask,/find\(p=>p\.id===project\.value\)\?\.milestones\|\|\[\]\)\.filter\(m=>!m\.reached\)/);
+assert.match(newTask,/project\.onchange=\(\)=>\{projectEdited=true;editorDirty\.set\(dirtyKey,true\);milestoneOptions\(\);\}/);
+assert.match(newTask,/\{activeOnly:true\}\);milestoneOptions\(\);\}\}/);
+assert.match(app,/label\('Project',project\),label\('Milestone',milestone\)\);milestoneOptions\(\);/);
+assert.equal((app.match(/\.\.\.\(milestone\.value\?\{milestone_id:milestone\.value\}:\{\}\),/g)||[]).length,2);
 console.log('Milestones editor PASS: project milestones only, follows the project, hidden without milestones, saved when changed.');

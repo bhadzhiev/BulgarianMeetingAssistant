@@ -1693,6 +1693,15 @@ class MeetingService:
             self.projects.save()
             return dict(projects=self.projects.data)
 
+    def _milestone_of(self, value, project_ids):
+        """A milestone ID for a new task: an open milestone of one of its projects, or None (2026-12-14)."""
+        if value is None:
+            return None
+        owner, row = self.projects.milestone(value) if isinstance(value, str) else (None, None)
+        if not owner or owner['id'] not in (project_ids or []):
+            raise ValueError('Choose a milestone of the project of this task')
+        return value
+
     def _dependencies(self, item, value):
         """The tasks that this task waits for: existing tasks, not itself, at most 20, and no cycle (2026-12-14)."""
         from .work_items import MAX_DEPENDENCIES
@@ -3318,8 +3327,10 @@ class MeetingService:
             except (TypeError,ValueError):raise ValueError('Due date must use YYYY-MM-DD') from None
         from .work_items import start_date
         start=start_date(body.get('start_date'),due)
+        milestone=self._milestone_of(body.get('milestone_id'),[project_id] if project_id else [])
         payload=dict(text=text.strip(),owner=(owner or '').strip() or None,due_date=due,meeting_id=meeting_id,project_id=project_id)
         if start:payload['start_date']=start
+        if milestone:payload['milestone_id']=milestone
         if priority!='normal':payload['priority']=priority
         if (details or '').strip():payload['details']=details.strip()
         if (criteria or '').strip():payload['completion_criteria']=criteria.strip()
@@ -3398,6 +3409,7 @@ class MeetingService:
             if payload.get('details'):item['details']=payload['details'];item['manual'].append('details')
             if payload.get('completion_criteria'):item['completion_criteria']=payload['completion_criteria'];item['manual'].append('completion_criteria')
             if payload.get('start_date'):item['start_date']=payload['start_date'];item['manual'].append('start_date')
+            if payload.get('milestone_id'):item['milestone_id']=payload['milestone_id'];item['manual'].append('milestone_id')
             if project_id is not None:item['project_ids']=[project_id]
             elif 'project_ids' in payload:item['project_ids']=[]
             if mention is not None:

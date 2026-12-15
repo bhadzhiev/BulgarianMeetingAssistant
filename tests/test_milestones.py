@@ -83,6 +83,14 @@ class MilestoneServiceTests(unittest.TestCase):
         self.assertEqual(item['history'][-1]['changes']['milestone_id'], [theirs, None])
         self.assertEqual([m['id'] for m in self.s.projects.get('projects', self.project)['milestones']], [mine])
 
+    def test_a_new_task_links_a_milestone_of_its_project_only(self):
+        mine, theirs = self.add(), self.add(name='Network', project=self.other)
+        made = self.s.create_task(dict(request_id='b' * 32, text='Plan', project_id=self.project, milestone_id=mine))
+        self.assertEqual((made['milestone_id'], 'milestone_id' in self.s.items.items[made['id']]['manual']), (mine, True))
+        for body in (dict(project_id=self.project, milestone_id=theirs), dict(milestone_id=mine), dict(project_id=self.project, milestone_id='0' * 12)):
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, 'Choose a milestone of the project of this task'):
+                self.s.create_task(dict(request_id='c' * 32, text='Plan', **body))
+
     def test_a_damaged_milestone_list_is_refused(self):
         for bad in ([dict(id='x', name='A', reached=False, created='')], [dict(id='a' * 12, name='A', reached='no', created='')], 'list'):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

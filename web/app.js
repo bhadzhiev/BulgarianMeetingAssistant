@@ -2825,6 +2825,17 @@ function selectOverdue(){taskSelecting=true;taskSelection.clear();for(const item
 let overdueTriage=false;
 const OVERDUE_STEPS=[['update_note','Log progress'],['waiting','Waiting for a reply'],['due_date','Agree a new due date']];
 function quickDates(now=new Date()){const day=n=>{const d=new Date(now);d.setDate(d.getDate()+n);return AtlantaUX.iso(d);};const monday=((8-now.getDay())%7)||7;return [['Tomorrow',day(1)],['Next Monday',day(monday)],['In a week',day(7)],['In two weeks',day(14)]];}
+// The confirmation of Move to project (2026-12-15) says what the move removes, counted from the selected tasks.
+function moveQuestion(impact,name){
+ const n=impact.total,count=AtlantaUX.count;
+ const lines=[name?'Move '+count(n,'task')+' to '+name+'?':'Remove the project from '+count(n,'task')+'?',''];
+ if(impact.moving)lines.push('• '+(name?count(impact.moving,'task')+' get the project '+name+'.':count(impact.moving,'task')+' show No project.'));
+ if(impact.already)lines.push('• '+count(impact.already,'task')+(name?' already '+(impact.already===1?'belongs':'belong')+' only to '+name+'.':' already have no project.'));
+ if(impact.milestone)lines.push('• '+count(impact.milestone,'task')+(impact.milestone===1?' loses its milestone.':' lose their milestone.'));
+ if(impact.others)lines.push('• '+count(impact.others,'task')+' '+(impact.others===1?'belongs':'belong')+' to more than one project. '+(name?'Only '+name+' stays.':'All projects are removed.'));
+ lines.push('','IDs, history, meetings and sources stay.');
+ return {text:lines.join('\n'),ok:name?'Move '+count(n,'task'):'Remove project'};
+}
 function renderBulkTasks(){
  const box=$('task-bulk-bar');box.replaceChildren();box.hidden=itemKind!=='task'||managerView==='inbox'||(!taskVisibleRows.length&&!taskSelection.size&&!bulkPending);if(box.hidden)return;
  if(!taskSelection.size&&!bulkPending){
@@ -2859,7 +2870,10 @@ function renderBulkTasks(){
   const body={items:[...taskSelection.values()],changes,request_id:bulkPending?.request_id||crypto.randomUUID().replaceAll('-','')};
   if(bulkPending&&JSON.stringify({...body,request_id:''})!==JSON.stringify({...bulkPending,request_id:''}))throw new Error('Previous result uncertain. Retry the same action, or clear the selection and check the list.');
   const summary=action.selectedOptions[0].textContent+': '+(value.tagName==='SELECT'?value.selectedOptions[0]?.textContent:action.value==='update_note'?'“'+value.value.trim()+'”':value.value?date(value.value):'Clear date');
-  if(!(await ask(summary+' for '+body.items.length+' selected tasks?\n'+taskVisibleRows.filter(t=>taskSelection.has(t.id)).slice(0,6).map(t=>'• '+t.text).join('\n')+(body.items.length>6?'\n…':''),{ok:'Apply to '+body.items.length,cancel:'Cancel',danger:action.value==='workflow_state'&&value.value==='cancelled'})))return;
+  if(action.value==='project_ids'){const target=value.value||null,owners=new Map(projectList().flatMap(p=>(p.milestones||[]).map(m=>[m.id,p.id])));
+   const question=moveQuestion(AtlantaTasks.moveImpact((itemsData?.items||[]).filter(t=>taskSelection.has(t.id)),target,id=>owners.get(id)||null),target?value.selectedOptions[0].textContent:'');
+   if(!(await ask(question.text,{ok:question.ok,cancel:'Cancel'})))return;}
+  else if(!(await ask(summary+' for '+body.items.length+' selected tasks?\n'+taskVisibleRows.filter(t=>taskSelection.has(t.id)).slice(0,6).map(t=>'• '+t.text).join('\n')+(body.items.length>6?'\n…':''),{ok:'Apply to '+body.items.length,cancel:'Cancel',danger:action.value==='workflow_state'&&value.value==='cancelled'})))return;
   bulkPending=body;bulkSaving=false;overdueTriage=false;await sendBulkTasks(body);
   }finally{bulkSaving=false;apply.disabled=false;}
  });

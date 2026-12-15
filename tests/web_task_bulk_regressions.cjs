@@ -16,3 +16,20 @@ assert.match(src,/option\('Move to project','project_ids'\),option\('Set start d
 assert.match(src,/else if\(action\.value==='project_ids'\)\{value=el\('select'\);fillProjects\(value,'','No project',\[\],\{activeOnly:true\}\);\}/);
 assert.match(src,/action\.value==='project_ids'\?\{project_ids:value\.value\?\[value\.value\]:\[\]\}:/);
 console.log('Bulk Move to project PASS: active projects, one or none.');
+// Move to project confirmation (2026-12-15): counted from the selected tasks before anything changes.
+{
+ const T=require('../web/task-model.js');
+ const owners={m1:'old',m2:'new'},rows=[{id:'a',effective_project_ids:['old'],milestone_id:'m1'},{id:'b',effective_project_ids:['old','new']},
+  {id:'c',effective_project_ids:['new'],milestone_id:'m2'},{id:'d',effective_project_ids:[]}];
+ assert.deepEqual(T.moveImpact(rows,'new',id=>owners[id]),{total:4,moving:3,already:1,milestone:1,others:1});
+ assert.deepEqual(T.moveImpact(rows,null,id=>owners[id]),{total:4,moving:3,already:1,milestone:2,others:1});
+ const start=src.indexOf('function moveQuestion('),end=src.indexOf('function renderBulkTasks(');
+ const c=vm.createContext({AtlantaUX:{count:(n,w)=>n+' '+w+(n===1?'':'s')}});vm.runInContext(src.slice(start,end),c);
+ const q=vm.runInContext('moveQuestion',c)({total:4,moving:3,already:1,milestone:1,others:1},'SAP');
+ assert.equal(q.ok,'Move 4 tasks');
+ assert.equal(q.text,'Move 4 tasks to SAP?\n\n• 3 tasks get the project SAP.\n• 1 task already belongs only to SAP.\n• 1 task loses its milestone.\n• 1 task belongs to more than one project. Only SAP stays.\n\nIDs, history, meetings and sources stay.');
+ const none=vm.runInContext('moveQuestion',c)({total:2,moving:2,already:0,milestone:0,others:0},'');
+ assert.equal(none.ok,'Remove project');assert.match(none.text,/^Remove the project from 2 tasks\?\n\n• 2 tasks show No project\.\n\nIDs/);
+ assert.match(src,/if\(action\.value==='project_ids'\)\{const target=value\.value\|\|null,owners=new Map\(projectList\(\)\.flatMap\(p=>\(p\.milestones\|\|\[\]\)\.map\(m=>\[m\.id,p\.id\]\)\)\);/);
+ console.log('Bulk Move to project confirmation PASS: counts of moved, kept, milestone and multi-project tasks.');
+}

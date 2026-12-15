@@ -37,4 +37,9 @@ console.log('Increments period PASS: open and closed periods.');
 assert.match(app,/const skipped=\(incrementJob\?\.failed\|\|\[\]\)\.map\(f=>f\.date\+' '\+f\.title\+': '\+f\.error\)\.join\(' · '\);/);
 assert.match(app,/' not read: '\+skipped\+' Read dailies with AI… tries them again\.'/);
 assert.match(app,/'Reading the dailies stopped after '\+\(incrementJob\.failed\|\|\[\]\)\.length\+' failures in a row: '/);
+// Planned to start (2026-12-15): the tasks whose start date falls in the increment, before the dailies; each opens its task.
+assert.match(app,/const planned=data\.planned\|\|\[\];/);
+assert.match(app,/box\.append\(el\('summary','','Planned to start · '\+planned\.length\+\(late\?' · '\+late\+' not started':''\)\)\);/);
+assert.match(app,/row\.not_started\?'Not started':AtlantaTasks\.STATES\[row\.state\]\|\|row\.state/);
+assert.ok(app.indexOf("const planned=data.planned||[];")<app.indexOf("if(!c.total){panel.append(el('p','hint','No daily stand-up in this period yet."));
 console.log('Increments failures PASS: skipped dailies are named; a run of failures stops.');

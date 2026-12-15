@@ -224,6 +224,29 @@ def coverage(service, meetings) -> list[dict]:
     return rows
 
 
+def planned(service, increment) -> list[dict]:
+    """The tasks planned to start in the increment (2026-12-15), by code from their start dates, with their state now.
+
+    The open increment counts starts up to today. A task still To do is "not started". Proposed, hidden and cancelled
+    tasks and tasks only in archived projects do not count. Nothing goes to AI: the report facts do not use this list.
+    """
+    end = increment['end'] or (dt.date.fromisoformat(_today()) + dt.timedelta(days=1)).isoformat()
+    archived = {p['id'] for p in service.projects.data['projects'] if p.get('archived')}
+    with service.lock, service.items.lock:
+        tasks = service.item_list(light=True)['items']
+    rows = []
+    for task in tasks:
+        start, state = task.get('start_date'), task.get('workflow_state') or ('done' if task.get('status') == 'done' else 'todo')
+        projects = task.get('effective_project_ids') or []
+        if (task.get('kind') != 'task' or task.get('acceptance_state') == 'proposed' or task.get('dismissed') or state == 'cancelled'
+                or not start or not increment['start'] <= start < end or (projects and all(p in archived for p in projects))):
+            continue
+        owner, how = service.people.owner_of(task)
+        rows.append(dict(id=task['id'], text=task['text'], start_date=start, due_date=task.get('due_date'), state=state,
+                         owner=owner['name'] if owner and how in ('linked', 'name') else '', not_started=state == 'todo'))
+    return sorted(rows, key=lambda row: (row['start_date'], row['text'].casefold()))
+
+
 def detail(service, increment_id) -> dict:
     increment = _get(service, increment_id)
     meetings = dailies(service, increment['start'], increment['end'])
@@ -238,7 +261,7 @@ def detail(service, increment_id) -> dict:
         decisions += [dict(entry, meeting_id=meeting['id'], date=row['date']) for entry in saved.get('decisions', [])]
         questions += [dict(entry, meeting_id=meeting['id'], date=row['date']) for entry in saved.get('open_questions', [])]
     counts = collections.Counter(row['state'] for row in rows)
-    return dict(increment=increment, dailies=rows, threads=threads(mentions), decisions=decisions, open_questions=questions,
+    return dict(increment=increment, dailies=rows, threads=threads(mentions), decisions=decisions, open_questions=questions, planned=planned(service, increment),
                 coverage=dict(total=len(rows), ready=counts['ready'], stale=counts['stale'], missing=counts['missing'],
                               no_transcript=counts['no_transcript']), job=service.increment_job.current())
 

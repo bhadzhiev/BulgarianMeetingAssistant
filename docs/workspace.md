@@ -254,6 +254,11 @@ today. Choose **Start the first increment…** or **Start next increment…** an
 from that date belong to the new increment. Only the newest increment can be removed; its
 dailies then belong to the increment before it.
 
+**Planned to start** (2026-12-15) lists the tasks whose start date falls in the increment, with
+the owner, the start and due dates and the state now. The open increment counts starts up to
+today. A task still To do shows **Not started**, and the heading counts them. The list comes from
+the task dates by code. It needs no read dailies, and it is not part of the report facts.
+
 **Read dailies with AI…** shows the model, the address and the size of the requests first.
 Nothing is sent before you confirm. Atlanta then reads each daily of the increment, oldest
 first, with one request to the configured Notes & AI provider. Each daily is read once. It is

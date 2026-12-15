@@ -65,6 +65,28 @@ class IncrementTests(unittest.TestCase):
             increments.remove(self.service, dict(id=rows[0]['id']))
         self.assertEqual(len(increments.remove(self.service, dict(id=rows[1]['id']))['increments']), 1)
 
+    def test_the_detail_lists_the_tasks_planned_to_start_in_the_increment(self):
+        first = increments.create(self.service, dict(start='2026-11-03'))['increments'][0]
+        second = increments.create(self.service, dict(start='2026-11-17'))['increments'][1]
+        person = self.service.save_person(dict(name='Maria'))['person']
+        made = {}
+        for n, (key, start) in enumerate((('a', '2026-11-05'), ('b', '2026-11-10'), ('c', '2026-11-18'), ('d', '2026-11-25'),
+                                          ('e', '2026-11-02'), ('f', '2026-11-06'))):
+            made[key] = self.service.create_task(dict(request_id=format(n, 'x') * 32, text='Task ' + key, start_date=start))
+        item = lambda key: self.service.items.items[made[key]['id']]
+        self.service.update_item(made['a']['id'], 'Task a', dict(owner_person_id=person['id']), item('a').get('revision'))
+        self.service.update_item(made['b']['id'], 'Task b', dict(workflow_state='in_progress'), item('b').get('revision'))
+        self.service.update_item(made['f']['id'], 'Task f', dict(workflow_state='cancelled'), item('f').get('revision'))
+        with patch.object(increments, '_today', return_value='2026-11-20'):
+            rows = increments.detail(self.service, first['id'])['planned']
+            self.assertEqual([(r['text'], r['owner'], r['state'], r['not_started']) for r in rows],
+                             [('Task a', 'Maria', 'todo', True), ('Task b', '', 'in_progress', False)])
+            # The open increment counts starts up to today.
+            self.assertEqual([r['text'] for r in increments.detail(self.service, second['id'])['planned']], ['Task c'])
+            # The list stays out of the report facts that may go to AI.
+            from app import increment_report
+            self.assertNotIn('Task a', json.dumps(increment_report.facts(self.service, first['id']), ensure_ascii=False))
+
     def test_a_damaged_file_is_kept_and_reported(self):
         (self.service.library.root / increments.FILE).write_text('{"version": 1, "increments": [{"id": "x"}]}')
         with self.assertRaisesRegex(ValueError, 'kept unchanged'):

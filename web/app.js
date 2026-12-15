@@ -3918,7 +3918,8 @@ function traceNode(node){
  const url=node.ref.url,button=el(url?'a':'button','trace-node '+(TRACE_SOURCE[node.kind]||''));
  if(url){button.href=url;button.target='_blank';button.rel='noopener noreferrer';}else button.type='button';
  button.append(el('i'),el('b','',kinds[node.kind]||node.kind),el('span','trace-label',node.label));button.title=node.label;
- const meta=[node.status&&(STATUS_LABELS[node.status]||node.status),node.ref.timestamp,node.ref.state,node.date&&date(node.date)].filter(Boolean);
+ // A task step also shows its planned start and due date (2026-12-15): the plan next to the record.
+ const meta=[node.status&&(STATUS_LABELS[node.status]||node.status),node.ref.timestamp,node.ref.state,node.date&&date(node.date),node.start_date&&'Start '+date(node.start_date),node.due_date&&'Due '+date(node.due_date)].filter(Boolean);
  if(meta.length)button.append(el('small','',meta.join(' · ')));
  if(!url)button.onclick=()=>perform(async()=>{
   const ref=node.ref;
@@ -3956,6 +3957,10 @@ function renderTimeline(box,data){
  const timeline=data.timeline||{events:[],chains:[]},switcher=el('div','segmented');
  segmentedChoice(switcher,[['chains','Linked work'],['events','Activity']],timelineView,value=>{timelineView=value;renderWorkspace();});
  box.append(el('h2','','Project timeline'),switcher);
+ // The planned dates of the project and its open milestones (2026-12-15), in both views; the person sets them in Overview.
+ const current=(data.projects||[]).find(p=>p.id===data.project_id),span=(name,row)=>row.start_date||row.target_date?[name,row.start_date&&'Start '+date(row.start_date),row.target_date&&'Target '+date(row.target_date)].filter(Boolean).join(' · '):'';
+ const plan=current?[span('Project',current),...(current.milestones||[]).filter(m=>!m.reached).sort((x,y)=>(x.start_date||x.target_date||'9999').localeCompare(y.start_date||y.target_date||'9999')).map(m=>span(m.name,m))].filter(Boolean):[];
+ if(plan.length){const dates=el('ul','timeline-plan');dates.append(...plan.map(line=>el('li','',line)));box.append(dates);}
  if(timelineView==='chains'){
   box.append(el('p','hint','Follow the saved links from a conversation to its work and GitHub changes. Open a title to inspect it; use the play button to hear the evidence.'));
   for(const chain of timeline.chains||[])box.append(traceCard(chain));

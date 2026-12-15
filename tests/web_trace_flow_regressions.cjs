@@ -24,5 +24,10 @@ const taskButton=nodes.find(n=>n.title===task.label);assert.ok(taskButton);asser
  const meeting=nodes.find(n=>n.title===stageNodes[0].label);await meeting.onclick();assert.deepEqual(opened.at(-1),['meeting','m0']);
  context.external={kind:'issue',label:'GitHub issue',ref:{url:'https://github.com/example/repo/issues/1'}};
  const link=vm.runInContext('traceNode(external)',context);assert.equal(link.tag,'a');assert.equal(link.rel,'noopener noreferrer');assert.equal(link.href,context.external.ref.url);
+ context.planned={kind:'task',label:'Plan',status:'open',date:'2026-12-01',start_date:'2026-12-16',due_date:'2026-12-20',ref:{item_id:'t1'}};
+ assert.equal(walk(vm.runInContext('traceNode(planned)',context)).find(n=>n.tag==='small').text,'open · 2026-12-01 · Start 2026-12-16 · Due 2026-12-20');
+ const app=source;
+ assert.match(app,/const plan=current\?\[span\('Project',current\),\.\.\.\(current\.milestones\|\|\[\]\)\.filter\(m=>!m\.reached\)/);
+ assert.match(app,/if\(plan\.length\)\{const dates=el\('ul','timeline-plan'\);/);
  console.log('Trace flow PASS: sparse stages, full titles, accessible expansion and direct task/meeting navigation.');
 })().catch(e=>{console.error(e);process.exitCode=1});

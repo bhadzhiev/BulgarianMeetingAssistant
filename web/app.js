@@ -4184,6 +4184,29 @@ function projectDetails(project){
  box.onsubmit=event=>{event.preventDefault();perform(async()=>{if(!validDates(box))return;state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'details',value:{owner_person_id:owner.value||null,start_date:start.value||null,target_date:target.value||null}})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project details saved');});};
  return box;
 }
+// Project lifecycle (2026-12-16): the stage is the person's choice, separate from the health (code) and the archive (lists).
+// Completing or cancelling shows the remaining work first; nothing closes by itself.
+const PROJECT_STAGE={planning:['muted','Planning'],active:['ok','Active'],on_hold:['warn','On hold'],completed:['ok','Completed'],cancelled:['muted','Cancelled']};
+function stageBadge(project){const stage=project.lifecycle||'active';if(stage==='active')return null;const [tone,label]=PROJECT_STAGE[stage];return statusBadge({tone,label});}
+function closingSummary(project,items){
+ const tasks=items.filter(i=>i.kind==='task'&&i.acceptance_state!=='proposed'&&!i.dismissed),open=tasks.filter(t=>AtlantaTasks.isOpen(t)),review=open.filter(t=>AtlantaTasks.workflow(t)==='review').length;
+ const reached=(project.milestones||[]).filter(m=>m.state==='reached').length,unreached=(project.milestones||[]).length-reached;
+ const done=[[tasks.filter(t=>AtlantaTasks.workflow(t)==='done').length,'completed task'],[reached,'reached milestone']].filter(([n])=>n).map(([n,label])=>'✓ '+AtlantaUX.count(n,label));
+ const left=[[open.length,'open task'],[review,'result awaiting acceptance','results awaiting acceptance'],[items.filter(i=>i.kind==='question'&&i.status==='open').length,'open question'],
+  [(project.risks||[]).filter(r=>r.open).length,'open risk'],[unreached,'milestone not reached','milestones not reached']].filter(([n])=>n).map(([n,one,many])=>'⚠ '+(n===1?'1 '+one:many?n+' '+many:AtlantaUX.count(n,one)));
+ return {done,left};
+}
+function projectStage(project,items){
+ const box=el('div','project-stage'),stage=el('select');stage.setAttribute('aria-label','Project stage');
+ for(const [value,[,label]] of Object.entries(PROJECT_STAGE))stage.append(option(label,value));stage.value=project.lifecycle||'active';
+ stage.onchange=()=>perform(async()=>{const value=stage.value,[,label]=PROJECT_STAGE[value];
+  if(['completed','cancelled'].includes(value)){const {done,left}=closingSummary(project,items),verb=value==='completed'?'Complete':'Cancel';
+   const text=verb+' project · '+project.name+'\n\n'+[...done,...left].join('\n')+(left.length?'\n\nOpen work stays open. Close or move it yourself.':'\n\nNo open work remains.');
+   if(!(await ask(text,{ok:verb+' project',cancel:'Not now'}))){stage.value=project.lifecycle||'active';return;}}
+  state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'lifecycle',value})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project stage: '+label);});
+ box.append(fieldLabel('Stage',stage));if(project.lifecycle_at&&project.lifecycle)box.append(el('span','hint',PROJECT_STAGE[project.lifecycle][1]+' since '+date(project.lifecycle_at+'T12:00:00')));
+ return box;
+}
 function fieldLabel(text,control){const node=el('label','',text);node.append(control);return node;}
 // Milestones (2026-12-14): the person names them and links tasks; the state and its reasons come from code.
 const MILESTONE_STATES={reached:['ok','Reached'],late:['danger','Late'],at_risk:['warn','At risk'],on_track:['ok','On track'],no_tasks:['muted','No tasks']};
@@ -4229,7 +4252,7 @@ function renderWorkspace(){
   const toggle=btn('secondary small-action',showArchivedProjects?'Show active projects':'Show archived projects');
   toggle.onclick=()=>{showArchivedProjects=!showArchivedProjects;renderWorkspace();};cards.append(toggle);
  }
- for(const project of data.projects.filter(p=>!!p.archived===showArchivedProjects)){const b=el('button','project-card'+(data.project_id===project.id?' selected':''));const head=el('div','project-card-head');head.append(projectDot(project),el('strong','',project.name));const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));if(project.color){b.classList.add('has-project-line');b.style.setProperty('--project-color',project.color);}b.append(head,el('span','hint',counts.join(' · ')||'No meetings or work yet'));
+ for(const project of data.projects.filter(p=>!!p.archived===showArchivedProjects)){const b=el('button','project-card'+(data.project_id===project.id?' selected':''));const head=el('div','project-card-head');head.append(projectDot(project),el('strong','',project.name));if(stageBadge(project))head.append(stageBadge(project));const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));if(project.color){b.classList.add('has-project-line');b.style.setProperty('--project-color',project.color);}b.append(head,el('span','hint',counts.join(' · ')||'No meetings or work yet'));
   const health=PROJECT_HEALTH[project.health?.state];if(health&&project.health.state!=='no_plan')head.append(statusBadge({tone:health[0],label:health[1]}));
   const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,plan=[owner&&'Owner '+owner,project.start_date&&'Start '+date(project.start_date),project.target_date&&'Target '+date(project.target_date)].filter(Boolean);if(plan.length)b.append(el('span','hint project-card-plan',plan.join(' · ')));b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value=project.id;await loadWorkspace();});cards.append(b);}
  const activeSection=['task','decision','question'].includes(workspaceSection)?'work':workspaceSection;
@@ -4250,7 +4273,9 @@ function renderWorkspace(){
  }
  if(workspaceSection==='overview'){
   const current=data.projects.find(p=>p.id===data.project_id),title=el('h2');if(current?.color)title.append(projectDot(current));title.append(document.createTextNode(current?.name||'All projects'));box.append(title);
+  if(current&&stageBadge(current))title.append(' ',stageBadge(current));
   if(current?.archived)box.append(el('p','notice','Archived project'));
+  if(current&&current.id!=='__none__')box.append(projectStage(current,data.items||[]));
   if(current&&current.id!=='__none__')box.append(actionBtn('secondary small-action',current.archived?'Restore project':'Archive project…',async()=>{
    if(!(await leaveEdits()))return;
    if(!current.archived&&!(await ask('Archive '+current.name+'?\n'+AtlantaUX.count(current.open_tasks,'open task')+' · '+AtlantaUX.count(current.open_questions,'open question')+'. Meetings, tasks and links stay in the project.',{ok:'Archive'})))return;

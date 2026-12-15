@@ -2485,6 +2485,10 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 
 /* Project owner and dates (2026-12-15): one row of fields, the schedule state and its notes. */
 .project-details{display:grid;gap:6px;margin:12px 0}
+/* Project stage (2026-12-16): one labelled select beside the stage date. */
+.project-stage{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:8px 0}
+.project-stage label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+.project-card-head .status-badge{margin-left:auto}
 .project-details-fields{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .project-details-fields label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
 .project-card-plan{font-size:.8rem}

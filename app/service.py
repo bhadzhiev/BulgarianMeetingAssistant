@@ -1665,7 +1665,7 @@ class MeetingService:
 
     def change_scope(self, kind, entry_id, action, name=None, value=None):
         """Update project and series metadata or remove a project or series."""
-        if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore'} or action == 'type' and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore'} and kind != 'projects':
+        if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore', 'lifecycle'} or action == 'type' and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore', 'lifecycle'} and kind != 'projects':
             raise ValueError('Invalid change')
         with self.lock, self.projects.lock:
             if action == 'type':
@@ -1682,6 +1682,9 @@ class MeetingService:
                 if owner and not self.people.get(owner):
                     raise ValueError('This person no longer exists. Reload and try again.')
                 self.projects.set_details(entry_id, owner, value.get('start_date') or None, value.get('target_date') or None)
+            elif action == 'lifecycle':
+                # Never closes a task, a milestone or a risk: the completion review shows them and the person decides.
+                self.projects.set_lifecycle(entry_id, value, dt.date.today().isoformat())
             elif action in {'archive', 'restore'}:
                 self.projects.set_archived(entry_id, action == 'archive')
             elif action == 'rename':

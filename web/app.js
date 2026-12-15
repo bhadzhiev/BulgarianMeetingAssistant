@@ -3308,7 +3308,7 @@ function renderDailyAfter(meeting,busy){
   if(busy)for(const control of actions.querySelectorAll('button'))control.disabled=true;
   card.append(actions);
   if(row.state==='pending'&&row.field!=='decisions'&&row.quote&&daily.tasks.length){
-   const edit=el('details','daily-update'),form=el('form','daily-update-form'),target=el('select'),workflow=el('select'),due=el('input'),check=el('input');
+   const edit=el('details','daily-update'),form=el('form','daily-update-form'),target=el('select'),workflow=el('select'),start=el('input'),due=el('input'),check=el('input');
    const search=el('input');search.type='search';search.placeholder='Search title, project or owner';
    const taskLabel=task=>[task.text,task.projects?.join(', ')||'No project',task.owner].filter(Boolean).join(' · ');
    target.required=true;
@@ -3321,14 +3321,14 @@ function renderDailyAfter(meeting,busy){
    edit.addEventListener('toggle',()=>{if(edit.open&&!target.options.length)choices();});
    search.oninput=choices;
    workflow.append(option('Keep current state',''),...Object.entries(AtlantaTasks.STATES).filter(([key])=>key!=='cancelled').map(([id,label])=>option(label,id)));
-   due.type=check.type='date';
+   start.type=due.type=check.type='date';
    const field=(label,input)=>{const wrapper=el('label','filter-field',label);wrapper.append(input);return wrapper;};
    const save=btn('primary small-action','Apply to task');save.type='submit';
-   form.append(field('Find an open task',search),field('Task',target),field('State',workflow),field('New due date (optional)',due),field('Next check (optional)',check),save);
+   form.append(field('Find an open task',search),field('Task',target),field('State',workflow),field('New start date (optional)',start),field('New due date (optional)',due),field('Next check (optional)',check),save);
    edit.append(el('summary','','Update an existing task'),form);card.append(edit);
    form.onsubmit=event=>{event.preventDefault();perform(async()=>{
     const task=daily.tasks.find(item=>item.id===target.value);if(!task)return;
-    const changes={};if(workflow.value)changes.workflow_state=workflow.value;if(due.value)changes.due_date=due.value;if(check.value)changes.follow_up_date=check.value;
+    const changes={};if(workflow.value)changes.workflow_state=workflow.value;if(start.value)changes.start_date=start.value;if(due.value)changes.due_date=due.value;if(check.value)changes.follow_up_date=check.value;
     const message='Apply this update to “'+taskLabel(task)+'”?\n\n'+row.text;
     if(!(await ask(message,{ok:'Apply update'})))return;
     await withEditorSave(form,()=>review(row,'update',{task_id:task.id,task_revision:task.revision,changes}));

@@ -103,6 +103,20 @@ class DailyCycleTests(unittest.TestCase):
         self.assertEqual(self.service.prepare(series_id=self.series)['daily']['groups']['changed'][0]['item_id'], task['id'])
         self.assertEqual(self.service.detail(meeting)['daily_review']['rows'][0]['state'], 'applied')
 
+    def test_an_update_sets_the_start_date_and_a_start_after_the_due_date_is_refused(self):
+        meeting = self.meeting(updates=[dict(text='Access granted; check is pending.', evidence_timestamp='00:00:00')])
+        view = self.service.detail(meeting)['daily_review']
+        row = view['rows'][0]
+        common = dict(revision=view['revision'], key=row['key'], action='update', task_id=self.task['id'])
+        with self.assertRaisesRegex(ValueError, 'The start date is after the due date'):
+            daily.review(self.service, meeting, dict(common, task_revision=self.task['revision'],
+                                                     changes=dict(start_date='2026-12-20', due_date='2026-12-18')))
+        self.assertEqual(daily.review(self.service, meeting, dict(common, task_revision=self.task['revision'],
+                                                                  changes=dict(start_date='2026-12-16')))['state'], 'applied')
+        task = self.service.items.items[self.task['id']]
+        self.assertEqual(task['start_date'], '2026-12-16')
+        self.assertEqual([e['quote'] for e in task['history'] if e['event'] == 'progress_update'], ['Access is available; the check is due tomorrow.'])
+
     def test_a_promise_to_help_keeps_the_line_open_for_an_update(self):
         meeting = self.meeting(updates=[dict(text='Access granted; check is pending.', evidence_timestamp='00:00:00')])
         view = self.service.detail(meeting)['daily_review']

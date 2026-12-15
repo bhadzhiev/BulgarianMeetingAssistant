@@ -210,7 +210,8 @@ decision, create a task from a new commitment, or search open tasks by title,
 project or owner and apply an update. A daily can update tasks across projects,
 including when the meeting has no project. A shared daily without a project
 also sends its decisions and promises to help to Needs me. You
-can choose a state, due date and next check while applying the update. Atlanta
+can choose a state, start date (2026-12-15), due date and next check while applying the update.
+The start date cannot be after the due date. Atlanta
 saves the passage with the task history and checks that the notes, transcript
 and task still match your review. Pending regenerated notes must be reviewed
 first. **I promised to help** does not review the line: you can still apply

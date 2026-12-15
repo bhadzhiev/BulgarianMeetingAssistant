@@ -284,6 +284,8 @@ async function api(path,body) {
    const ids=[...new Set(body.items?.map(t=>t.id)||[daily?body.task_id:path.split('/').at(-1)])],open=(await api('/api/items/open-subtasks?ids='+ids.join(','))).parents||[];
    if(open.length){if(!(await ask(open.length+' unfinished subtasks will stay open. Mark the main task done anyway?',{ok:'Mark main task done',cancel:'Keep editing'})))throw Object.assign(new Error('Main task completion cancelled'),{cancelled:true});body={...body,confirm_subtasks:true};}
   }
+  // Review acceptance on every path (2026-12-16): the card, the editor, the bulk bar and a daily ask the same question.
+  if(body&&(daily||/^\/api\/items(?:\/[a-f0-9]{1,64}|\/bulk)$/.test(path))&&body.changes?.workflow_state==='done')body=await acceptReview(body,[...new Set(body.items?.map(t=>t.id)||[daily?body.task_id:path.split('/').at(-1)])]);
   const response=await fetch(path, body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await readApiResponse(response);ok=true;
   // A correction of a term in a task or decision offers that term for the vocabulary.
@@ -1790,22 +1792,23 @@ async function changeWithUndo(item,changes,message,undo){
  const saved=await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes});await refreshAfterItemChange();
  undoToast(message,()=>perform(async()=>{await api('/api/items/'+saved.id,{text:saved.text,revision:saved.revision,changes:undo});await refreshAfterItemChange();toast('Undone');}));
 }
-// Review acceptance (2026-12-15): the project owner accepts work that is Ready for review. The app has one user, so
-// this routes the check and records who accepted it; another person is asked first, not stopped.
-function reviewerOf(item){return AtlantaTasks.reviewer(item,state.projects?.projects||[]);}
-async function acceptReview(item,changes){
- if(AtlantaTasks.workflow(item)!=='review'||changes.workflow_state!=='done')return true;
- const by=reviewerOf(item),name=(state.people||[]).find(p=>p.id===by)?.name||'The project owner';
- if(by&&by!==managerSelf&&!(await ask(name+' owns the project and accepts this result. Mark it done anyway?',{ok:'Mark done'})))return false;
- if(managerSelf)changes.reviewed_by_person_id=managerSelf;
- return true;
+// Review acceptance (2026-12-15): the owner of the task's project accepts work that is Ready for review. The app has one
+// user, so this routes the check and records who accepted it; another person is asked first, not stopped. A task in
+// projects with different owners (2026-12-16): any of them accepts; the order of the projects decides nothing.
+function reviewersOf(item){return AtlantaTasks.reviewers(item,state.projects?.projects||[]);}
+function reviewerNames(item){return reviewersOf(item).map(id=>(state.people||[]).find(p=>p.id===id)?.name||'Removed person').join(' or ');}
+async function acceptReview(body,ids){
+ const review=ids.map(id=>(itemsData?.items||[]).find(t=>t.id===id)).filter(t=>t&&AtlantaTasks.workflow(t)==='review');if(!review.length)return body;
+ const others=review.filter(t=>{const by=reviewersOf(t);return by.length&&!by.includes(managerSelf);});
+ if(others.length&&!(await ask(others.length===1?reviewerNames(others[0])+(reviewersOf(others[0]).length>1?' own the projects and accept':' owns the project and accepts')+' this result. Mark it done anyway?':others.length+' results are accepted by other project owners. Mark them done anyway?',{ok:'Mark done'})))throw Object.assign(new Error('Review acceptance cancelled'),{cancelled:true});
+ return managerSelf?{...body,changes:{...body.changes,reviewed_by_person_id:managerSelf}}:body;
 }
 // Done is a labelled action with Undo, never an unlabelled checkbox.
 function doneButton(item,busy=false){
  const finished=item.status==='done',previous=AtlantaTasks.workflow(item),button=el('button','secondary small-action task-done',finished?'Reopen':'Mark done');
  button.type='button';button.disabled=busy;
  button.onclick=()=>perform(async()=>{if(finished)return changeWithUndo(item,{workflow_state:'todo'},'Reopened: '+item.text,{workflow_state:'done'});
-  const changes={workflow_state:'done'};if(!(await acceptReview(item,changes)))return;
+  const changes={workflow_state:'done'};
   return changeWithUndo(item,changes,'Marked done: '+item.text,{workflow_state:previous==='done'?'todo':previous});});
  return button;
 }
@@ -2080,7 +2083,7 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  // Waiting on (2026-12-15): who or what a waiting or blocked task waits for, next to its state.
  if(['waiting','blocked'].includes(item.workflow_state)){const waitingOn=waitingOnName(item);if(waitingOn)stateFact.after(el('span','task-fact task-waiting-on','Waiting on '+waitingOn));}
  // Ready for review shows who accepts the result: the owner of the task's project (2026-12-15).
- if(item.workflow_state==='review'){const by=reviewerOf(item);if(by){const fact=el('span','task-fact task-reviewer','Accepts: '+((state.people||[]).find(p=>p.id===by)?.name||'Removed person'));fact.title='The project owner accepts this result';stateFact.after(fact);}}
+ if(item.workflow_state==='review'){if(reviewersOf(item).length){const fact=el('span','task-fact task-reviewer','Accepts: '+reviewerNames(item));fact.title='The project owner accepts this result';stateFact.after(fact);}}
  // Dependencies (2026-12-14): an open one shows what holds the task; a blocked task whose dependencies finished can go on.
  if((item.depends_on||[]).length){const deps=AtlantaTasks.dependencies(item,hierarchyIndexFor().byId),fact=el('span','task-fact task-waits');fact.append(icon('branch'));
   if(deps.open.length){fact.append(document.createTextNode('Waits for '+deps.open.length));fact.title='Waits for: '+deps.open.map(d=>d.text).join(' · ');stateFact.after(fact);}
@@ -5748,7 +5751,6 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   // Only a pending review or a changed commitment confirms; a progress note or a state change does not.
   if(accept||item.legacy_unreviewed||item.acceptance_state!=='proposed'&&(['needs_review','edited'].includes(item.review_state)||reviewed))changes.acceptance_state='accepted';
   // Risky actions ask first; other saves show the result with Undo (2026-11-16). Cancelling takes the task out of active work.
-  if(!(await acceptReview(item,changes)))return;
   if(changes.workflow_state==='cancelled'&&!(await ask('Cancel this task? It leaves active work. You can reopen it later.',{ok:'Cancel task',cancel:'Keep task',danger:true})))return;
   const saved=await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes});editing=false;editorDirty.clear('task-panel');dialog.close();
   const undo=taskEditUndo(item,changes),note=!!changes.update_note;

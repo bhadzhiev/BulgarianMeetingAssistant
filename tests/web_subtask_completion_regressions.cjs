@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=fs.readFileSync('web/app.js','utf8'),requests=[],answers=[];
-const c=vm.createContext({beginActivity(){},endActivity(){},actionWrites:0,actionFailures:0,AtlantaTasks:require('../web/task-model.js'),ask:async()=>answers.shift(),readApiResponse:async response=>response,offerVocabulary(){},fetch:async(path,options)=>{requests.push({path,options});return path.startsWith('/api/items/open-subtasks')?{parents:path.includes('abc')?['abc']:[]}:{id:'abc'};}});
+const c=vm.createContext({beginActivity(){},endActivity(){},actionWrites:0,actionFailures:0,AtlantaTasks:require('../web/task-model.js'),ask:async()=>answers.shift(),readApiResponse:async response=>response,offerVocabulary(){},acceptReview:async body=>body,fetch:async(path,options)=>{requests.push({path,options});return path.startsWith('/api/items/open-subtasks')?{parents:path.includes('abc')?['abc']:[]}:{id:'abc'};}});
 vm.runInContext(source.slice(source.indexOf('async function api(path,body)'),source.indexOf('// The desktop window',source.indexOf('async function api(path,body)'))),c);
 (async()=>{
  answers.push(false);await assert.rejects(vm.runInContext("api('/api/items/abc',{changes:{workflow_state:'done'}})",c),e=>e.cancelled===true);

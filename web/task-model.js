@@ -75,7 +75,9 @@
    review:accepted.filter(item=>inView(item,'review',{self,people,today,projects})).sort((a,b)=>a.text.localeCompare(b.text)),
    inbox:active.filter(item=>item.acceptance_state==='proposed').length,ready,
    // Time to start: my tasks still To do whose planned start is today or came in the last 7 days.
-   starting:accepted.filter(item=>item.start_date&&item.start_date<=today&&workflow(item)==='todo'&&inView(item,'mine',{self,people,today})&&(Date.parse(today)-Date.parse(item.start_date))/864e5<7).sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.text.localeCompare(b.text))};
+   starting:accepted.filter(item=>item.start_date&&item.start_date<=today&&workflow(item)==='todo'&&inView(item,'mine',{self,people,today})&&(Date.parse(today)-Date.parse(item.start_date))/864e5<7).sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.text.localeCompare(b.text)),
+   // Starts soon (2026-12-15): my To do tasks whose planned start comes in the next 7 days, nearest first.
+   soon:accepted.filter(item=>item.start_date&&item.start_date>today&&workflow(item)==='todo'&&inView(item,'mine',{self,people,today})&&(Date.parse(item.start_date)-Date.parse(today))/864e5<=7).sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.text.localeCompare(b.text))};
  }
  function lastUpdate(item){
   if('last_update' in item)return item.last_update;

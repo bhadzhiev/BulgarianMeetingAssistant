@@ -3471,17 +3471,19 @@ function renderToday(attention,upcoming={}){
   ['Checks due',attention.groups.checks||[],'',()=>openWorkView('followup')],
   ['Delegated work',groups.delegated.map(row=>task(row.item,row.reason,row.date)),'',()=>openWorkView('delegated')],
   ['Time to start',groups.starting.map(item=>task(item,item.start_date===today?'The planned start is today':'The planned start was '+date(item.start_date),item.due_date)),'',null],
+  // Starts soon is a look ahead, not a call to act: it does not hide "Nothing else needs you now".
+  ['Starts soon',groups.soon.map(item=>task(item,(Date.parse(item.start_date)-Date.parse(today))/864e5===1?'Starts tomorrow':'Starts '+date(item.start_date),item.due_date)),'',null,true],
   ['Ready to continue',groups.ready.map(item=>task(item,'Every task it waited for is finished',item.due_date)),'',null],
   ['Ready for review',groups.review.map(item=>task(item,'The work is delivered and waits for your check',item.due_date)),'',()=>openWorkView('review')],
   ['I promised to help',attention.groups.help||[],'',null],
  ];
  let shown=0;
- for(const [title,rows,empty,more] of sections){
+ for(const [title,rows,empty,more,ahead] of sections){
   if(!rows.length&&!empty)continue;
   const section=el('section','card daily-panel today-section'),head=el('div','card-heading');head.append(el('h2','',title+(rows.length?' · '+rows.length:'')));
   if(more)head.append(actionBtn('quiet small-action',rows.length?'Show in My Work':'Open My Work',()=>perform(more)));
   section.append(head);if(!rows.length)section.append(emptyNote(empty));for(const row of rows)section.append(attentionLine(row));
-  body.append(section);if(rows.length)shown++;
+  body.append(section);if(rows.length&&!ahead)shown++;
  }
  if(!shown)body.append(emptyNote('Nothing else needs you now.'));
  if(groups.inbox){const inbox=el('div','notice today-inbox');inbox.append(el('span','',AtlantaUX.count(groups.inbox,'proposed task')+' wait in the Inbox.'),actionBtn('secondary small-action','Open Inbox',()=>perform(()=>openWorkView('inbox'))));body.append(inbox);}

@@ -7,6 +7,13 @@ const items=[{id:'today',kind:'task',text:'A',owner_person_id:'me',start_date:'2
  {id:'later',kind:'task',text:'C',owner_person_id:'me',start_date:'2026-12-16'},{id:'started',kind:'task',text:'D',owner_person_id:'me',start_date:'2026-12-14',workflow_state:'in_progress'},
  {id:'week',kind:'task',text:'E',owner_person_id:'me',start_date:'2026-12-10'},{id:'other',kind:'task',text:'F',owner_person_id:'x',start_date:'2026-12-15'}];
 assert.deepEqual(T.todayGroups(items,{self,people,today:'2026-12-15'}).starting.map(i=>i.id),['week','today']);
+// Starts soon: my To do tasks that start in the next 7 days, nearest first; it does not count as work that needs me.
+const ahead=[...items,{id:'d7',kind:'task',text:'G',owner_person_id:'me',start_date:'2026-12-22'},{id:'d8',kind:'task',text:'H',owner_person_id:'me',start_date:'2026-12-23'},
+ {id:'mine-begun',kind:'task',text:'I',owner_person_id:'me',start_date:'2026-12-18',workflow_state:'in_progress'}];
+assert.deepEqual(T.todayGroups(ahead,{self,people,today:'2026-12-15'}).soon.map(i=>i.id),['later','d7']);
+assert.match(app,/\['Starts soon',groups\.soon\.map\(item=>task\(item,\(Date\.parse\(item\.start_date\)-Date\.parse\(today\)\)\/864e5===1\?'Starts tomorrow':'Starts '\+date\(item\.start_date\),item\.due_date\)\),'',null,true\]/);
+assert.match(app,/for\(const \[title,rows,empty,more,ahead\] of sections\)/);
+assert.match(app,/body\.append\(section\);if\(rows\.length&&!ahead\)shown\+\+;/);
 assert.match(app,/\['Time to start',groups\.starting\.map\(item=>task\(item,item\.start_date===today\?'The planned start is today':'The planned start was '\+date\(item\.start_date\),item\.due_date\)\),'',null\]/);
 console.log('Start date Today PASS: my To do tasks, start today or in the last week.');
 // The editor saves a changed start date; the card names a later start of work that has not begun.

@@ -13,6 +13,8 @@ already has and from your calendar. It sends no AI request and keeps no data of 
 - **Delegated work**: a task that you assigned to someone else, when it is blocked, its check
   date is due, its deadline has passed, or it waits without a check date.
 - **Time to start**: your To do tasks whose planned start is today or came in the last 7 days.
+- **Starts soon** (2026-12-15): your To do tasks whose planned start comes in the next 7 days,
+  with "Starts tomorrow" or the date. It is a look ahead: it does not hide "Nothing else needs you now".
 - **Ready to continue**: your waiting or blocked tasks whose dependencies all finished.
 - **Ready for review**: the delivered work that waits for your check: the tasks of projects you own, and of projects with no owner.
 - A note names the proposed tasks that wait in the Inbox.

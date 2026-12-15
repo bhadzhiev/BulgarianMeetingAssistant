@@ -133,6 +133,26 @@ class TaskManagerTests(unittest.TestCase):
   with self.assertRaisesRegex(ValueError,'The start date is after the due date'):self.batch([dict(id=late['id'],revision=late['revision'])],dict(start_date='2026-12-21'))
   self.batch([dict(id=late['id'],revision=late['revision'])],dict(start_date='2026-12-18'),'e'*32)
   self.assertEqual(self.s.items.items[self.task['id']]['start_date'],'2026-12-18')
+ def test_bulk_moves_tasks_to_one_active_project_and_drops_the_milestone_of_the_old_one(self):
+  # Move to project (2026-12-15): the old milestone does not belong to the new project, so it leaves the task.
+  old=self.s.projects.ensure_project(dict(name='Old work'));new=self.s.projects.ensure_project(dict(name='New work'))
+  mark=self.s.projects.change_milestone(old,'add',dict(name='Pilot'));self.s.projects.save()
+  task=self.s.update_item(self.task['id'],self.task['text'],dict(project_ids=[old],milestone_id=mark),self.task['revision'])
+  self.batch([dict(id=task['id'],revision=task['revision'])],dict(project_ids=[new]),'e'*32)
+  moved=self.s.items.items[task['id']]
+  self.assertEqual((moved['project_ids'],moved.get('milestone_id')),([new],None))
+  self.assertEqual(self.s.effective_project_ids(moved),[new])
+  self.batch([dict(id=moved['id'],revision=moved['revision'])],dict(project_ids=[]),'f'*32)
+  self.assertEqual(self.s.effective_project_ids(self.s.items.items[task['id']]),[])
+  self.s.projects.set_archived(old,True);self.s.projects.save()
+  row=self.s.items.items[task['id']]
+  with self.assertRaisesRegex(ValueError,'Choose an active project'):self.batch([dict(id=row['id'],revision=row['revision'])],dict(project_ids=[old]),'1'*32)
+  with self.assertRaisesRegex(ValueError,'Choose one project'):self.batch([dict(id=row['id'],revision=row['revision'])],dict(project_ids=[old,new]),'2'*32)
+ def test_bulk_keeps_the_milestone_of_the_new_project(self):
+  key=self.s.projects.ensure_project(dict(name='Kept work'));mark=self.s.projects.change_milestone(key,'add',dict(name='Beta'));self.s.projects.save()
+  task=self.s.update_item(self.task['id'],self.task['text'],dict(project_ids=[key],milestone_id=mark),self.task['revision'])
+  self.batch([dict(id=task['id'],revision=task['revision'])],dict(project_ids=[key]),'3'*32)
+  self.assertEqual(self.s.items.items[task['id']]['milestone_id'],mark)
  def test_bulk_stale_selection_saves_nothing(self):
   other=self.s.create_task(dict(request_id='b'*32,text='Second task'))
   before=copy.deepcopy(self.s.items.data)

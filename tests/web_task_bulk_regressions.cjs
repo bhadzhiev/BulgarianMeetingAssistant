@@ -11,3 +11,8 @@ const src=fs.readFileSync('web/app.js','utf8');
  vm.runInContext('bulkPending=body;taskSelection.set("one",body.items[0]);',c);const conflict=vm.runInContext('sendBulkTasks(body)',c);finish(Object.assign(new Error('Changed'),{status:409}));await assert.rejects(conflict);assert.equal(vm.runInContext('taskSelection.size',c),0);assert.equal(vm.runInContext('bulkPending',c),null);
  console.log('Bulk task UI PASS: duplicate submission guard, exact uncertain retry and conflict resets.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+// Move to project (2026-12-15): active projects only, "No project" sends an empty list, one project otherwise.
+assert.match(src,/option\('Move to project','project_ids'\),option\('Set start date','start_date'\)/);
+assert.match(src,/else if\(action\.value==='project_ids'\)\{value=el\('select'\);fillProjects\(value,'','No project',\[\],\{activeOnly:true\}\);\}/);
+assert.match(src,/action\.value==='project_ids'\?\{project_ids:value\.value\?\[value\.value\]:\[\]\}:/);
+console.log('Bulk Move to project PASS: active projects, one or none.');

@@ -2838,10 +2838,12 @@ function renderBulkTasks(){
  box.append(choose);const late=overdueRows().length;if(late&&!bulkPending)box.append(btn('secondary small-action overdue-select','Select overdue · '+late,selectOverdue));
  box.append(el('strong','',count+' selected'));if(!count)return;box.append(clear);
  if(bulkPending){choose.disabled=true;const retry=actionBtn('secondary','Retry the same update',()=>sendBulkTasks(bulkPending));box.append(el('p','notice','The previous result is uncertain. Retry the exact approved update, or clear the selection and inspect the list.'),retry);return;}
- const action=el('select');action.setAttribute('aria-label','Bulk field');action.append(option('Change state','workflow_state'),option('Change owner','owner_person_id'),option('Set start date','start_date'),option('Set due date','due_date'),option('Set next follow-up','follow_up_date'),option('Waiting → next check','waiting'),option('Add progress note','update_note'));
+ const action=el('select');action.setAttribute('aria-label','Bulk field');action.append(option('Change state','workflow_state'),option('Change owner','owner_person_id'),option('Move to project','project_ids'),option('Set start date','start_date'),option('Set due date','due_date'),option('Set next follow-up','follow_up_date'),option('Waiting → next check','waiting'),option('Add progress note','update_note'));
  const input=el('span'),apply=el('button','secondary','Apply to '+AtlantaUX.count(count,'selected task')),note=el('span','hint','Only the selected tasks on this list. Saved locally; nothing is sent.');apply.type='button';let value;
  function editor(){input.replaceChildren();if(action.value==='workflow_state'){value=el('select');value.append(...Object.entries(AtlantaTasks.STATES).map(([key,label])=>option(label,key)));}
  else if(action.value==='owner_person_id'){value=el('select');value.append(option('No owner',''),...personOptions());}
+ // Move to project (2026-12-15): active projects only; "No project" clears the choice. The server drops a milestone of another project.
+ else if(action.value==='project_ids'){value=el('select');fillProjects(value,'','No project',[],{activeOnly:true});}
  else if(action.value==='update_note'){value=el('input');value.type='text';value.maxLength=5000;value.placeholder='What changed?';}
  else{value=el('input');value.type='date';}value.setAttribute('aria-label','Bulk value');input.append(value);
   if(['start_date','due_date','waiting'].includes(action.value))for(const [label,day] of quickDates()){const quick=btn('quiet small-action quick-date',label,()=>{value.value=day;},date(day));input.append(quick);}}
@@ -2853,7 +2855,7 @@ function renderBulkTasks(){
   if(bulkSaving||!validDates(box))return;
   bulkSaving=true;apply.disabled=true;try{
   if(['waiting','update_note'].includes(action.value)&&!value.value.trim())throw new Error(action.value==='waiting'?'Choose the date of the next check':'Write the progress note');
-  const changes=action.value==='waiting'?{workflow_state:'waiting',follow_up_date:value.value}:action.value==='update_note'?{update_note:value.value.trim()}:{[action.value]:value.value||null};if(action.value==='owner_person_id'&&!value.value)changes.owner=null;
+  const changes=action.value==='waiting'?{workflow_state:'waiting',follow_up_date:value.value}:action.value==='update_note'?{update_note:value.value.trim()}:action.value==='project_ids'?{project_ids:value.value?[value.value]:[]}:{[action.value]:value.value||null};if(action.value==='owner_person_id'&&!value.value)changes.owner=null;
   const body={items:[...taskSelection.values()],changes,request_id:bulkPending?.request_id||crypto.randomUUID().replaceAll('-','')};
   if(bulkPending&&JSON.stringify({...body,request_id:''})!==JSON.stringify({...bulkPending,request_id:''}))throw new Error('Previous result uncertain. Retry the same action, or clear the selection and check the list.');
   const summary=action.selectedOptions[0].textContent+': '+(value.tagName==='SELECT'?value.selectedOptions[0]?.textContent:action.value==='update_note'?'“'+value.value.trim()+'”':value.value?date(value.value):'Clear date');

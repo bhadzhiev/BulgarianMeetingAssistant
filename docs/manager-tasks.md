@@ -52,7 +52,9 @@ Accepted task rows show requester, assigner, latest explicit progress update, an
 
 Project, owner, requester, follower, source, workflow and status filters are retained on this Mac. Choosing **New task in this project** prefills the actual project workspace, independently of the My Work filter.
 
-Select up to 100 accepted visible tasks. Bulk actions allow owner, state and dates, with the count, selected titles and action shown before confirmation. Filtering removes hidden rows from the selection. The server validates the whole selection and saves once: a stale or invalid member rejects all changes. An uncertain response can retry exactly the same approved operation. No external message or GitHub write occurs.
+Select up to 100 accepted visible tasks. Bulk actions allow owner, state, project and dates, with the count, selected titles and action shown before confirmation. Filtering removes hidden rows from the selection. The server validates the whole selection and saves once: a stale or invalid member rejects all changes. An uncertain response can retry exactly the same approved operation. No external message or GitHub write occurs.
+
+**Move to project** (2026-12-15) moves the selected tasks to one active project, or to **No project**. A milestone of another project leaves the task. IDs, history, meetings and sources stay. Use it to move open work from an old project before you archive it.
 
 ## Stages 4 and 5: development and GitHub
 

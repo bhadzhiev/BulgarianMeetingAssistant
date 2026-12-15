@@ -35,6 +35,12 @@ class WorkloadBuildTests(unittest.TestCase):
         self.assertEqual((i['owned'], i['shared']), (1, 0))
         self.assertEqual(result['unowned'], 1)
 
+    def test_a_task_that_starts_later_is_counted_on_its_own(self):
+        tasks = [task('a', 'm', start_date='2026-12-20'), task('b', 'm', start_date='2026-12-15'), task('c', 'm', start_date='2026-12-20', workflow_state='in_progress')]
+        m = build([dict(id='m')], tasks, lambda t: t['owner'], TODAY)['members'][0]
+        self.assertEqual((m['owned'], m['later'], m['in_progress']), (3, 1, 1))
+        self.assertEqual({t['id']: t['start_date'] for t in m['tasks']}, {'a': '2026-12-20', 'b': '2026-12-15', 'c': '2026-12-20'})
+
     def test_a_person_outside_the_team_is_not_listed(self):
         result = build([dict(id='m')], [task('a', 'x')], lambda t: t['owner'], TODAY)
         self.assertEqual((result['members'][0]['owned'], len(result['members'])), (0, 1))

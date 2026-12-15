@@ -10,7 +10,7 @@ assert.match(app,/const data=await api\('\/api\/weekly\?'\+new URLSearchParams\(
 console.log('Weekly review view PASS: Today link, address, stale load ignored.');
 // The facts: one section each, with a count; the page says no AI reads them. Only this week or earlier.
 const render=slice('function renderWeekly(','// Today (2026-12-14)');
-assert.match(app,/const WEEKLY_SECTIONS=\[\['done','Done'\],\['new','New tasks'\],\['decisions','Decisions'\],\['moved','Due dates moved later'\],\['late','Past due'\],\['blocked','Blocked or waiting'\],\['review','Ready for review'\],\['unstarted','Not started on time'\],\['milestones','Milestones at risk'\],\['upcoming','Due next week'\],\['starting','Starts next week'\],\['meetings','Meetings'\]\];/);
+assert.match(app,/const WEEKLY_SECTIONS=\[\['done','Done'\],\['new','New tasks'\],\['decisions','Decisions'\],\['moved','Due dates moved later'\],\['newly_blocked','Became blocked or waiting'\],\['unblocked','Moved on from blocked or waiting'\],\['risks','Risks opened or closed'\],\['reached','Milestones reached'\],\['late','Past due'\],\['blocked','Blocked or waiting'\],\['review','Ready for review'\],\['unstarted','Not started on time'\],\['milestones','Milestones at risk'\],\['upcoming','Due next week'\],\['starting','Starts next week'\],\['meetings','Meetings'\]\];/);
 assert.match(render,/No AI reads them\. Past due, blocked, review and next week list the tasks open now, with their dates compared to '\+date\(data\.as_of\)/);
 assert.match(render,/if\(data\.week<data\.this_week\)nav\.append\(actionBtn\('secondary small-action','Next week →'/);
 // The priorities: three fields and a note, saved with a revision; unsaved edits hold the page.

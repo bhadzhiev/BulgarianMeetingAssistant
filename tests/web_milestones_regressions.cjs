@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // The Overview of a project shows its milestones; Unassigned and All projects do not.
-assert.match(app,/if\(current&&current\.id!=='__none__'\)box\.append\(healthBlock\(current\),projectDetails\(current\),riskBlock\(current\),milestoneBlock\(current\)\);/);
+assert.match(app,/if\(current&&current\.id!=='__none__'\)box\.append\(\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),projectDetails\(current\),riskBlock\(current\),milestoneBlock\(current\)\);/);
 const block=slice('function milestoneBlock(','async function loadWorkspace(');
 // Open milestones first, then by target date; every row shows the state from code and its reasons.
 assert.match(block,/sort\(\(a,b\)=>Number\(a\.reached\)-Number\(b\.reached\)\|\|\(a\.target_date\|\|'9999'\)\.localeCompare\(b\.target_date\|\|'9999'\)/);
@@ -24,7 +24,7 @@ assert.match(editor,/filter\(m=>!m\.reached\|\|m\.id===chosen\)/);
 assert.match(editor,/milestone\.closest\?\.\('label'\)\?\.toggleAttribute\('hidden',!rows\.length&&!item\.milestone_id\)/);
 assert.match(editor,/project\.addEventListener\('change',milestoneOptions\);/);
 assert.match(app,/if\(milestone\.value!==\(item\.milestone_id\|\|''\)\)changes\.milestone_id=milestone\.value\|\|null;/);
-assert.match(app,/for\(const control of \[\.\.\.coChecks,area,details,criterion,owner,priority,start,due,follow,project,milestone,workflow,update\]\)/);
+assert.match(app,/for\(const control of \[\.\.\.coChecks,area,details,criterion,owner,priority,start,due,follow,waitWho,waitText,project,milestone,workflow,update\]\)/);
 assert.match(css,/\.milestone-row\{display:flex;justify-content:space-between;/);
 // New task: the same field after Project; the list follows the project and the meeting's project; sent only when set.
 const newTask=slice("// A task links to one milestone of its project (2026-12-14), here as in Edit task","const label=(name,input)");

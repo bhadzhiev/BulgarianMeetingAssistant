@@ -19,7 +19,7 @@ const card=slice('// Dependencies (2026-12-14): an open one','\n const ');
 assert.match(card,/fact\.append\(document\.createTextNode\('Waits for '\+deps\.open\.length\)\);fact\.title='Waits for: '\+deps\.open\.map\(d=>d\.text\)\.join\(' · '\)/);
 assert.match(card,/else if\(\['waiting','blocked'\]\.includes\(AtlantaTasks\.workflow\(item\)\)\)\{fact\.classList\.add\('ready'\);fact\.append\(document\.createTextNode\('Ready to continue'\)\)/);
 assert.match(card,/stateFact\.after\(fact\)/);
-assert.match(app,/\(item\.depends_on\|\|\[\]\)\.map\(id=>\{const d=index\.byId\.get\(id\);return d\?\[d\.text,AtlantaTasks\.workflow\(d\)\]:null;\}\)\]\);/);
+assert.match(app,/\(item\.depends_on\|\|\[\]\)\.map\(id=>\{const d=index\.byId\.get\(id\);return d\?\[d\.text,AtlantaTasks\.workflow\(d\)\]:null;\}\),\['waiting','blocked'\]\.includes\(item\.workflow_state\)\?waitingOnName\(item\):''\]\);/);
 console.log('Dependencies card PASS: waits for N with names, ready to continue, fresh row when a dependency changes.');
 // The editor: Waits for lists the chosen tasks, offers other open tasks, shows Needed by, and saves only a change.
 const editor=slice('// Waits for (2026-12-14)','waitsPick.onchange');

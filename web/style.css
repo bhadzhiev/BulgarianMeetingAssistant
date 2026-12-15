@@ -2530,6 +2530,15 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .project-card-plan{font-size:.8rem}
 
 /* Project health and risks (2026-12-15): the health badge with its reasons, and the risk list. */
+/* Project Now (2026-12-15): the next milestone, then attention and the last 7 days side by side. */
+.project-now{margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px}
+.project-now h3{margin:0 0 6px}
+.project-now h4{margin:0 0 4px;font-size:.85rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.project-now-next{margin:0 0 10px}
+.project-now-label{color:var(--muted)}
+.project-now-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.project-now-list{margin:0;padding-left:18px;font-size:.9rem}
+.project-now-blocked,.project-now-past_due,.project-now-risks{color:var(--warn-ink)}
 .project-health{margin:12px 0}
 .project-health-reasons{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:.9rem}
 .project-risks{display:grid;gap:8px;margin:12px 0}

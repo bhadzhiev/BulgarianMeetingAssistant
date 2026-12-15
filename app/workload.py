@@ -51,7 +51,8 @@ def build(members: list[dict], tasks: list[dict], owner_of, today: str, archived
             row['due_soon'] += bool(due) and today <= due <= soon
             row['no_due'] += not due
             row['high'] += task.get('priority') in HIGH
-            row['tasks'].append(dict(id=task['id'], text=task['text'], role=role, state=state, due_date=due, start_date=task.get('start_date'), priority=task.get('priority') or 'normal'))
+            row['tasks'].append(dict(id=task['id'], text=task['text'], role=role, state=state, due_date=due, start_date=task.get('start_date'), priority=task.get('priority') or 'normal',
+                                     waiting_on=task.get('waiting_on'), waiting_on_person_id=task.get('waiting_on_person_id')))
     for row in rows.values():
         # Past due first, then by due date; a task without a date last. The owner's tasks before the shared ones.
         row['tasks'].sort(key=lambda t: (t['role'] != 'owner', t['due_date'] is None, t['due_date'] or '', t['text'].casefold()))

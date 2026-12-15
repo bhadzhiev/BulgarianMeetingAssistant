@@ -49,6 +49,9 @@ function option(text, value) { const node = el('option', '', text); node.value =
 function inTeam(person,day=AtlantaUX.iso(new Date())){return (person.team||[]).some(p=>p.start<=day&&(!p.end||day<p.end));}
 function peopleByTeam(people=state.people||[]){const byName=(a,b)=>a.name.localeCompare(b.name,'bg',{sensitivity:'base'});
  return {team:people.filter(p=>inTeam(p)).sort(byName),others:people.filter(p=>!inTeam(p)).sort(byName)};}
+// Waiting on (2026-12-15): the team member or the outside party that a waiting or blocked task waits for. A removed
+// person shows nothing; the state still says that the task waits.
+function waitingOnName(item){if(!['waiting','blocked'].includes(item?.workflow_state))return '';const person=item.waiting_on_person_id&&(state.people||[]).find(p=>p.id===item.waiting_on_person_id);return person?person.name:item.waiting_on||'';}
 function personOptions(people){const {team,others}=peopleByTeam(people);if(!team.length)return others.map(p=>option(p.name,p.id));
  const group=(label,rows)=>{const node=el('optgroup');node.label=label;node.append(...rows.map(p=>option(p.name,p.id)));return node;};
  return [group('My team',team),...(others.length?[group('Others',others)]:[])];}
@@ -2031,6 +2034,8 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  meta.append(stateFact,priorityBadge,ownerFact);
  // A task that starts later says when (2026-12-15); it is planned work, not late work.
  if(item.start_date&&item.start_date>today&&AtlantaTasks.isOpen(item)&&!['in_progress','review'].includes(item.workflow_state)){const fact=el('span','task-fact task-start','Starts '+date(item.start_date));fact.prepend(icon('calendar'));stateFact.after(fact);}
+ // Waiting on (2026-12-15): who or what a waiting or blocked task waits for, next to its state.
+ if(['waiting','blocked'].includes(item.workflow_state)){const waitingOn=waitingOnName(item);if(waitingOn)stateFact.after(el('span','task-fact task-waiting-on','Waiting on '+waitingOn));}
  // Ready for review shows who accepts the result: the owner of the task's project (2026-12-15).
  if(item.workflow_state==='review'){const by=reviewerOf(item);if(by){const fact=el('span','task-fact task-reviewer','Accepts: '+((state.people||[]).find(p=>p.id===by)?.name||'Removed person'));fact.title='The project owner accepts this result';stateFact.after(fact);}}
  // Dependencies (2026-12-14): an open one shows what holds the task; a blocked task whose dependencies finished can go on.
@@ -3393,7 +3398,7 @@ function attentionLine(row){
 // Weekly review (2026-12-15): the facts of one week by code, and up to three priorities with a note that the person
 // writes. No AI. The text leaves the Mac only when the person copies it.
 let weeklyWeek='',weeklyData=null,weeklySequence=0;
-const WEEKLY_SECTIONS=[['done','Done'],['new','New tasks'],['decisions','Decisions'],['moved','Due dates moved later'],['late','Past due'],['blocked','Blocked or waiting'],['review','Ready for review'],['unstarted','Not started on time'],['milestones','Milestones at risk'],['upcoming','Due next week'],['starting','Starts next week'],['meetings','Meetings']];
+const WEEKLY_SECTIONS=[['done','Done'],['new','New tasks'],['decisions','Decisions'],['moved','Due dates moved later'],['newly_blocked','Became blocked or waiting'],['unblocked','Moved on from blocked or waiting'],['risks','Risks opened or closed'],['reached','Milestones reached'],['late','Past due'],['blocked','Blocked or waiting'],['review','Ready for review'],['unstarted','Not started on time'],['milestones','Milestones at risk'],['upcoming','Due next week'],['starting','Starts next week'],['meetings','Meetings']];
 async function openWeekly(week){
  if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;weeklyWeek=week||'';show('weekly');renderLibrary();await loadWeekly();
 }
@@ -3407,7 +3412,7 @@ function weeklyText(data,priorities,note){
  const lines=['Weekly review '+date(data.start)+' – '+date(data.end),''];
  if(priorities.length)lines.push('Priorities for next week:',...priorities.map((p,i)=>(i+1)+'. '+p),'');
  if(note)lines.push(note,'');
- for(const [key,title] of WEEKLY_SECTIONS){const rows=data.sections[key];if(!rows.length)continue;lines.push(title+' ('+data.counts[key]+'):');
+ for(const [key,title] of WEEKLY_SECTIONS){const rows=data.sections[key]||[];if(!rows.length)continue;lines.push(title+' ('+data.counts[key]+'):');
   for(const row of rows)lines.push('- '+row.text+[row.owner,row.detail,row.date&&key!=='moved'?date(row.date):''].filter(Boolean).map(x=>' · '+x).join(''));lines.push('');}
  return lines.join('\n').trim()+'\n';
 }
@@ -3430,11 +3435,11 @@ function renderWeekly(){
  // Empty sections share one line, so the week shows what happened.
  const grid=el('div','weekly-grid'),empty=WEEKLY_SECTIONS.filter(([key])=>!data.counts[key]).map(([,title])=>title);
  for(const [key,title] of WEEKLY_SECTIONS){
-  const rows=data.sections[key];if(!rows.length)continue;
+  const rows=data.sections[key]||[];if(!rows.length)continue;
   const box=el('section','weekly-section');box.dataset.section=key;
   box.append(el('h3','',title+' · '+data.counts[key]));
   for(const row of rows){
-   const line=el('div','weekly-row'),open=key==='meetings'?()=>openMeeting(row.id):key==='milestones'?null:()=>openTaskPanel(row.id);
+   const line=el('div','weekly-row'),open=key==='meetings'?()=>openMeeting(row.id):['milestones','risks','reached'].includes(key)?null:()=>openTaskPanel(row.id);
    line.append(open?btn('quiet weekly-title',row.text,()=>perform(open)):el('span','weekly-title',row.text),el('span','hint',[row.owner,row.detail,row.date&&key!=='moved'?date(row.date):''].filter(Boolean).join(' · ')));
    box.append(line);
   }
@@ -3487,7 +3492,7 @@ function renderToday(attention,upcoming={}){
   ['Focus',groups.focus.map(item=>task(item,AtlantaTasks.STATES[AtlantaTasks.workflow(item)],item.due_date)),'Choose up to three tasks in My Work.',()=>openWorkView('mine')],
   ['Waiting for a decision',attention.groups.decisions||[],'',null],
   ['Checks due',attention.groups.checks||[],'',()=>openWorkView('followup')],
-  ['Delegated work',groups.delegated.map(row=>task(row.item,row.reason,row.date)),'',()=>openWorkView('delegated')],
+  ['Delegated work',groups.delegated.map(row=>task(row.item,row.reason+(waitingOnName(row.item)?' · waiting on '+waitingOnName(row.item):''),row.date)),'',()=>openWorkView('delegated')],
   ['Time to start',groups.starting.map(item=>task(item,item.start_date===today?'The planned start is today':'The planned start was '+date(item.start_date),item.due_date)),'',null],
   // Starts soon is a look ahead, not a call to act: it does not hide "Nothing else needs you now".
   ['Starts soon',groups.soon.map(item=>task(item,(Date.parse(item.start_date)-Date.parse(today))/864e5===1?'Starts tomorrow':'Starts '+date(item.start_date),item.due_date)),'',null,true],
@@ -4065,6 +4070,21 @@ function repositoryEditor(project,{open=false,onSaved=null}={}){
 // and names every reason. The person records the risks; no AI judges the project.
 const PROJECT_HEALTH={off_track:['danger','Off track'],attention:['warn','Needs attention'],on_track:['ok','On track'],no_dates:['muted','Not enough dates'],no_plan:['muted','No plan yet']};
 const RISK_IMPACT={high:'High impact',medium:'Medium impact',low:'Low impact'};
+// What the project needs now (2026-12-15), above Health: the next milestone, what requires attention and the last 7
+// days. Counted by code on the server (app/project_overview.py); the person opens the work to decide.
+function projectNowBlock(project){
+ const now=project.overview;if(!now)return null;
+ const box=el('section','project-now');box.append(el('h3','','Now'));
+ const next=now.next_milestone,line=el('p','project-now-next');
+ if(next){const state=MILESTONE_STATES[next.state];line.append(el('span','project-now-label','Next milestone: '),el('strong','',next.name),
+  el('span','hint',' · '+(next.target_date?'Due '+date(next.target_date):next.start_date?'Starts '+date(next.start_date):'No date')+' · '+next.done+' of '+next.total+' tasks done'));if(state)line.append(' ',statusBadge({tone:state[0],label:state[1]}));}
+ else line.append(el('span','hint','No open milestone.'));
+ box.append(line);
+ const part=(title,rows,empty)=>{const wrap=el('div','project-now-part');wrap.append(el('h4','',title));
+  if(rows.length){const list=el('ul','project-now-list');list.append(...rows.map(row=>el('li','project-now-'+row.key,row.text)));wrap.append(list);}else wrap.append(el('p','hint',empty));return wrap;};
+ const grid=el('div','project-now-grid');grid.append(part('Requires attention',now.attention,'Nothing needs attention.'),part('Last '+now.recent_days+' days',now.recent,'No recorded changes.'));
+ box.append(grid);return box;
+}
 function healthBlock(project){
  const box=el('section','project-health'),head=el('div','milestone-top'),[tone,label]=PROJECT_HEALTH[project.health?.state]||['muted','No plan yet'];
  head.append(el('h3','','Health'),statusBadge({tone,label}));box.append(head);
@@ -4184,7 +4204,7 @@ function renderWorkspace(){
    lastProjects='';syncProjects();await loadWorkspace();toast(current.archived?'Project restored':'Project archived');
   }));
   box.append(el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects. Source states and saved quotes remain unchanged.'));
-  if(current&&current.id!=='__none__')box.append(healthBlock(current),projectDetails(current),riskBlock(current),milestoneBlock(current));
+  if(current&&current.id!=='__none__')box.append(...[projectNowBlock(current),healthBlock(current)].filter(Boolean),projectDetails(current),riskBlock(current),milestoneBlock(current));
   if(current&&current.id!=='__none__')box.append(repositoryEditor(current));else{const repositories=el('section','project-repos');repositories.append(el('h3','','Repositories'),el('p','hint','Choose a project above to view and link its repositories.'));box.append(repositories);}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?i.status==='open':i.status==='accepted'));
@@ -4298,7 +4318,7 @@ function renderWorkload(data){
   const detail=el('tr','workload-detail'),detailCell=el('td');detailCell.colSpan=WORKLOAD_COLUMNS.length+1;detail.append(detailCell);detail.hidden=true;
   toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));if(!detail.hidden&&!detailCell.childNodes.length){
    if(!row.tasks.length)detailCell.append(el('p','hint','No open tasks.'));
-   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
+   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,waitingOnName({...task,workflow_state:task.state})&&'Waiting on '+waitingOnName({...task,workflow_state:task.state}),task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
     t.append(btn('quiet workload-task-title',task.text,()=>perform(()=>openTaskPanel(task.id))),el('span','hint',facts.join(' · ')));detailCell.append(t);}}};
   table.tBodies[0].append(line,detail);
  }
@@ -5402,7 +5422,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
 $('new-task').onclick=()=>perform(()=>openManualTask());
 $('meeting-add-task').onclick=()=>perform(()=>openManualTask(selected));
 
-function progressChangeText(changes){return Object.entries(changes||{}).filter(([key])=>!['legacy_unreviewed'].includes(key)).map(([key,[before,after]])=>{const name={owner:'Owner',owner_person_id:'Owner',assignee_person_ids:'Assignees',requester_person_id:'Received from',assigned_by_person_id:'Assigned by',follower_person_id:'Followed by',workflow_state:'State',priority:'Priority',follow_up_date:'Next check',due_date:'Due',text:'Title',acceptance_state:'Acceptance',reviewed_by_person_id:'Accepted by',start_date:'Start'}[key]||key.replaceAll('_',' ');const format=value=>key==='assignee_person_ids'?(value||[]).map(id=>(state.people||[]).find(p=>p.id===id)?.name||'Removed person').join(', ')||'—':key.endsWith('_person_id')?(state.people||[]).find(p=>p.id===value)?.name||(value?'Removed person':'—'):['due_date','follow_up_date','start_date'].includes(key)&&value?date(value):key==='workflow_state'?AtlantaTasks.STATES[value]||value:typeof value==='string'?value.slice(0,300):value==null?'—':Array.isArray(value)?value.join(', '):String(value);return name+': '+format(before)+' → '+format(after);}).join(' · ');}
+function progressChangeText(changes){return Object.entries(changes||{}).filter(([key])=>!['legacy_unreviewed'].includes(key)).map(([key,[before,after]])=>{const name={owner:'Owner',owner_person_id:'Owner',assignee_person_ids:'Assignees',requester_person_id:'Received from',assigned_by_person_id:'Assigned by',follower_person_id:'Followed by',workflow_state:'State',priority:'Priority',follow_up_date:'Next check',due_date:'Due',text:'Title',acceptance_state:'Acceptance',reviewed_by_person_id:'Accepted by',start_date:'Start',waiting_on:'Waiting on',waiting_on_person_id:'Waiting on'}[key]||key.replaceAll('_',' ');const format=value=>key==='assignee_person_ids'?(value||[]).map(id=>(state.people||[]).find(p=>p.id===id)?.name||'Removed person').join(', ')||'—':key.endsWith('_person_id')?(state.people||[]).find(p=>p.id===value)?.name||(value?'Removed person':'—'):['due_date','follow_up_date','start_date'].includes(key)&&value?date(value):key==='workflow_state'?AtlantaTasks.STATES[value]||value:typeof value==='string'?value.slice(0,300):value==null?'—':Array.isArray(value)?value.join(', '):String(value);return name+': '+format(before)+' → '+format(after);}).join(' · ');}
 function renderTaskProgress(box,progress,item,{alive,dirty,editing,setWorkflow,onLinks=()=>{}}){
  box.replaceChildren(el('h3','','Task timeline'),el('span','badge','Local: '+(AtlantaTasks.STATES[progress.local_state]||progress.local_state)),el('p','hint','Your task state is kept separate from GitHub. Check GitHub activity to refresh its status.'));onLinks(progress.links||[]);
  const links=el('div','task-progress-links');
@@ -5518,7 +5538,7 @@ function rowSignature(item,today,options,projects){
  return JSON.stringify([item,today,options,projects,(item.links||[]).map(link=>meetings[link.meeting_id]||null),itemSources(item),
   (item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)||null),taskCoAssignees(item),taskSelection.has(item.id),
   parent?parent.text:null,children.length,children.filter(task=>AtlantaTasks.workflow(task)==='done').length,
-  (item.depends_on||[]).map(id=>{const d=index.byId.get(id);return d?[d.text,AtlantaTasks.workflow(d)]:null;})]);
+  (item.depends_on||[]).map(id=>{const d=index.byId.get(id);return d?[d.text,AtlantaTasks.workflow(d)]:null;}),['waiting','blocked'].includes(item.workflow_state)?waitingOnName(item):'']);
 }
 function cachedTaskRow(item,today,options,projects){
  const signature=rowSignature(item,today,options,projects),hit=rowCache.get(item.id);
@@ -5609,6 +5629,13 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const drawStartNote=()=>{const all=typeof itemsData!=='undefined'&&itemsData?.items||[],found=AtlantaTasks.startConflicts(item,all,start.value);
   startNote.textContent=[found.parent&&'Starts before its main task ('+date(found.parent)+')',found.children&&AtlantaUX.count(found.children,'subtask')+' start'+(found.children===1?'s':'')+' earlier'].filter(Boolean).join(' · ');startNote.hidden=!startNote.textContent;};
  start.addEventListener('change',drawStartNote);drawStartNote();
+ // Waiting on (2026-12-15): shown only in Waiting and Blocked. A team member, or a short text for someone outside the team.
+ const waitWho=el('select');waitWho.setAttribute('aria-label','Waiting on');waitWho.append(option('Not set',''),...personOptions(),option('Someone outside the team…','__outside__'));
+ const waitText=el('input');waitText.type='text';waitText.maxLength=160;waitText.placeholder='For example: the customer, SAP consultants';waitText.setAttribute('aria-label','Waiting on outside the team');
+ waitWho.value=(item.waiting_on_person_id&&[...waitWho.options].some(o=>o.value===item.waiting_on_person_id))?item.waiting_on_person_id:item.waiting_on?'__outside__':'';waitText.value=item.waiting_on||'';
+ const waitField=label('Waiting on',waitWho);waitField.classList.add('task-waiting-field');waitField.append(waitText);follow.closest('label').after(waitField);
+ const drawWait=()=>{waitField.hidden=!['waiting','blocked'].includes(workflow.value);waitText.hidden=waitWho.value!=='__outside__';};
+ workflow.addEventListener('change',drawWait);waitWho.addEventListener('change',drawWait);drawWait();
  const coField=el('div','assignee-field');coField.append(el('p','hint','The owner is accountable. The others share the task and its state.'),coBox);
  const section=(title,...nodes)=>{const box=el('details','task-section'),head=el('summary'),note=el('span','task-section-summary');head.append(el('span','task-section-title',title),note);box.append(head,...nodes);box.note=note;return box;};
  const peopleSection=section('Also working on it',coField),sourcesSection=section('Sources and GitHub'),historySection=el('section','task-history-panel');
@@ -5629,7 +5656,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   const names=coChecks.filter(c=>c.checked).map(c=>(state.people||[]).find(p=>p.id===c.value)?.name).filter(Boolean);
   peopleSection.note.textContent=names.join(', ');
  };
- let editing=false;const dirty=()=>{editing=true;close.textContent='Cancel';github.inert=true;editorDirty.set('task-panel',true);};for(const control of [...coChecks,area,details,criterion,owner,priority,start,due,follow,project,milestone,workflow,update]){control.oninput=control.onchange=()=>{dirty();sectionNotes();};}
+ let editing=false;const dirty=()=>{editing=true;close.textContent='Cancel';github.inert=true;editorDirty.set('task-panel',true);};for(const control of [...coChecks,area,details,criterion,owner,priority,start,due,follow,waitWho,waitText,project,milestone,workflow,update]){control.oninput=control.onchange=()=>{dirty();sectionNotes();};}
  // The owner is not in the list of the others: choosing an owner takes them out of it.
  const syncCo=()=>{for(const c of coChecks){const own=c.value===owner.value;c.closest('label').hidden=own;if(own)c.checked=false;}};syncCo();owner.addEventListener('change',syncCo);
  const save=el('button',item.acceptance_state==='proposed'?'secondary':'primary',item.acceptance_state==='proposed'?'Save draft':item.review_state==='needs_review'||item.review_state==='edited'?'Save & confirm':'Save changes'),close=el('button','secondary','Close'),footer=el('div','task-card-footer');save.type=close.type='button';
@@ -5652,6 +5679,8 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   }else if(ownerChanged)Object.assign(changes,owner.value?{owner_person_id:owner.value}:{owner_person_id:null,owner:null});
   for(const [key,value] of [['start_date',start.value||null],['due_date',due.value||null],['follow_up_date',follow.value||null],['workflow_state',workflow.value]])if(value!==(item[key]??(key==='workflow_state'?AtlantaTasks.workflow(item):null)))changes[key]=value;
   if(priority.value!==(item.priority||'normal'))changes.priority=priority.value;
+  if(!waitField.hidden){const person=waitWho.value&&waitWho.value!=='__outside__'?waitWho.value:null,text=waitWho.value==='__outside__'&&waitText.value.trim()||null;
+   if(person!==(item.waiting_on_person_id||null))changes.waiting_on_person_id=person;if(text!==(item.waiting_on||null))changes.waiting_on=text;}
   if(project.value!=='keep')changes.project_ids=project.value==='none'?[]:[project.value];
   if(milestone.value!==(item.milestone_id||''))changes.milestone_id=milestone.value||null;
   if(JSON.stringify(waits)!==JSON.stringify(item.depends_on||[]))changes.depends_on=waits;

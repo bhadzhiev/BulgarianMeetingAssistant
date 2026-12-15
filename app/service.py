@@ -2940,6 +2940,17 @@ class MeetingService:
         return item.get('due_date')
 
     @staticmethod
+    def _reopened_at(item):
+        """When an open task left Done (2026-12-16): a task that waits for it may have started on a result that changed."""
+        if item.get('status') == 'done' or item.get('workflow_state') in ('done', 'cancelled'):
+            return None
+        for event in reversed(item.get('history', [])):
+            change = (event.get('changes') or {}).get('workflow_state') or (event.get('changes') or {}).get('status')
+            if isinstance(change, list) and len(change) > 1 and change[0] == 'done' and change[1] != 'done':
+                return event.get('at')
+        return None
+
+    @staticmethod
     def _completed_at(item):
         def reached_done(value):
             return isinstance(value, list) and len(value) > 1 and value[1] == 'done'
@@ -2975,6 +2986,7 @@ class MeetingService:
                 row['review_state'] = review_state(item, sources)
                 if item['kind'] == 'task':
                     row['original_due_date'] = self._original_due(item)
+                    row['reopened_at'] = self._reopened_at(item)
                 if light:
                     row['last_update'] = self._last_update(item)
                     row['completed_at'] = self._completed_at(item)

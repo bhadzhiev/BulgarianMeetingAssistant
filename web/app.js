@@ -2086,7 +2086,10 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  if(item.workflow_state==='review'){if(reviewersOf(item).length){const fact=el('span','task-fact task-reviewer','Accepts: '+reviewerNames(item));fact.title='The project owner accepts this result';stateFact.after(fact);}}
  // Dependencies (2026-12-14): an open one shows what holds the task; a blocked task whose dependencies finished can go on.
  if((item.depends_on||[]).length){const deps=AtlantaTasks.dependencies(item,hierarchyIndexFor().byId),fact=el('span','task-fact task-waits');fact.append(icon('branch'));
-  if(deps.open.length){fact.append(document.createTextNode('Waits for '+deps.open.length));fact.title='Waits for: '+deps.open.map(d=>d.text).join(' · ');stateFact.after(fact);}
+  // A dependency that reopened after this task started (2026-12-16): a fact, not a change; the person decides if it blocks.
+  const back=deps.open.filter(d=>d.reopened_at);
+  if(back.length&&['in_progress','review'].includes(AtlantaTasks.workflow(item))){fact.classList.add('reopened');fact.append(document.createTextNode(back.length===1?'A task it needs reopened':back.length+' tasks it needs reopened'));fact.title='Reopened: '+back.map(d=>d.text).join(' · ')+'. The state of this task stays as it is.';stateFact.after(fact);}
+  else if(deps.open.length){fact.append(document.createTextNode('Waits for '+deps.open.length));fact.title='Waits for: '+deps.open.map(d=>d.text).join(' · ');stateFact.after(fact);}
   else if(['waiting','blocked'].includes(AtlantaTasks.workflow(item))){fact.classList.add('ready');fact.append(document.createTextNode('Ready to continue'));fact.title='Every task it waited for is finished';stateFact.after(fact);}}
  const head=el('div','entity-top task-tile-head'),tags=el('div','task-tile-tags'),chips=el('div','entity-chips'),tools=el('div','task-tile-tools');
  if(showProject&&!nested)for(const project of projects){const chip=projectChip(project);chip.title=project.name;chip.querySelector('.project-dot').style.background='currentColor';chips.append(chip);}
@@ -5810,6 +5813,10 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   await refreshAfterItemChange();
  }));save.onclick=()=>persist(false);save.prepend(icon('check'));footer.append(close,save);
  if(item.acceptance_state!=='proposed'&&!['done','cancelled'].includes(AtlantaTasks.workflow(item))){const cancelTask=btn('danger-action footer-aside','Cancel task…');cancelTask.onclick=()=>{workflow.value='cancelled';dirty();workflow.focus();cancelTask.textContent='Cancellation selected · Save changes to apply';};footer.prepend(cancelTask);}
+ // Return for correction (2026-12-16): a result in review goes back to In progress with the reason in its history.
+ if(item.acceptance_state!=='proposed'&&AtlantaTasks.workflow(item)==='review'){const back=btn('secondary footer-aside','Return for correction…');back.type='button';back.onclick=()=>perform(async()=>{
+  if(editing)throw new Error('Save task edits before you return the task.');const reason=await ask('What needs to change?',{value:'',ok:'Return to owner'});if(!reason?.trim())return;
+  await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes:{workflow_state:'in_progress',update_note:'Returned for correction: '+reason.trim()}});dialog.close();await refreshAfterItemChange();toast('Returned for correction');});footer.prepend(back);}
  // Cancel task and Send by email stay available on the left, apart from Close and Save changes (2026-11-16).
  if(item.acceptance_state!=='proposed'){const mail=btn('secondary footer-aside','Send by email…');mail.type='button';mail.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before you send the task by email.');dialog.close();await openTaskEmail(item.id);});const aside=footer.querySelector('.footer-aside');if(aside)aside.after(mail);else footer.prepend(mail);}
  if(item.acceptance_state==='proposed'){const accept=btn('primary','Accept task');accept.onclick=()=>persist(true);footer.append(accept);box.append(el('p','notice','Proposed action · accept it to add it to active work.'));}

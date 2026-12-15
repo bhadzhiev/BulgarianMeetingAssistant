@@ -42,6 +42,14 @@ class ProjectDetailsServiceTests(unittest.TestCase):
     def change(self, **value):
         return self.s.change_scope('projects', self.project, 'details', value=value)
 
+    def test_task_start_dates_are_counted_without_changing_the_state(self):
+        tasks = [task('missed', start_date='2026-12-10'), task('today', start_date=TODAY), task('soon', start_date='2026-12-16'),
+                 task('week', start_date='2026-12-22'), task('far', start_date='2026-12-23'),
+                 task('begun', start_date='2026-12-10', workflow_state='in_progress'), task('closed', start_date='2026-12-10', status='done', workflow_state='done')]
+        self.assertEqual(schedule({}, tasks, [], TODAY), dict(state='none', notes=['1 task not started on time', '2 tasks start in the next 7 days']))
+        self.assertEqual(schedule({}, tasks[:3] + [task('two', start_date='2026-12-01')], [], TODAY)['notes'],
+                         ['2 tasks not started on time', '1 task starts in the next 7 days'])
+
     def test_save_clear_and_refuse(self):
         self.change(owner_person_id=self.maria['id'], start_date='2026-12-01', target_date='2027-03-31')
         project = self.s.projects.get('projects', self.project)

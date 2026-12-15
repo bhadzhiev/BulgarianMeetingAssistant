@@ -61,7 +61,9 @@ Atlanta compares the dates with the open work by code and shows the result next 
 - **Planned**: a date is set and nothing above applies.
 
 The notes under the fields say how many days are left, or how long ago the target passed, and
-name each task count or milestone that does not fit. Deleting a person removes them as the
+name each task count or milestone that does not fit. They also count the To do tasks by their
+start date (2026-12-15): "N not started on time" and "N start in the next 7 days". These counts
+do not change the state. Deleting a person removes them as the
 owner and keeps the dates. A restored project keeps its owner and dates.
 
 ### Project milestones

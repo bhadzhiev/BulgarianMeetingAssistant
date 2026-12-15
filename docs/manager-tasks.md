@@ -122,7 +122,7 @@ Confirmations and Undo (2026-11-16): risky actions ask first, and the confirm bu
 
 In a meeting's Tasks section, **Email tasks…** opens a checklist of accepted, visible tasks linked to that meeting. Select individual tasks or up to 100 together, then choose **Compose email**. My Work also supports multiple tasks through **Select tasks → Send by email…**. The composer lists the included tasks and lets you edit recipients, subject and text with a live formatting preview.
 
-The default Bulgarian letter presents numbered tasks, details, expected results, owners, deadlines and states. A shared meeting appears once in the introduction and subject. Quotes and change history are omitted from the default letter. Saving creates one multipart Gmail draft with a plain-text fallback and escaped HTML formatting derived from the edited text; every selected task receives the draft marker. Atlanta never sends the email.
+The default Bulgarian letter presents numbered tasks, details, expected results, owners, start dates (only when set, 2026-12-15), deadlines and states. With the context on, the history also lists each start date change. A shared meeting appears once in the introduction and subject. Quotes and change history are omitted from the default letter. Saving creates one multipart Gmail draft with a plain-text fallback and escaped HTML formatting derived from the edited text; every selected task receives the draft marker. Atlanta never sends the email.
 
 ### Main tasks and subtasks
 

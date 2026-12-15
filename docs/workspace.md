@@ -224,6 +224,8 @@ counts the open tasks from the task list; no AI reads them, and nothing leaves t
 
 - **Owner** and **Shared**: the open tasks the person owns, and the tasks they share as a
   co-assignee.
+- **Starts later**: To do tasks whose start date is in the future (2026-12-15). They stay in
+  Owner and Shared; the task list shows **Starts dd.mm.yyyy** for each.
 - **In progress**, **Waiting or blocked** and **Ready for review**: the states of those tasks.
 - **Past due**, **Due in 7 days** and **No due date**: the due dates.
 - **High priority**: tasks with the High or Critical priority.

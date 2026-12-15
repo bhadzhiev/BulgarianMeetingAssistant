@@ -23,7 +23,7 @@ def build(members: list[dict], tasks: list[dict], owner_of, today: str, archived
     owner_of(task) returns the person ID of the owner or None. A task only in archived projects does not count.
     """
     soon = (dt.date.fromisoformat(today) + dt.timedelta(days=SOON_DAYS)).isoformat()
-    rows = {m['id']: dict(person_id=m['id'], owned=0, shared=0, in_progress=0, waiting=0, review=0, overdue=0, due_soon=0,
+    rows = {m['id']: dict(person_id=m['id'], owned=0, shared=0, later=0, in_progress=0, waiting=0, review=0, overdue=0, due_soon=0,
                           no_due=0, high=0, tasks=[]) for m in members}
     unowned = 0
     for task in tasks:
@@ -39,6 +39,8 @@ def build(members: list[dict], tasks: list[dict], owner_of, today: str, archived
         for person_id, role in ([(owner, 'owner')] if owner in rows else []) + [(p, 'shared') for p in shared if p in rows]:
             row, state, due = rows[person_id], task.get('workflow_state') or 'todo', task.get('due_date')
             row['owned' if role == 'owner' else 'shared'] += 1
+            # A task that starts later (2026-12-15) is planned work: counted on its own, still in the person's open work.
+            row['later'] += bool(task.get('start_date')) and task['start_date'] > today and state == 'todo'
             row['in_progress'] += state == 'in_progress'
             row['waiting'] += state in WAITING
             row['review'] += state == 'review'
@@ -46,7 +48,7 @@ def build(members: list[dict], tasks: list[dict], owner_of, today: str, archived
             row['due_soon'] += bool(due) and today <= due <= soon
             row['no_due'] += not due
             row['high'] += task.get('priority') in HIGH
-            row['tasks'].append(dict(id=task['id'], text=task['text'], role=role, state=state, due_date=due, priority=task.get('priority') or 'normal'))
+            row['tasks'].append(dict(id=task['id'], text=task['text'], role=role, state=state, due_date=due, start_date=task.get('start_date'), priority=task.get('priority') or 'normal'))
     for row in rows.values():
         # Past due first, then by due date; a task without a date last. The owner's tasks before the shared ones.
         row['tasks'].sort(key=lambda t: (t['role'] != 'owner', t['due_date'] is None, t['due_date'] or '', t['text'].casefold()))

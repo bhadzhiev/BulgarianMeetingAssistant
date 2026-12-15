@@ -10,5 +10,5 @@ assert.match(css,/@media\(min-width:481px\)\{\n:is\(dialog,#record-form\) :is\([
 assert.match(css,/:is\(#task-panel,#manual-task-dialog,dialog\) textarea:not\(\[aria-label=Title\]\)\{min-height:96px\}/);
 // Compact task rows and editors keep their 28px fields beside small buttons, even inside a dialog.
 assert.match(css,/:not\(:is\(\.task-quick-fields,\.tracked-meta,\.task-editor,\.task-bottom,\.work-proposal,\.tracked-edit-bar\) select\)/);
-assert.match(css,/:is\(\.task-quick-fields,\.tracked-meta,\.task-editor,\.task-bottom,\.work-proposal,\.tracked-edit-bar\) :is\(input:not\(\[type=checkbox\]\):not\(\[type=radio\]\),select\),\n\.segment \.speaker,\.tracked-owner-input\{\n height:28px!important;/);
+assert.match(css,/:is\(\.task-quick-fields,\.tracked-meta,\.task-editor,\.task-bottom,\.work-proposal,\.tracked-edit-bar\) :is\(input:not\(\[type=checkbox\]\):not\(\[type=radio\]\),select\),\.segment \.speaker\{\n height:28px!important;/);
 console.log('Type and form scale PASS: 24/21/16/13 type scale, 40px form controls, 96px text areas, compact rows kept.');

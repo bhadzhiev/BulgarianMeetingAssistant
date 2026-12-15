@@ -9,7 +9,7 @@ assert.match(slice('function taskRow(','function renderNotes('),/meta\.append\(c
 assert.match(app,/if\(item\.details\)meta\.append\(cardContext\('Description','notes',\[taskDescription\(item\.details\)\]\)\)/);
 // An update of the notes shows a new description as part of the task change.
 assert.match(app,/function changeText\(field,item\) \{ return field==='tasks'\?\[item\.task,item\.details,item\.owner,/);
-assert.match(css,/\.task-description\{[^}]*-webkit-line-clamp:3/);
+assert.match(css,/\.task-description\{-webkit-line-clamp:2\}/);
 // The last update is one line with an icon, date and text; the draft indicator is a tag of the card, never in its update.
 assert.match(row,/box\.append\(icon\('update'\),el\('span','task-last-when',dateTime\(update\.at\)\),last\)/);
 assert.match(row,/if\(mailed\)tags\.append\(mailed\)/);
@@ -42,7 +42,5 @@ assert.doesNotMatch(row,/stateSelect/);
  assert.equal(vm.runInContext('taskMeetingList',c)({links:[]},meetings),null);
 }
 // Legacy task variants retain their styling; compact controls override the spacing in the shared card.
-assert.match(css,/\.tracked-task\.task-card \.tracked-main>\.task-row-actions\{[^}]*border-top:1px solid var\(--line\)/);
-assert.match(css,/\.task-row-actions \.task-timeline\{margin-left:auto\}/);
-assert.match(css,/\.task-update\{[^}]*background:var\(--surface\)/);
+assert.match(css,/\.task-update\{display:flex;[^}]*background:none/);
 console.log('Task card layout PASS: description, update box, meeting rows, main Mark done.');

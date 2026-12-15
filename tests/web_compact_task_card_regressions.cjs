@@ -16,5 +16,5 @@ assert.match(row,/ownerFact=el\('span','task-fact owner-fact'\)/);
 assert.match(row,/actionBtn\('quiet task-open','Open task',\(\)=>openTaskPanel\(item.id\)\)/);
 assert.doesNotMatch(row,/task-quick-fields|stateSelect|rowActions/);
 assert.match(row,/const mailed=emailMark\(item\);if\(mailed\)tags\.append\(mailed\);else if\(!nested\)tags\.append\(missingLink\('mail','No Gmail draft'\)\)/,'the saved-email mark is a tag of the card; a card without a draft shows a dimmed envelope');
-assert.match(css,/\.task-title-line>\.email-mark\{flex:none;/);
+assert.doesNotMatch(css,/task-title-line/,'the retired row classes left the stylesheet (2026-12-16)');
 console.log('Compact task list PASS: one editor, read-only facts and a stable saved-email mark.');

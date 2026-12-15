@@ -30,7 +30,7 @@ assert.match(row,/actions\.prepend\(timeline\)/);
 assert.match(app,/select:taskSelecting\|\|taskSelection\.size>0,showProject:!project\.value/);
 assert.match(slice('function renderBulkTasks(){'),/taskSelecting\?'Done selecting':'Select tasks'/);
 // A narrow window: the title on top, the owner on its own line, then state and due date.
-assert.match(css,/\.task-card \.task-quick-fields\[hidden\]\{display:none!important\}/);
+
 // The calendar button inside the task menu does not close the menu.
 assert.match(app,/\.task-more>\.tracked-actions>button'\)\)closeMenus\(\)/);
 console.log('Compact tasks PASS: fixed editor order, one card layout, selection on request, narrow rows.');

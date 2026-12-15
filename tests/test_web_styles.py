@@ -15,18 +15,18 @@ class SelectStyleTests(unittest.TestCase):
         base = custom[0]
         self.assertIn('-webkit-appearance:none', base)
         self.assertIn('appearance:none', base)
-        self.assertIn('height:40px', base)
+        # The height comes from the later field-scale rules; the 40px here never applied (removed 2026-12-16).
         self.assertIn('background:var(--card)', base)
         self.assertIn('data:image/svg+xml', base)
         # Compact task/scope controls and the date navigator deliberately use
         # smaller sizes. Ordinary page filters inherit the shared control.
         variants = {
-            '.segment .speaker,.tracked-owner-input,.tracked-meta input[type=date],.task-editor input,.task-editor select,.task-bottom select,.work-proposal select,.tracked-edit-bar select',
+            '.segment .speaker,.tracked-meta input[type=date],.task-editor input,.task-editor select,.task-bottom select,.work-proposal select,.tracked-edit-bar select',
             '.task-editor select,.task-bottom select,.work-proposal select,.tracked-edit-bar select',
             '.scope-entry select', '.date-popup-head select',
             '.conversation-filters input,.conversation-filters select', '.conversation-filters select',
             # The 28px field scale for task rows and editors, beside the 28px row buttons.
-            ':is(.task-quick-fields,.tracked-meta,.task-editor,.task-bottom,.work-proposal,.tracked-edit-bar) :is(input:not([type=checkbox]):not([type=radio]),select),\n.segment .speaker,.tracked-owner-input',
+            ':is(.task-quick-fields,.tracked-meta,.task-editor,.task-bottom,.work-proposal,.tracked-edit-bar) :is(input:not([type=checkbox]):not([type=radio]),select),.segment .speaker',
             # Compact cards open 32px editors on demand, across all task views.
             '.task-card .task-quick-fields :is(select,input)',
             # My Work filter fields (2026-11-19): the label draws the border, the select inside has none.

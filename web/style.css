@@ -2454,6 +2454,9 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 /* Task dependencies (2026-12-14): what holds a task on its card, and the Waits for list of the editor. */
 .task-fact.task-waits{color:var(--warn)}
 .task-fact.task-waits.ready{color:var(--ok)}
+.task-fact.task-waits.reopened{color:var(--red);font-weight:600}
+/* On a card the fact is a toned badge: a reopened dependency uses the blocked tone (2026-12-16). */
+.task-tile .task-tile-facts>.task-fact.task-waits.reopened{--tone:var(--tone-rose)}
 .task-waits-list{display:grid;gap:4px;margin:4px 0 8px}
 .task-waits-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.9rem}
 .task-waits-row .done{color:var(--muted);text-decoration:line-through}

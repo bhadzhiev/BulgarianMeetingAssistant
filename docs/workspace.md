@@ -239,6 +239,9 @@ counts the open tasks from the task list; no AI reads them, and nothing leaves t
   Owner and Shared; the task list shows **Starts dd.mm.yyyy** for each.
 - **In progress**, **Waiting or blocked** and **Ready for review**: the states of those tasks.
 - **Past due**, **Due in 7 days** and **No due date**: the due dates.
+- **Past due while blocked**: past-due tasks that are Blocked or Waiting now (2026-12-15). They
+  do not count in **Past due**: blocked is not late, as in the 1:1 facts. The count uses the
+  state today; the 1:1 facts use the state on the due date.
 - **High priority**: tasks with the High or Critical priority.
 
 The person with the most owned tasks comes first. Click a name to see the tasks, and click a

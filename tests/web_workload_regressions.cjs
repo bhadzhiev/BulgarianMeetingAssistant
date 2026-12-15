@@ -11,7 +11,7 @@ assert.match(load,/const data=await api\('\/api\/team\/workload'\);if\(sequence!
 console.log('Workload tab PASS: tab, panel, route and a stale load ignored.');
 // The table: counts by code, a note that a count does not judge a person, and the tasks of a person on request.
 const render=slice('function renderWorkload(','function teamPeriodText(');
-assert.match(app,/const WORKLOAD_COLUMNS=\[\['owned','Owner'\],\['shared','Shared'\],\['later','Starts later'\],\['in_progress','In progress'\],\['waiting','Waiting or blocked'\],\['review','Ready for review'\],\['overdue','Past due'\],\['due_soon','Due in 7 days'\],\['no_due','No due date'\],\['high','High priority'\]\];/);
+assert.match(app,/const WORKLOAD_COLUMNS=\[\['owned','Owner'\],\['shared','Shared'\],\['later','Starts later'\],\['in_progress','In progress'\],\['waiting','Waiting or blocked'\],\['review','Ready for review'\],\['overdue','Past due'\],\['overdue_blocked','Past due while blocked'\],\['due_soon','Due in 7 days'\],\['no_due','No due date'\],\['high','High priority'\]\];/);
 assert.match(render,/a count does not judge a person\. Open a person to see the work\./);
 assert.match(render,/emptyNote\('Nobody is in your team today\. Add people in My team\.'\)/);
 assert.match(render,/toggle\.onclick=\(\)=>\{detail\.hidden=!detail\.hidden;toggle\.setAttribute\('aria-expanded',String\(!detail\.hidden\)\)/);
@@ -20,3 +20,6 @@ assert.match(render,/AtlantaUX\.count\(data\.unowned,'open task'\)\+' with no ow
 assert.match(css,/\.workload-count\{text-align:right;font-variant-numeric:tabular-nums\}/);
 assert.match(render,/task\.start_date&&task\.start_date>data\.today&&task\.state==='todo'\?'Starts '\+date\(task\.start_date\):''/);
 console.log('Workload table PASS: columns, no judgement, tasks on request, unowned count.');
+// Blocked is not late (2026-12-15): a past-due task that is Blocked or Waiting says so in the task list of a person.
+assert.match(app,/\(\['waiting','blocked'\]\.includes\(task\.state\)\?'Past due while blocked ':'Past due '\)/);
+console.log('Workload past due split PASS.');

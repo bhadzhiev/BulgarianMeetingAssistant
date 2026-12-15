@@ -2500,7 +2500,8 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 
 /* Team workload (2026-12-15): one row per person with counts; a row opens the person's open tasks. */
 .workload-table{width:100%;border-collapse:collapse;font-size:.9rem}
-.workload-table th{text-align:right;font-weight:500;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+/* Headers wrap (2026-12-15): eleven count columns fit the page; a number stays on one line. */
+.workload-table th{text-align:right;font-weight:500;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:bottom;line-height:1.25}
 .workload-table th:first-child,.workload-table td:first-child{text-align:left}
 .workload-table td{padding:6px 8px;border-bottom:1px solid var(--line)}
 .workload-count{text-align:right;font-variant-numeric:tabular-nums}

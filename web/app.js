@@ -4278,7 +4278,7 @@ async function loadTeam(){
  if(sequence!==teamSequence||view!=='team')return;teamData=fresh;teamReviewRows=reviews.reviews;renderTeam();if(teamHistoryPersonId)await loadTeamHistory(teamHistoryPersonId);
 }
 // Workload (2026-12-15): the open tasks of each active member, counted by code. Facts, not a score; no AI.
-const WORKLOAD_COLUMNS=[['owned','Owner'],['shared','Shared'],['later','Starts later'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['due_soon','Due in 7 days'],['no_due','No due date'],['high','High priority']];
+const WORKLOAD_COLUMNS=[['owned','Owner'],['shared','Shared'],['later','Starts later'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['overdue_blocked','Past due while blocked'],['due_soon','Due in 7 days'],['no_due','No due date'],['high','High priority']];
 async function loadWorkload(sequence){
  const panel=$('team-workload-panel');
  $('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-review-panel').hidden=$('team-attention-panel').hidden=$('team-increments-panel').hidden=true;panel.hidden=false;
@@ -4298,7 +4298,7 @@ function renderWorkload(data){
   const detail=el('tr','workload-detail'),detailCell=el('td');detailCell.colSpan=WORKLOAD_COLUMNS.length+1;detail.append(detailCell);detail.hidden=true;
   toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));if(!detail.hidden&&!detailCell.childNodes.length){
    if(!row.tasks.length)detailCell.append(el('p','hint','No open tasks.'));
-   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?'Past due ':'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
+   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
     t.append(btn('quiet workload-task-title',task.text,()=>perform(()=>openTaskPanel(task.id))),el('span','hint',facts.join(' · ')));detailCell.append(t);}}};
   table.tBodies[0].append(line,detail);
  }

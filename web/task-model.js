@@ -89,6 +89,16 @@
   const children=start?items.filter(other=>other.parent_task_id===item.id&&other.start_date&&other.start_date<start&&isOpen(other)).length:0;
   return {parent:early,children};
  }
+ // The impact of Move to project (2026-12-15), counted before the person confirms: who already is there, who loses a
+ // milestone of another project, and who leaves other projects (a move keeps one project). milestoneProject gives the
+ // project ID of a milestone ID.
+ function moveImpact(items,target,milestoneProject=()=>null){
+  const projects=item=>item.effective_project_ids||item.project_ids||[];
+  const already=items.filter(item=>target?projects(item).length===1&&projects(item)[0]===target:!projects(item).length).length;
+  const milestone=items.filter(item=>item.milestone_id&&milestoneProject(item.milestone_id)!==target).length;
+  const others=items.filter(item=>projects(item).length>1).length;
+  return {total:items.length,moving:items.length-already,already,milestone,others};
+ }
  function lastUpdate(item){
   if('last_update' in item)return item.last_update;
   return [...(item.history||[])].reverse().filter(e=>e.event==='progress_update'&&e.text).sort((a,b)=>(b.at||'').localeCompare(a.at||''))[0]||null;
@@ -128,5 +138,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,byStart,startConflicts,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
 });

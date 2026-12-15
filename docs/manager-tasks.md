@@ -147,7 +147,8 @@ the task editor, before the due date; the start cannot be after the due date.
 
 ### Task dependencies
 
-A task can wait for other tasks (2026-12-14). Open the task and use **Waits for** on the right.
+A task can wait for other tasks (2026-12-14). Use **Waits for** in New task, or open the task and
+use **Waits for** on the right.
 Choose an open task from the list to add it, or use **Remove**. The section also shows
 **Needed by**: the tasks that wait for this one. A dependency is a link between tasks; it is
 not a subtask, and a task can wait for tasks of other projects.

@@ -45,6 +45,15 @@ class TaskDependencyTests(unittest.TestCase):
         self.assertEqual(item['depends_on'], [self.c['id']])
         self.assertEqual(item['history'][-1]['text'], 'A task it waited for was deleted: Task b')
 
+    def test_a_new_task_waits_for_existing_tasks(self):
+        made = self.s.create_task(dict(request_id='d' * 32, text='Task d', depends_on=[self.a['id'], self.b['id'], self.a['id']]))
+        item = self.s.items.items[made['id']]
+        self.assertEqual((item['depends_on'], 'depends_on' in item['manual']), ([self.a['id'], self.b['id']], True))
+        for deps, message in ((['f' * 16], 'Choose existing tasks'), ([format(n, 'x') for n in range(21)], 'at most 20'), ('x', 'at most 20')):
+            with self.subTest(deps=deps), self.assertRaisesRegex(ValueError, message):
+                self.s.create_task(dict(request_id='e' * 32, text='Task e', depends_on=deps))
+        self.assertNotIn('depends_on', self.s.items.items[self.c['id']])
+
     def test_a_damaged_saved_list_is_refused_on_load(self):
         from app.work_items import normalize
         base = dict(self.s.items.items[self.a['id']])

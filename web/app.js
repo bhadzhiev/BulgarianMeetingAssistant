@@ -5215,6 +5215,16 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  if(source&&sourcePreview&&!startText&&!startDetails){text.value=sourcePreview.suggested_title||'';details.value=sourcePreview.suggested_details||'';}
  due.value=startDue||source?.capture_due_date||'';criterion.value=startExpected;
  const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};const grid=el('div','task-card-grid');grid.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Start date',start),label('Due date',due),label('Project',project),label('Milestone',milestone));milestoneOptions();
+ // New task waits for (2026-12-14) as in Edit task: the open tasks that must finish first. The server checks them.
+ // The form also opens where the task list is not loaded yet; then it offers no tasks.
+ const waits=[],waitsList=el('div','task-waits-list'),waitsPick=el('select');waitsPick.setAttribute('aria-label','Add a task to wait for');
+ const open=()=>(typeof itemsData!=='undefined'&&itemsData?.items||[]).filter(t=>t.kind==='task'&&t.acceptance_state!=='proposed'&&!t.dismissed&&t.status!=='done'&&!['done','cancelled'].includes(t.workflow_state));
+ const drawWaits=()=>{const byId=new Map(open().map(t=>[t.id,t]));
+  waitsList.replaceChildren(...waits.map(id=>{const row=el('div','task-waits-row');row.append(el('span','',byId.get(id)?.text||'A task that is not in the list'),btn('quiet small-action','Remove',()=>{waits.splice(waits.indexOf(id),1);drawWaits();editorDirty.set(dirtyKey,true);}));return row;}));
+  const choices=open().filter(t=>!waits.includes(t.id)).sort((x,y)=>x.text.localeCompare(y.text));
+  waitsPick.replaceChildren(option(waits.length?'Add another task…':'Nothing. Add a task that must finish first…',''),...choices.map(t=>option(t.text.slice(0,90),t.id)));waitsPick.closest?.('label')?.toggleAttribute('hidden',!choices.length&&!waits.length);};
+ waitsPick.onchange=()=>{if(waitsPick.value){waits.push(waitsPick.value);drawWaits();editorDirty.set(dirtyKey,true);}};
+ grid.append(label('Waits for',waitsPick),waitsList);drawWaits();
  // A meeting source already names its meeting; a typed draft can still choose one.
  const withMeeting=!source||source.provider==='manual';if(withMeeting)grid.append(label('Meeting',meeting));
  const note=el('p','notice');note.setAttribute('role','alert');note.hidden=true;
@@ -5311,7 +5321,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
   if(source){
    saving=true;note.hidden=true;controls();
    try{
-    const payload={...source,preview_token:preview.preview_token,operation_id:requestId,title:text.value.trim()||'Link source evidence',details:details.value,completion_criteria:criterion.value,priority:priority.value,owner:ownerName()||null,due_date:due.value||null,...(start.value?{start_date:start.value}:{}),...(milestone.value?{milestone_id:milestone.value}:{}),target_id:link.value||null,target_revision:itemsData.items.find(i=>i.id===link.value)?.revision,project_ids:project.value?[project.value]:[]};
+    const payload={...source,preview_token:preview.preview_token,operation_id:requestId,title:text.value.trim()||'Link source evidence',details:details.value,completion_criteria:criterion.value,priority:priority.value,owner:ownerName()||null,due_date:due.value||null,...(start.value?{start_date:start.value}:{}),...(milestone.value?{milestone_id:milestone.value}:{}),...(waits.length?{depends_on:[...waits]}:{}),target_id:link.value||null,target_revision:itemsData.items.find(i=>i.id===link.value)?.revision,project_ids:project.value?[project.value]:[]};
     if(source.provider==='manual')payload.capture_meeting_id=meeting.value||null;
     if(agentMailSource&&linking()){
      payload.title=('AgentMail update: '+(preview.source_label||'Email')).slice(0,1000);
@@ -5334,7 +5344,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
    similarSeen=true;
    if(found.length){showSimilar(found);return;}
   }
-  const body={priority:priority.value,text:text.value.trim(),details:details.value.trim()||null,owner:ownerName()||null,due_date:due.value||null,...(start.value?{start_date:start.value}:{}),...(milestone.value?{milestone_id:milestone.value}:{}),meeting_id:meeting.value||null,project_id:project.value||null,request_id:requestId};
+  const body={priority:priority.value,text:text.value.trim(),details:details.value.trim()||null,owner:ownerName()||null,due_date:due.value||null,...(start.value?{start_date:start.value}:{}),...(milestone.value?{milestone_id:milestone.value}:{}),...(waits.length?{depends_on:[...waits]}:{}),meeting_id:meeting.value||null,project_id:project.value||null,request_id:requestId};
   if(criterion.value.trim())body.completion_criteria=criterion.value.trim();
   if(mention!==null){body.mention_index=mention;body.minutes_revision=minutesRevision;}
   if(questionSource){body.question_source=questionSource;body.minutes_revision=minutesRevision;}

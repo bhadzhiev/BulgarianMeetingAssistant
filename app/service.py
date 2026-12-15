@@ -3328,9 +3328,12 @@ class MeetingService:
         from .work_items import start_date
         start=start_date(body.get('start_date'),due)
         milestone=self._milestone_of(body.get('milestone_id'),[project_id] if project_id else [])
+        # A new task can wait for existing tasks (2026-12-14); nothing waits for it yet, so no cycle is possible.
+        depends=self._dependencies(dict(id=''),body['depends_on']) if body.get('depends_on') is not None else []
         payload=dict(text=text.strip(),owner=(owner or '').strip() or None,due_date=due,meeting_id=meeting_id,project_id=project_id)
         if start:payload['start_date']=start
         if milestone:payload['milestone_id']=milestone
+        if depends:payload['depends_on']=depends
         if priority!='normal':payload['priority']=priority
         if (details or '').strip():payload['details']=details.strip()
         if (criteria or '').strip():payload['completion_criteria']=criteria.strip()
@@ -3410,6 +3413,7 @@ class MeetingService:
             if payload.get('completion_criteria'):item['completion_criteria']=payload['completion_criteria'];item['manual'].append('completion_criteria')
             if payload.get('start_date'):item['start_date']=payload['start_date'];item['manual'].append('start_date')
             if payload.get('milestone_id'):item['milestone_id']=payload['milestone_id'];item['manual'].append('milestone_id')
+            if payload.get('depends_on'):item['depends_on']=list(payload['depends_on']);item['manual'].append('depends_on')
             if project_id is not None:item['project_ids']=[project_id]
             elif 'project_ids' in payload:item['project_ids']=[]
             if mention is not None:

@@ -31,9 +31,22 @@ Archive/Restore retains assignments and maps project IDs to restored projects.
 Projects now also link transcript excerpts and cached Gmail/Chat conversations directly, without requiring a WorkItem.
 
 
+### Project Now
+
+The project overview starts with **Now** (2026-12-15), above Health. Atlanta counts it by code
+for the chosen project:
+
+- **Next milestone**: the open milestone with the nearest date, its state and its done tasks.
+- **Requires attention**: blocked or waiting tasks with who or what they wait for, past-due tasks
+  (not blocked), missed starts, results that wait for acceptance, open high-impact risks and open
+  tasks without an owner. A line shows only when its count is not zero.
+- **Last 7 days**: tasks completed and created, due dates moved later, tasks that became blocked
+  or moved on, risks opened and closed, and milestones reached. The weekly review reads the same
+  changes in the same way (`app/work_changes.py`).
+
 ### Project health and risks
 
-The project overview starts with **Health** (2026-12-15). Atlanta sets it by code and lists
+The project overview shows **Health** (2026-12-15). Atlanta sets it by code and lists
 every reason; no AI judges the project.
 
 - **Off track**: the target date passed with open tasks, or a milestone is late.

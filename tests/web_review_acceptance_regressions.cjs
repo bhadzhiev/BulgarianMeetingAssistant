@@ -21,6 +21,6 @@ assert.match(accept,/if\(managerSelf\)changes\.reviewed_by_person_id=managerSelf
 assert.match(app,/const changes=\{workflow_state:'done'\};if\(!\(await acceptReview\(item,changes\)\)\)return;/);
 assert.match(app,/  if\(!\(await acceptReview\(item,changes\)\)\)return;\n  if\(changes\.workflow_state==='cancelled'/);
 assert.match(app,/const fact=el\('span','task-fact task-reviewer','Accepts: '\+/);
-assert.match(app,/reviewed_by_person_id:'Accepted by',start_date:'Start'\}\[key\]/);
+assert.match(app,/reviewed_by_person_id:'Accepted by',start_date:'Start',waiting_on:'Waiting on',waiting_on_person_id:'Waiting on'\}\[key\]/);
 assert.match(app,/const context=\{self:managerSelf,people:state\.people\|\|\[\],today,search:stored\('task-search'\)\|\|'',projects:state\.projects\?\.projects\|\|\[\]\};/);
 console.log('Review acceptance UI PASS: ask another person, record the acceptor, card and history labels.');

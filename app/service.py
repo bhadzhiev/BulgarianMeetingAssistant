@@ -69,6 +69,9 @@ AUDIO_TYPES = {'.m4a', '.mp3', '.wav', '.aac', '.ogg', '.opus', '.flac', '.webm'
 MAX_AUDIO_BYTES = 4_000_000_000
 
 
+WAITING_ON_LIMIT = 160  # Waiting on (2026-12-15): a short name of a person, team or organization.
+
+
 class MeetingService:
     def __init__(self, root: Path, project: Path, google=None, backup_dir: Path | None = None, step_runner=None):
         self.project = project
@@ -1834,8 +1837,16 @@ class MeetingService:
                     return person['name']
                 name = item.get('owner')
                 return name.strip() if isinstance(name, str) and not re.fullmatch(r'\s*SPEAKER[ _-]?\d+\s*', name, re.I) else ''
-            result = facts(items, self.library.list(), milestones, owner_name, week, today)
+            risks = [dict(r, project_name=p['name']) for p in self.projects.data['projects'] if not p.get('archived') for r in p.get('risks') or []]
+            result = facts(items, self.library.list(), milestones, owner_name, week, today, self._waiting_name, risks)
         return dict(result, week=week, this_week=monday(today), review=saved)
+
+    def _waiting_name(self, item) -> str:
+        """Waiting on (2026-12-15): the person's current name, or the saved text. Only for a waiting or blocked task."""
+        if item.get('workflow_state') not in ('waiting', 'blocked'):
+            return ''
+        person = self.people.get(item['waiting_on_person_id']) if item.get('waiting_on_person_id') else None
+        return person['name'] if person else (item.get('waiting_on') or '')
 
     def save_weekly_review(self, body):
         if not isinstance(body, dict):
@@ -2253,6 +2264,12 @@ class MeetingService:
                     milestones=(rows_here := [milestone_status(m, items_here, today) for m in p.get('milestones') or []]),
                     schedule=(plan := project_schedule(p, items_here, rows_here, today)),
                     health=project_health(p, items_here, rows_here, plan, today)))
+            # The chosen project gets what it needs now (app/project_overview.py), read from the full items with histories.
+            chosen = next((c for c in cards if c['id'] == project_id and project_id != '__none__'), None)
+            if chosen:
+                from .project_overview import overview as project_overview
+                full = [self.items.items[i['id']] for i in rows if i['id'] in self.items.items]
+                chosen['overview'] = project_overview(chosen, full, chosen['milestones'], today, self._waiting_name)
             return dict(project_id=project_id, projects=cards, meetings=meetings, items=rows, graph=data['graph'], conversations=self.conversations.attachments(project_id), timeline=self.conversations.timeline(project_id, rows, meetings))
 
     def prepare(self, project_id=None, series_id=None, meeting_type=None):
@@ -3468,7 +3485,7 @@ class MeetingService:
     def _clean_item_changes(self, item, changes):
         allowed = {'text', 'owner', 'owner_person_id', 'assignee_person_ids', 'destination_repository', 'deadline', 'due_date', 'status'} if item['kind'] == 'task' else {'text', 'status'}
         allowed |= {'dismissed', 'snoozed_until'}
-        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id','depends_on','reviewed_by_person_id','start_date'}
+        if item['kind']=='task':allowed |= {'priority','project_ids','details','completion_criteria','workflow_state','acceptance_state','requester_person_id','assigned_by_person_id','follower_person_id','follow_up_date','update_note','update_evidence_id','milestone_id','depends_on','reviewed_by_person_id','start_date','waiting_on','waiting_on_person_id'}
         if set(changes) - allowed:
             raise ValueError('These fields cannot change here')
         clean = {}
@@ -3544,6 +3561,14 @@ class MeetingService:
                     if value.casefold() not in {r.casefold() for r in self.project_repositories(self.effective_project_ids(candidate))}:
                         raise ValueError('Choose a repository of the task project')
                 clean[name] = value
+            elif name=='waiting_on_person_id':
+                if value is not None and not self.people.get(value):raise ValueError('Choose an existing person')
+                clean[name]=value
+            elif name=='waiting_on':
+                if value is not None and not isinstance(value,str):raise ValueError('Waiting on must be text')
+                text=(value or '').strip()
+                if len(text)>WAITING_ON_LIMIT:raise ValueError(f'Waiting on must be up to {WAITING_ON_LIMIT} characters')
+                clean[name]=text or None
             elif name=='start_date':
                 if value is not None:
                     try:
@@ -3563,6 +3588,14 @@ class MeetingService:
                 if value is not None and not isinstance(value, str):
                     raise ValueError(f'{name} must be text')
                 clean[name] = (value or '').strip()[:160] or None
+        # Waiting on (2026-12-15): a team member or a text such as "the customer", only while the task waits or is blocked.
+        # One of the two: a person replaces the text, and leaving Waiting or Blocked clears both.
+        if item['kind']=='task':
+            if clean.get('waiting_on_person_id'):clean['waiting_on']=None
+            elif clean.get('waiting_on'):clean['waiting_on_person_id']=None
+            state=clean.get('workflow_state',item.get('workflow_state') or 'todo')
+            if state not in ('waiting','blocked') and (item.get('waiting_on') or item.get('waiting_on_person_id') or clean.get('waiting_on') or clean.get('waiting_on_person_id')):
+                clean['waiting_on']=clean['waiting_on_person_id']=None
         # The start date (2026-12-15) is when the work begins; it cannot come after the due date.
         if item['kind']=='task' and ('start_date' in clean or 'due_date' in clean):
             start,due=clean.get('start_date',item.get('start_date')),clean.get('due_date',item.get('due_date'))

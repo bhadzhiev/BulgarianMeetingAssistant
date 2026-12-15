@@ -107,7 +107,8 @@ def _created_day(item: dict) -> str:
     return _day(item.get('created')) or next((_day(e.get('at')) for e in item.get('history', []) if e.get('event') == 'created'), '')
 
 
-def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner_name, start: str, today: str) -> dict:
+def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner_name, start: str, today: str,
+          waiting_name=lambda item: item.get('waiting_on') or '', risks: list[dict] = ()) -> dict:
     """The facts of the week that starts on start (a Monday). owner_name(item) gives the owner's name or ''.
 
     State facts (past due, blocked, review, next week) read the tasks open now: the histories do not keep every state,
@@ -131,14 +132,24 @@ def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner
     new = ordered([row(t, day=d) for t in tasks if within(d := _created_day(t))])
     decisions = ordered([row(i, day=d) for i in items if i.get('kind') == 'decision' and i.get('status') == 'accepted'
                          and not i.get('dismissed') and within(d := _created_day(i))])
-    moved = []
-    for t in tasks:
-        for event in t.get('history', []):
-            change = (event.get('changes') or {}).get('due_date')
-            if isinstance(change, list) and len(change) > 1 and change[0] and change[1] and change[1] > change[0] and within(_day(event.get('at'))):
-                moved.append(row(t, f'{_shown(change[0])} → {_shown(change[1])}', _day(event.get('at'))))
+    from .work_changes import due_moves, resumed, stopped as stopped_on
+    moved = [row(t, f'{_shown(before)} → {_shown(after)}', when) for t in tasks for when, before, after in due_moves(t, start, end)]
+    # Changes of the week (2026-12-15): what became blocked or waiting, what moved on, and risks and milestones.
+    states = {'waiting': 'Waiting', 'blocked': 'Blocked', 'todo': 'To do', 'in_progress': 'In progress', 'review': 'Ready for review', 'done': 'Done'}
+    newly_blocked = [row(t, states[state], when) for t in tasks for when, state in stopped_on(t, start, end)[-1:]]
+    unblocked = [row(t, '→ ' + states.get(state, state), when) for t in tasks for when, state in resumed(t, start, end)[-1:]]
+    risk_rows = [dict(id=r['id'], text=r['text'], owner=r.get('project_name', ''), date=d, detail=f'Opened · {r["impact"]} impact')
+                 for r in risks if within(d := _day(r.get('created')))]
+    risk_rows += [dict(id=r['id'], text=r['text'], owner=r.get('project_name', ''), date=d, detail='Closed')
+                  for r in risks if not r.get('open') and within(d := _day(r.get('closed_at')))]
+    reached = [dict(id=m['id'], text=m['name'], owner=m.get('project_name', ''), date=d, detail='Reached')
+               for m in milestones if m.get('reached') and within(d := _day(m.get('reached_at')))]
     late = ordered([row(t, 'Past due', t['due_date']) for t in open_tasks if t.get('due_date') and t['due_date'] < as_of])
-    blocked = ordered([row(t, 'Blocked' if t.get('workflow_state') == 'blocked' else 'Waiting', t.get('due_date'))
+    def stopped(t):
+        # Waiting on (2026-12-15): who or what the task waits for, when the person set it.
+        who = waiting_name(t)
+        return ('Blocked' if t.get('workflow_state') == 'blocked' else 'Waiting') + (f' on {who}' if who else '')
+    blocked = ordered([row(t, stopped(t), t.get('due_date'))
                        for t in open_tasks if t.get('workflow_state') in ('blocked', 'waiting')])
     review = ordered([row(t, 'Ready for review', t.get('due_date')) for t in open_tasks if t.get('workflow_state') == 'review'])
     upcoming = ordered([row(t, 'Due', t['due_date']) for t in open_tasks if t.get('due_date') and after <= t['due_date'] <= next_end])
@@ -150,7 +161,8 @@ def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner
              for m in milestones if m.get('state') in ('late', 'at_risk')]
     held = [dict(id=m['id'], text=m.get('title') or 'Meeting', owner='', date=_day(m.get('started_at') or m.get('created')), detail='')
             for m in meetings if within(_day(m.get('started_at') or m.get('created')))]
-    sections = dict(done=done, new=new, decisions=decisions, moved=ordered(moved), late=late, blocked=blocked, review=review,
+    sections = dict(done=done, new=new, decisions=decisions, moved=ordered(moved), newly_blocked=ordered(newly_blocked),
+                    unblocked=ordered(unblocked), risks=ordered(risk_rows), reached=ordered(reached), late=late, blocked=blocked, review=review,
                     unstarted=unstarted, milestones=ordered(risky), upcoming=upcoming, starting=starting, meetings=ordered(held))
     return dict(start=start, end=end, as_of=as_of, next_end=next_end,
                 counts={k: len(v) for k, v in sections.items()}, sections={k: v[:ROWS] for k, v in sections.items()})

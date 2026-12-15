@@ -65,6 +65,11 @@ def change(project: dict, action: str, body: dict) -> str:
                    mitigation=_text(body.get('mitigation', ''), MITIGATION_LIMIT, 'mitigation', required=False))
     elif action in ('close', 'reopen'):
         row['open'] = action == 'reopen'
+        # When it closed (2026-12-15), for the weekly changes; a reopened risk has no close time.
+        if row['open']:
+            row.pop('closed_at', None)
+        else:
+            row['closed_at'] = dt.datetime.now(dt.timezone.utc).isoformat()
     elif action == 'delete':
         project['risks'] = [r for r in rows if r['id'] != row['id']]
     else:

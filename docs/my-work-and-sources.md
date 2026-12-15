@@ -33,7 +33,12 @@ Atlanta finds the facts of the week in your tasks, meetings and milestones. No A
 
 - **Done**, **New tasks** and **Decisions** of the week.
 - **Due dates moved later**: each move in the week, with the old and the new date.
+- Changes of the week (2026-12-15), from the task histories and the saved times:
+  **Became blocked or waiting**, **Moved on from blocked or waiting** (not into Cancelled),
+  **Risks opened or closed** and **Milestones reached**. A risk closed or a milestone reached
+  before this version has no saved time, so it does not show.
 - **Past due**, **Blocked or waiting** and **Ready for review**: the tasks that are open now.
+  A blocked or waiting task says who or what it waits for, when the person set it.
   Past due compares the due date with the end of the week, or today for the current week. A task
   that was late in a past week and is done now does not show.
 - **Milestones at risk**: the late and at-risk milestones of active projects, with their reasons.

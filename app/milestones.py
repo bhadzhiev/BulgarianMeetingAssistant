@@ -74,6 +74,11 @@ def change(project: dict, action: str, body: dict) -> str:
         row.update(name=name, **_dates(body))
     elif action in ('reach', 'reopen'):
         row['reached'] = action == 'reach'
+        # When it was reached (2026-12-15), for the weekly changes; a reopened milestone has no reach time.
+        if row['reached']:
+            row['reached_at'] = dt.datetime.now(dt.timezone.utc).isoformat()
+        else:
+            row.pop('reached_at', None)
     elif action == 'delete':
         project['milestones'] = [r for r in rows if r['id'] != row['id']]
     else:

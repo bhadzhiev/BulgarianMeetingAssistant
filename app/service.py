@@ -3681,7 +3681,12 @@ class MeetingService:
         """One explicit selection, one revision-checked commit; never writes externally."""
         selected=body.get('items');changes=body.get('changes');operation=body.get('request_id')
         if not isinstance(selected,list) or not 1<=len(selected)<=100:raise ValueError('Select 1–100 tasks')
-        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','start_date','due_date','follow_up_date','update_note'}:raise ValueError('Choose owner, state or dates')
+        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','project_ids','start_date','due_date','follow_up_date','update_note'}:raise ValueError('Choose owner, state, project or dates')
+        # Move to project (2026-12-15): one active project, or none. The milestone of another project leaves the task.
+        if 'project_ids' in changes:
+            moved=changes['project_ids']
+            if not isinstance(moved,list) or len(moved)>1 or any(not isinstance(p,str) for p in moved):raise ValueError('Choose one project')
+            if moved and (not self.projects.get('projects',moved[0]) or self.projects.get('projects',moved[0]).get('archived')):raise ValueError('Choose an active project')
         # The same progress note on each selected task, for example after an overdue review (2026-11-25).
         if 'update_note' in changes and not (isinstance(changes['update_note'],str) and changes['update_note'].strip()):raise ValueError('Write the progress note')
         if not isinstance(operation,str) or not re.fullmatch('[a-f0-9]{32}',operation):raise ValueError('A bulk request ID is required')
@@ -3706,7 +3711,11 @@ class MeetingService:
                 from .task_hierarchy import unfinished
                 if changes.get('workflow_state') == 'done' and unfinished(self.items.items, item['id']) and body.get('confirm_subtasks') is not True:
                     raise ValueError('A main task has unfinished subtasks. Reload and confirm completion explicitly.')
-                validated.append((item['id'],self._clean_item_changes(item,changes)))
+                clean=self._clean_item_changes(item,changes)
+                if 'project_ids' in clean and item.get('milestone_id'):
+                    owner,_=self.projects.milestone(item['milestone_id'])
+                    if not owner or owner['id'] not in clean['project_ids']:clean['milestone_id']=None
+                validated.append((item['id'],clean))
             previous=copy.deepcopy(self.items.data)
             try:
                 from .meeting_review import fingerprint, keep_confirmed

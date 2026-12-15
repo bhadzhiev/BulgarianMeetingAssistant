@@ -6,6 +6,13 @@ Open **Projects** to create a project independently of a meeting and see its
 meetings, tasks, decisions, questions and linked source evidence together.
 **Unassigned** collects meetings and work without an effective project.
 
+Each project has a **Stage**: Planning, Active, On hold, Completed or Cancelled. The stage is your
+choice. It is separate from the health, which Atlanta calculates, and from the archive, which only hides
+the project in lists. Before a project becomes Completed or Cancelled, Atlanta shows the work that is
+done and the work that remains: open tasks, results that wait for acceptance, open questions, open risks
+and milestones that are not reached. Nothing closes by itself; open work stays open until you close or
+move it.
+
 Use **Archive project…** from the project overview to take a finished or paused
 project out of active project browsing. The confirmation shows open tasks and
 questions. Archived projects keep their ID, source links, meetings and tasks.

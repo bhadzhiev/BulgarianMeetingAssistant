@@ -10,6 +10,10 @@ import uuid
 from .safe_json import SafeJSON
 
 COLOR = re.compile(r'#[0-9a-fA-F]{6}')
+# Project lifecycle (2026-12-16): where the project is, separate from its health (computed) and from the archive (what
+# the lists show). Active is the default and is not stored. Completed and cancelled projects keep every task as it is.
+LIFECYCLE = ('planning', 'active', 'on_hold', 'completed', 'cancelled')
+DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
 
 
 def _name(value) -> str:
@@ -73,6 +77,9 @@ class Projects(SafeJSON):
                     except ValueError:raise ValueError('Invalid project color')
                 if kind=='projects' and 'archived' in entry and type(entry['archived']) is not bool:
                     raise ValueError('Invalid project archive state')
+                if kind=='projects' and ('lifecycle' in entry and entry['lifecycle'] not in LIFECYCLE[:1]+LIFECYCLE[2:]
+                                         or 'lifecycle_at' in entry and not (isinstance(entry['lifecycle_at'],str) and DAY.fullmatch(entry['lifecycle_at']))):
+                    raise ValueError('Invalid project lifecycle')
                 if kind=='projects' and 'goal' in entry:
                     try:_goal(entry['goal'])
                     except ValueError:raise ValueError('Invalid project goal')
@@ -253,6 +260,22 @@ class Projects(SafeJSON):
                     return project, row
         return None, None
 
+    def set_lifecycle(self, project_id: str, value, day: str) -> None:
+        """Planning, active, on hold, completed or cancelled. The day records when the stage began."""
+        self.guard_write()
+        entry = self.get('projects', project_id)
+        if entry is None:
+            raise ValueError('This project no longer exists. Reload and try again.')
+        if value not in LIFECYCLE:
+            raise ValueError('Choose a project stage')
+        if value == (entry.get('lifecycle') or 'active'):
+            return
+        if value == 'active':
+            entry.pop('lifecycle', None)
+        else:
+            entry['lifecycle'] = value
+        entry['lifecycle_at'] = day
+
     def set_archived(self, project_id: str, archived: bool) -> None:
         self.guard_write()
         entry = self.get('projects', project_id)
@@ -305,6 +328,10 @@ class Projects(SafeJSON):
                 added = dict(id=new_id, name=name, **({'project_id': project_id} if kind == 'series' else {}))
                 if kind == 'projects' and entry.get('archived'):
                     added['archived'] = True
+                if kind == 'projects' and entry.get('lifecycle') in LIFECYCLE and entry['lifecycle'] != 'active':
+                    added['lifecycle'] = entry['lifecycle']
+                    if isinstance(entry.get('lifecycle_at'), str) and DAY.fullmatch(entry['lifecycle_at']):
+                        added['lifecycle_at'] = entry['lifecycle_at']
                 if kind == 'projects' and isinstance(entry.get('repositories'), list):
                     from .github_source import REPO
                     added['repositories'] = [r for r in entry['repositories'] if isinstance(r, str) and REPO.fullmatch(r)][:30]

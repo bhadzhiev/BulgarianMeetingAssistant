@@ -2,7 +2,7 @@
 a summary that can go to a client, or a general summary.
 
 Built only from saved notes and tasks, not from a new AI run. Private observations never appear here.
-Task lines show the current state of the task (owner, date, status), not only what the meeting said.
+Task lines show the current state of the task (owner, start date when set, due date, status), not only what the meeting said.
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ def _tasks(minutes, items):
         item = items.get(mention.get('item_id')) or {}
         result.append(dict(item_id=mention.get('item_id'), text=item.get('text') or mention.get('task', ''),
                            owner=item.get('owner', mention.get('owner')), due_date=item.get('due_date', mention.get('due_date')),
+                           start_date=item.get('start_date'),
                            status=item.get('status', mention.get('status', 'open'))))
     return result
 
@@ -33,7 +34,8 @@ def _bullets(entries, empty=None):
 
 
 def _task_line(task):
-    details = ' · '.join(filter(None, [task['owner'], task['due_date'] and 'до ' + task['due_date']]))
+    # The start date (2026-12-15) comes from the task only: a meeting says when work is due, not when it starts.
+    details = ' · '.join(filter(None, [task['owner'], task.get('start_date') and 'от ' + task['start_date'], task['due_date'] and 'до ' + task['due_date']]))
     return f'- [{"x" if task["status"] == "done" else " "}] {task["text"]}' + (f' — {details}' if details else '')
 
 
@@ -62,13 +64,13 @@ def postmortem(meeting, minutes, tasks, links):
               '> Хипотеза не е факт. „Проверено“ значи, че някой я сравни със записа, не че е потвърдена причина.', '']
     lines += [f'- {h["text"]}' + (' — проверено' if h.get('review') == 'verified' else ' — непроверено')
               for h in minutes.get('hypotheses', [])] or ['- Няма записани хипотези.']
-    lines += ['', '## Коригиращи действия', '', '| Действие | Отговорник | Срок | Статус | GitHub |', '|---|---|---|---|---|']
+    lines += ['', '## Коригиращи действия', '', '| Действие | Отговорник | Начало | Срок | Статус | GitHub |', '|---|---|---|---|---|---|']
     for task in tasks:
         issues = ', '.join(f'[{link["repository"]}#{link["number"]}]({link["url"]})' for link in links.get(task['item_id'], []))
-        lines.append('| ' + ' | '.join(_cell(v) for v in (task['text'], task['owner'], task['due_date'],
+        lines.append('| ' + ' | '.join(_cell(v) for v in (task['text'], task['owner'], task.get('start_date'), task['due_date'],
                                                             'Изпълнено' if task['status'] == 'done' else 'Отворено', issues)) + ' |')
     if not tasks:
-        lines.append('| Няма записани действия | — | — | — | — |')
+        lines.append('| Няма записани действия | — | — | — | — | — |')
     for key, title in (('decisions', 'Решения'), ('open_questions', 'Отворени въпроси')):
         if minutes.get(key):
             lines += ['', f'## {title}', *_bullets(minutes[key])]

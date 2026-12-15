@@ -81,6 +81,14 @@
  }
  // Sort by start date (2026-12-15): the nearest planned start first, tasks without one after them, then by due date.
  function byStart(a,b){return (a.start_date||'9999').localeCompare(b.start_date||'9999')||(a.due_date||'9999').localeCompare(b.due_date||'9999');}
+ // Subtask start dates (2026-12-15): a soft check, never a refusal. A subtask that starts before its main task, and
+ // the subtasks of a main task that start before it. The person decides; Atlanta only says so.
+ function startConflicts(item,items,start=item.start_date){
+  const parent=item.parent_task_id&&items.find(other=>other.id===item.parent_task_id);
+  const early=parent&&parent.start_date&&start&&start<parent.start_date?parent.start_date:null;
+  const children=start?items.filter(other=>other.parent_task_id===item.id&&other.start_date&&other.start_date<start&&isOpen(other)).length:0;
+  return {parent:early,children};
+ }
  function lastUpdate(item){
   if('last_update' in item)return item.last_update;
   return [...(item.history||[])].reverse().filter(e=>e.event==='progress_update'&&e.text).sort((a,b)=>(b.at||'').localeCompare(a.at||''))[0]||null;
@@ -120,5 +128,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,byStart,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,byStart,startConflicts,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
 });

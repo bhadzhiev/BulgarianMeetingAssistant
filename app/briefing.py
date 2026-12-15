@@ -56,8 +56,12 @@ def build(meetings: list[dict], minutes: dict, registry: list[dict], markers: di
         if item['kind'] == 'task' and item['status'] == 'open':
             due, changed = item.get('due_date'), _last_change(item)
             idle = (today - dt.date.fromisoformat(changed)).days if changed else 0
+            # The planned start (2026-12-15): a To do task whose start passed has not started on time.
+            start, state = item.get('start_date'), item.get('workflow_state') or 'todo'
             tasks.append(dict(item_id=item['id'], revision=item.get('revision'), text=item['text'], owner=item.get('owner'), deadline=item.get('deadline'),
-                              due_date=due, overdue=bool(due and due < today.isoformat()),
+                              due_date=due, overdue=bool(due and due < today.isoformat()), start_date=start,
+                              not_started=bool(start and start < today.isoformat() and state == 'todo'),
+                              starts_today=bool(start == today.isoformat() and state == 'todo'),
                               due_soon=bool(due and today.isoformat() <= due <= soon), idle_days=idle, source=last_source(item)))
     tasks.sort(key=lambda task: (not task['overdue'], task['due_date'] or '9999', task['text'].casefold()))
     newest = lambda entry: entry['source']['meeting_date'] if entry['source'] else ''
@@ -109,6 +113,9 @@ def build(meetings: list[dict], minutes: dict, registry: list[dict], markers: di
     open_questions = [q for q in questions if not q['maybe_answered_by']]
     for task in [t for t in tasks if t['overdue']]:
         add('Overdue: ' + task['text'] + owner(task), [task['source']])
+    # Overdue says more than a missed start, so an overdue task is not repeated here.
+    for task in [t for t in tasks if t['not_started'] and not t['overdue']][:LIMIT]:
+        add(f'Not started on time (planned {task["start_date"]}): ' + task['text'] + owner(task), [task['source']])
     last_date = dates[anchors[-1]['id']][:10] if anchors else ''
     done = [dict(item_id=item['id'], text=item['text'], owner=item.get('owner'), source=last_source(item)) for item in in_scope
             if item['kind'] == 'task' and item['status'] == 'done' and last_date and _done_at(item) and _done_at(item) >= last_date]
@@ -124,6 +131,8 @@ def build(meetings: list[dict], minutes: dict, registry: list[dict], markers: di
             add(f'No change for {task["idle_days"]} days: ' + task['text'] + owner(task), [task['source']])
         for task in [t for t in tasks if t['due_date'] == today.isoformat()]:
             add('Due today: ' + task['text'] + owner(task), [task['source']])
+        for task in [t for t in tasks if t['starts_today']][:LIMIT]:
+            add('Starts today: ' + task['text'] + owner(task), [task['source']])
         for question in decide:
             add('Decide: ' + question['text'], [question['source']])
         add('Plans for today and new blockers', [])
@@ -244,7 +253,8 @@ def markdown(title, today, agenda, tasks, questions, decisions, sections=()) -> 
         lines += [f'- {entry["text"]}' + _cite(entry['source']) for entry in section['items']]
     if tasks:
         lines += ['', '## Open tasks']
-        lines += [f'- [ ] {t["text"]}' + (f' · {t["owner"]}' if t['owner'] else '') + (f' · due {t["due_date"]}' if t['due_date'] else '')
+        lines += [f'- [ ] {t["text"]}' + (f' · {t["owner"]}' if t['owner'] else '') + (f' · starts {t["start_date"]}' if t['start_date'] else '')
+                  + (f' · due {t["due_date"]}' if t['due_date'] else '')
                   + _cite(t['source']) for t in tasks]
     unresolved = [q for q in questions if not q['maybe_answered_by']]
     if unresolved:

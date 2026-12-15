@@ -126,6 +126,13 @@ class TaskManagerTests(unittest.TestCase):
 
  def batch(self,rows=None,changes=None,request='d'*32):
   return self.s.bulk_update_tasks(dict(items=rows or [dict(id=self.task['id'],revision=self.task['revision'])],changes=changes or dict(workflow_state='waiting'),request_id=request))
+ def test_bulk_sets_the_start_date_and_refuses_a_start_after_the_due_date(self):
+  # Bulk start date (2026-12-15): the same check as one task; a refused selection saves nothing.
+  self.s.update_item(self.task['id'],self.task['text'],dict(due_date='2026-12-20'),self.task['revision'])
+  late=self.s.items.items[self.task['id']]
+  with self.assertRaisesRegex(ValueError,'The start date is after the due date'):self.batch([dict(id=late['id'],revision=late['revision'])],dict(start_date='2026-12-21'))
+  self.batch([dict(id=late['id'],revision=late['revision'])],dict(start_date='2026-12-18'),'e'*32)
+  self.assertEqual(self.s.items.items[self.task['id']]['start_date'],'2026-12-18')
  def test_bulk_stale_selection_saves_nothing(self):
   other=self.s.create_task(dict(request_id='b'*32,text='Second task'))
   before=copy.deepcopy(self.s.items.data)

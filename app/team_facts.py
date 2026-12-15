@@ -10,6 +10,8 @@ Attribution:
 - An overdue task counts for the person who owned it on its due date, not for a later owner.
 - Blocked is not late (2026-12-14): a task that was Blocked or Waiting on its due date is "past due while blocked",
   not "late". A moved due date is "due date moved", a renegotiation and not a miss.
+- Not started on time (2026-12-15, counting rules version 4): the planned start day ended while the person owned
+  the task and it was still To do. It is a plan fact, not a judgement; a moved start date is not a miss.
 - A commitment is a task that the person owns at the end of the period. A task moved to another owner is not one.
 - A decision is listed when the person said it or when it names them. The other decisions of meetings where the
   person speaks are only a count: speaking in a meeting does not make its decisions theirs.
@@ -28,7 +30,7 @@ from .transcripts import stamp_seconds
 
 TZ = ZoneInfo('Europe/Sofia')
 QUOTE = 500
-FIELDS = ('owner', 'owner_person_id', 'assignee_person_ids', 'due_date', 'workflow_state', 'status', 'acceptance_state')
+FIELDS = ('owner', 'owner_person_id', 'assignee_person_ids', 'start_date', 'due_date', 'workflow_state', 'status', 'acceptance_state')
 DONE = {'done'}
 BLOCKED = ('blocked', 'waiting')
 SPEAKER = re.compile(r'SPEAKER[ _-]?\d+', re.I)
@@ -333,6 +335,19 @@ class Collector:
                         else 'The due date passed while the person owned the task', dict(base, due_date=due, finished=done.date().isoformat() if done else None,
                         state_at_due=state_at_due)))
                     facts['marks'].append('overdue while blocked' if blocked else 'overdue')
+        start = end_state.get('start_date')
+        if start:
+            try:
+                begin = _day_end(start)
+            except ValueError:
+                begin = None
+            if begin and self.start <= begin <= self.end:
+                at_start = line.state(begin - dt.timedelta(microseconds=1)) or {}
+                if (line.role(at_start, pid) == 'accountable' and at_start.get('status') != 'done'
+                        and (at_start.get('workflow_state') or 'todo') == 'todo'):
+                    facts['refs'].append(self.add('task_not_started', item, begin, 'The planned start passed while the task was still To do',
+                        dict(base, start_date=start, due_date=end_state.get('due_date'))))
+                    facts['marks'].append('not started on time')
         if facts['open_at_end'] and not facts['refs']:
             facts['refs'].append(self.add('task_open', item, self.end, 'Current assignees, set by a person' if item.get('owner_person_id') else 'Current owner', dict(base, role=end_role, state=end_state.get('workflow_state'), due_date=end_state.get('due_date'))))
         return facts
@@ -386,7 +401,7 @@ class Collector:
             limitations.append('No confirmed Gmail or Chat identity: email and Chat facts come only from tasks and decisions with those sources.')
         if not self.names:
             limitations.append('The person has no unique confirmed name, so their words in transcripts cannot be found.')
-        return dict(fact_version=3, sources=sources, limitations=limitations, meetings=len(meetings), transcribed=len(transcribed), speaking=len(speaking),
+        return dict(fact_version=4, sources=sources, limitations=limitations, meetings=len(meetings), transcribed=len(transcribed), speaking=len(speaking),
                     work_items=sum(1 for i in items if i['kind'] in {'task', 'decision'}), excluded=len(self.excluded))
 
     # Previous agreements --------------------------------------------------------------------------
@@ -410,6 +425,7 @@ AtlantaState = {'todo': 'to do', 'in_progress': 'in progress', 'waiting': 'waiti
                 'done': 'done', 'cancelled': 'cancelled'}
 COUNTS = (('assigned', 'Assigned'), ('taken on', 'Taken on (own words)'), ('completed', 'Completed'), ('result confirmed', 'Result confirmed'),
           ('overdue', 'Late (the work went on after the due date)'), ('overdue while blocked', 'Past due while blocked or waiting'),
+          ('not started on time', 'Not started on time (still To do after the planned start)'),
           ('due moved', 'Due date moved'), ('cancelled', 'Cancelled'), ('transferred', 'Transferred to someone else'), ('joined', 'Added as a co-assignee'), ('left', 'Took part until a date'))
 
 

@@ -2831,20 +2831,20 @@ function renderBulkTasks(){
   const start=btn('secondary small-action',taskSelecting?'Done selecting':'Select tasks');start.setAttribute('aria-pressed',String(taskSelecting));start.onclick=()=>{taskSelecting=!taskSelecting;renderTasks();};box.append(start);
   const late=taskSelecting?0:overdueRows().length;if(late)box.append(btn('secondary small-action overdue-select','Select overdue · '+late,selectOverdue,'Select the overdue tasks on this list and move their due date'));
   // Next to Select tasks: how many tasks show, and the fixed order (overdue first, then by due date) on the right.
-  if(!taskSelecting){if(taskVisibleRows.length){const line=el('div','task-list-summary');line.append(el('span','',''),el('span','task-list-sort',''));line.firstChild.append('Showing ',el('strong','',AtlantaUX.count(taskVisibleRows.length,'task')));line.lastChild.append('Sorted by: ',el('strong','','Due date (overdue first)'));box.append(line);}return;}
+  if(!taskSelecting){if(taskVisibleRows.length){const line=el('div','task-list-summary');line.append(el('span','',''),el('span','task-list-sort',''));line.firstChild.append('Showing ',el('strong','',AtlantaUX.count(taskVisibleRows.length,'task')));line.lastChild.append('Sorted by: ',el('strong','',stored('task-sort')==='start'?'Start date':'Due date (overdue first)'));box.append(line);}return;}
  }
  const count=bulkPending?.items.length||taskSelection.size,choose=el('button','secondary small-action','Select shown tasks'),clear=el('button','secondary small-action','Clear selection');choose.type=clear.type='button';
  choose.onclick=()=>{for(const item of taskVisibleRows.filter(i=>i.acceptance_state!=='proposed'&&!i.dismissed).slice(0,100))taskSelection.set(item.id,{id:item.id,revision:item.revision});renderTasks();};clear.onclick=()=>{taskSelection.clear();bulkPending=null;overdueTriage=false;renderTasks();};
  box.append(choose);const late=overdueRows().length;if(late&&!bulkPending)box.append(btn('secondary small-action overdue-select','Select overdue · '+late,selectOverdue));
  box.append(el('strong','',count+' selected'));if(!count)return;box.append(clear);
  if(bulkPending){choose.disabled=true;const retry=actionBtn('secondary','Retry the same update',()=>sendBulkTasks(bulkPending));box.append(el('p','notice','The previous result is uncertain. Retry the exact approved update, or clear the selection and inspect the list.'),retry);return;}
- const action=el('select');action.setAttribute('aria-label','Bulk field');action.append(option('Change state','workflow_state'),option('Change owner','owner_person_id'),option('Set due date','due_date'),option('Set next follow-up','follow_up_date'),option('Waiting → next check','waiting'),option('Add progress note','update_note'));
+ const action=el('select');action.setAttribute('aria-label','Bulk field');action.append(option('Change state','workflow_state'),option('Change owner','owner_person_id'),option('Set start date','start_date'),option('Set due date','due_date'),option('Set next follow-up','follow_up_date'),option('Waiting → next check','waiting'),option('Add progress note','update_note'));
  const input=el('span'),apply=el('button','secondary','Apply to '+AtlantaUX.count(count,'selected task')),note=el('span','hint','Only the selected tasks on this list. Saved locally; nothing is sent.');apply.type='button';let value;
  function editor(){input.replaceChildren();if(action.value==='workflow_state'){value=el('select');value.append(...Object.entries(AtlantaTasks.STATES).map(([key,label])=>option(label,key)));}
  else if(action.value==='owner_person_id'){value=el('select');value.append(option('No owner',''),...personOptions());}
  else if(action.value==='update_note'){value=el('input');value.type='text';value.maxLength=5000;value.placeholder='What changed?';}
  else{value=el('input');value.type='date';}value.setAttribute('aria-label','Bulk value');input.append(value);
-  if(['due_date','waiting'].includes(action.value))for(const [label,day] of quickDates()){const quick=btn('quiet small-action quick-date',label,()=>{value.value=day;},date(day));input.append(quick);}}
+  if(['start_date','due_date','waiting'].includes(action.value))for(const [label,day] of quickDates()){const quick=btn('quiet small-action quick-date',label,()=>{value.value=day;},date(day));input.append(quick);}}
  if(bulkDefault){action.value=bulkDefault;bulkDefault='';}
  action.onchange=()=>{editor();steps.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.step===action.value)));};editor();
  const steps=el('div','overdue-steps');steps.setAttribute('role','group');steps.setAttribute('aria-label','Next step for the overdue tasks');steps.hidden=!overdueTriage;
@@ -3535,11 +3535,12 @@ function renderPrepare(data) {
  $('prepare-tasks').replaceChildren(...(data.tasks.length?data.tasks.map(task=>{
   // A known task gets the shared task card. The hints of Prepare me join its metadata row.
   const full=itemsData?.items?.find(i=>i.id===task.item_id);
-  if(full){const card=globalTaskRow(full,today,{select:false}),facts=card.querySelector('.tracked-meta');if(task.deadline)facts.append(el('span','hint','Said: '+task.deadline));if(task.stalled)facts.append(statusBadge({tone:'warn',label:'No change for '+task.idle_days+' days'}));return card;}
+  if(full){const card=globalTaskRow(full,today,{select:false}),facts=card.querySelector('.tracked-meta');if(task.deadline)facts.append(el('span','hint','Said: '+task.deadline));if(task.stalled)facts.append(statusBadge({tone:'warn',label:'No change for '+task.idle_days+' days'}));if(task.not_started)facts.append(statusBadge({tone:'warn',label:'Not started on time'}));return card;}
   const [kind,label]=dueInfo(Object.assign({status:'open'},task),today), row=el('div','tracked-task '+kind), main=el('div','tracked-main'), meta=el('div','tracked-meta'), who=el('span','tracked-owner');
   who.append(avatar(task.owner||''),el('span','',task.owner||'No owner')); meta.append(who,el('span','due-label '+kind,task.due_date?label+' · '+date(task.due_date):label));
   if(task.deadline) meta.append(el('span','hint','Said: '+task.deadline));
   if(task.stalled) meta.append(el('span','hint','No change for '+task.idle_days+' days'));
+  if(task.not_started) meta.append(el('span','hint','Not started on time · planned '+date(task.start_date)));
   main.append(el('p','tracked-text',task.text),meta,sources([task.source])); if(!task.source){const open=actionBtn('quiet','Open source-backed task',()=>openTaskPanel(task.item_id));main.append(open);}main.append(doneButton({id:task.item_id,text:task.text,revision:task.revision,status:'open',workflow_state:task.workflow_state}));row.append(el('span'),main); return row;}):[emptyNote('No open tasks.')]));
  // A daily goes person by person, so its tasks are grouped by owner.
  if(type.id==='daily'&&data.tasks.length){const rows=[...$('prepare-tasks').children],groups=new Map();data.tasks.forEach((task,i)=>{const owner=task.owner||'No owner';if(!groups.has(owner))groups.set(owner,[]);groups.get(owner).push(rows[i]);});
@@ -4768,7 +4769,7 @@ async function previewTeamFacts(r){
  box.replaceChildren(el('h3','','Preview refreshed facts'),el('p','notice','Applying replaces the review text, including manual edits and the GitHub/AI sections. Conversation notes, context and agreements stay. Cancel keeps everything.'),current,markdownBlock(proposal.review_md),actionBtn('primary','Replace review text with these facts',async()=>{teamReview=await api('/api/team/review/apply-collect',{id:r.id,revision:r.revision,token:proposal.token});dialog.close();renderTeamReview();}));dialog.showModal();
 }
 // The evidence records that the review cites: what, when, why it counts, and the quote. Each opens its source.
-const EVIDENCE_LABELS={task_assigned:'Assigned',task_taken_on:'Taken on',task_completed:'Completed',result_confirmed:'Result checked',task_existing:'Taken on before this period',task_update:'Reported update',task_state_changed:'State changed',review_context:'Private context',team_observation:'AI interpretation',task_overdue:'Overdue',task_cancelled:'Cancelled',task_transferred:'Transferred',task_left:'Took part until',due_changed:'Due date changed',task_open:'Open',task_carried:'Carried over',decision:'Decision',waits_for:'Waits for',github_pr_opened:'PR opened',github_pr_merged:'PR merged',github_pr_closed_without_merge:'PR closed',github_pr_changed:'PR changed',github_review:'Review given',github_commit:'Commit'};
+const EVIDENCE_LABELS={task_assigned:'Assigned',task_taken_on:'Taken on',task_completed:'Completed',result_confirmed:'Result checked',task_existing:'Taken on before this period',task_update:'Reported update',task_state_changed:'State changed',review_context:'Private context',team_observation:'AI interpretation',task_overdue:'Overdue',task_not_started:'Not started on time',task_cancelled:'Cancelled',task_transferred:'Transferred',task_left:'Took part until',due_changed:'Due date changed',task_open:'Open',task_carried:'Carried over',decision:'Decision',waits_for:'Waits for',github_pr_opened:'PR opened',github_pr_merged:'PR merged',github_pr_closed_without_merge:'PR closed',github_pr_changed:'PR changed',github_review:'Review given',github_commit:'Commit'};
 function evidenceList(r){
  const box=el('details','team-evidence'),rows=r.evidence||[];box.append(el('summary','','Evidence · '+rows.length));
  if(!rows.length){box.append(el('p','hint','No evidence records in this review.'));return box;}
@@ -5587,6 +5588,11 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const core=el('div','task-card-grid task-core');
  core.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('State',taskFieldMark(workflow,TASK_MARKS.state)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Project',project),label('Milestone',milestone),label('Start date',start),label('Due date',due),label('Next follow-up',follow));milestoneOptions();
  const firstDue=AtlantaTasks.originalDue(item);if(firstDue&&item.due_date&&firstDue!==item.due_date)due.closest('label').append(el('small','hint task-first-due','First due '+date(firstDue)));
+ // A subtask that starts before its main task, or subtasks that start before this one (2026-12-15): a note, not a block.
+ const startNote=el('small','hint task-start-conflict');start.closest('label').append(startNote);
+ const drawStartNote=()=>{const all=typeof itemsData!=='undefined'&&itemsData?.items||[],found=AtlantaTasks.startConflicts(item,all,start.value);
+  startNote.textContent=[found.parent&&'Starts before its main task ('+date(found.parent)+')',found.children&&AtlantaUX.count(found.children,'subtask')+' start'+(found.children===1?'s':'')+' earlier'].filter(Boolean).join(' · ');startNote.hidden=!startNote.textContent;};
+ start.addEventListener('change',drawStartNote);drawStartNote();
  const coField=el('div','assignee-field');coField.append(el('p','hint','The owner is accountable. The others share the task and its state.'),coBox);
  const section=(title,...nodes)=>{const box=el('details','task-section'),head=el('summary'),note=el('span','task-section-summary');head.append(el('span','task-section-title',title),note);box.append(head,...nodes);box.note=note;return box;};
  const peopleSection=section('Also working on it',coField),sourcesSection=section('Sources and GitHub'),historySection=el('section','task-history-panel');

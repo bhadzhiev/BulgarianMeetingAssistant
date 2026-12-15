@@ -33,7 +33,7 @@ class TeamCompareTests(unittest.TestCase):
         task_time = datetime.fromisoformat(self.task['created']).astimezone(TZ)
         start = task_time.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
         previous = dict(period=dict(start=(start - timedelta(days=7)).isoformat(), end=start.isoformat()),
-                        coverage=dict(fact_version=3, sources=['meetings', 'tasks', 'decisions'], meetings=2,
+                        coverage=dict(fact_version=4, sources=['meetings', 'tasks', 'decisions'], meetings=2,
                                       speaking=1, counts=dict(assigned=3)), evidence=[])
         text = collect(self.s, self.maria, start.isoformat(), (start + timedelta(days=7)).isoformat(), previous)['review_md']
         self.assertIn('| Fact | Last review | This review | Change |', text)

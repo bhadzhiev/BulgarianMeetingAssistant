@@ -81,7 +81,7 @@ class TeamFactTests(unittest.TestCase):
         result = self.run_week()
         counts = result['coverage']['counts']
         self.assertEqual((counts['overdue'], counts['overdue while blocked'], counts['due moved']), (1, 1, 1))
-        self.assertEqual(result['coverage']['fact_version'], 3)
+        self.assertEqual(result['coverage']['fact_version'], 4)
         overdue = {e['facts']['text']: e for e in self.facts(result, 'task_overdue')}
         self.assertEqual(overdue['Install the licence server']['facts']['state_at_due'], 'blocked')
         self.assertEqual(overdue['Install the licence server']['confirmation_basis'], 'The due date passed while the task was blocked or waiting')
@@ -92,6 +92,24 @@ class TeamFactTests(unittest.TestCase):
         self.assertIn('| Past due while blocked or waiting | 1 |', text)
         self.assertIn('| Due date moved | 1 |', text)
         self.assertIn('Write the runbook · to do · due 12.11.2026 · assigned, due set, due moved', text)
+
+    def test_a_missed_start_is_a_plan_fact_and_a_moved_start_is_not(self):
+        # Counting rules version 4 (2026-12-15): still To do when the planned start day ended.
+        missed = self.task('Order the switches', 'f', owner_person_id=self.maria['id'], start_date='2026-11-04')
+        self.times(missed, DAY(2, 9), DAY(2, 9), created=DAY(2, 9))
+        begun = self.task('Plan the cabling', '7', owner_person_id=self.maria['id'], start_date='2026-11-04')
+        begun = self.s.update_item(begun['id'], begun['text'], dict(workflow_state='in_progress'), begun['revision'])
+        self.times(begun, DAY(2, 9), DAY(2, 9), DAY(3, 9), created=DAY(2, 9))
+        moved = self.task('Test the UPS', '8', owner_person_id=self.maria['id'], start_date='2026-11-04')
+        moved = self.s.update_item(moved['id'], moved['text'], dict(start_date='2026-11-12'), moved['revision'])
+        self.times(moved, DAY(2, 9), DAY(2, 9), DAY(3, 9), created=DAY(2, 9))
+        result = self.run_week()
+        self.assertEqual(result['coverage']['counts']['not started on time'], 1)
+        record = self.facts(result, 'task_not_started')[0]
+        self.assertEqual((record['facts']['text'], record['facts']['start_date']), ('Order the switches', '2026-11-04'))
+        self.assertEqual(record['confirmation_basis'], 'The planned start passed while the task was still To do')
+        self.assertIn('| Not started on time (still To do after the planned start) | 1 |', result['review_md'])
+        self.assertEqual(self.run_week(self.ivan)['coverage']['counts']['not started on time'], 0)
 
     def test_overdue_belongs_to_the_owner_on_the_due_date(self):
         t = self.task('Fix the backup job', 'b', owner_person_id=self.ivan['id'], due_date='2026-11-04')

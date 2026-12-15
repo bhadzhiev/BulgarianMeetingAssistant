@@ -3681,7 +3681,7 @@ class MeetingService:
         """One explicit selection, one revision-checked commit; never writes externally."""
         selected=body.get('items');changes=body.get('changes');operation=body.get('request_id')
         if not isinstance(selected,list) or not 1<=len(selected)<=100:raise ValueError('Select 1–100 tasks')
-        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','due_date','follow_up_date','update_note'}:raise ValueError('Choose owner, state or dates')
+        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','start_date','due_date','follow_up_date','update_note'}:raise ValueError('Choose owner, state or dates')
         # The same progress note on each selected task, for example after an overdue review (2026-11-25).
         if 'update_note' in changes and not (isinstance(changes['update_note'],str) and changes['update_note'].strip()):raise ValueError('Write the progress note')
         if not isinstance(operation,str) or not re.fullmatch('[a-f0-9]{32}',operation):raise ValueError('A bulk request ID is required')

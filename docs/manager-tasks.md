@@ -147,6 +147,15 @@ the task editor, before the due date; the start cannot be after the due date.
 - My Work → Filters → **Sort** orders the tasks by **Due date** (the default) or by **Start date**:
   the nearest start first, then tasks without a start date. Reset filters keeps the choice.
 - The history records each change of the start date.
+- **Set start date** in the bulk bar gives the selected tasks one start date. A task whose due
+  date is earlier refuses it, and then no selected task changes.
+- A subtask that starts before its main task shows "Starts before its main task" under its start
+  date. A main task shows how many open subtasks start earlier. Atlanta only says so; it saves.
+- Prepare me lists To do tasks whose start passed as **Not started on time** in the agenda, and
+  a daily adds **Starts today**. An overdue task is not listed twice. The Markdown task list
+  shows "starts YYYY-MM-DD".
+- The private 1:1 facts count **Not started on time**: the start day ended while the person owned
+  the task and it was still To do. See [person-review-history.md](person-review-history.md).
 
 ### Task dependencies
 

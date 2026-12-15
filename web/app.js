@@ -5193,6 +5193,8 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  const ownerName=()=>owner.value==='__named__'?named:(state.people||[]).find(p=>p.id===owner.value)?.name||'';
  const priority=el('select');priority.setAttribute('aria-label','Priority');priority.append(...[['critical','Critical'],['high','High'],['normal','Normal'],['low','Low']].map(([key,name])=>option(name,key)));priority.value='normal';
  const due=el('input');due.type='date';due.setAttribute('aria-label','Due date');
+ // The start date (2026-12-15) as in Edit task: when the work begins, not after the due date.
+ const start=el('input');start.type='date';start.setAttribute('aria-label','Start date');
  const meeting=el('select');meeting.setAttribute('aria-label','Meeting');meeting.append(option('No meeting · standalone task',''),...(state.meetings||[]).map(m=>option(m.title,m.id)));meeting.value=meetingId||'';
  // A task from a line of the notes stays with that meeting: the line links to the new task.
  if(mention!==null&&minutesRevision===null)minutesRevision=detail.minutes_revision;
@@ -5207,7 +5209,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  // A source fills the title and the description from its own text (2026-11-23), so the dialog never opens empty.
  if(source&&sourcePreview&&!startText&&!startDetails){text.value=sourcePreview.suggested_title||'';details.value=sourcePreview.suggested_details||'';}
  due.value=startDue||source?.capture_due_date||'';criterion.value=startExpected;
- const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};const grid=el('div','task-card-grid');grid.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Due date',due),label('Project',project));
+ const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};const grid=el('div','task-card-grid');grid.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Start date',start),label('Due date',due),label('Project',project));
  // A meeting source already names its meeting; a typed draft can still choose one.
  const withMeeting=!source||source.provider==='manual';if(withMeeting)grid.append(label('Meeting',meeting));
  const note=el('p','notice');note.setAttribute('role','alert');note.hidden=true;
@@ -5252,7 +5254,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
   improve.disabled=linking()||saving||generating||agentMailSource;cancel.disabled=saving;
  }
  text.oninput=()=>{text.setCustomValidity('');editorDirty.set(dirtyKey,true);similarSeen=false;box.querySelector?.('.similar-tasks')?.remove();controls();};
- details.oninput=criterion.oninput=()=>editorDirty.set(dirtyKey,true);owner.oninput=priority.onchange=due.onchange=()=>editorDirty.set(dirtyKey,true);
+ details.oninput=criterion.oninput=()=>editorDirty.set(dirtyKey,true);owner.oninput=priority.onchange=due.onchange=start.onchange=()=>editorDirty.set(dirtyKey,true);
  async function stop(){closed=true;if(poll)clearTimeout(poll);if(jobId&&generating){try{await api('/api/task-draft/cancel',{id:jobId});}catch{}}}
  // Draft with AI works the same with or without a source: without one, the current title is the source.
  draft.onclick=()=>perform(async()=>{
@@ -5304,7 +5306,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
   if(source){
    saving=true;note.hidden=true;controls();
    try{
-    const payload={...source,preview_token:preview.preview_token,operation_id:requestId,title:text.value.trim()||'Link source evidence',details:details.value,completion_criteria:criterion.value,priority:priority.value,owner:ownerName()||null,due_date:due.value||null,target_id:link.value||null,target_revision:itemsData.items.find(i=>i.id===link.value)?.revision,project_ids:project.value?[project.value]:[]};
+    const payload={...source,preview_token:preview.preview_token,operation_id:requestId,title:text.value.trim()||'Link source evidence',details:details.value,completion_criteria:criterion.value,priority:priority.value,owner:ownerName()||null,due_date:due.value||null,...(start.value?{start_date:start.value}:{}),target_id:link.value||null,target_revision:itemsData.items.find(i=>i.id===link.value)?.revision,project_ids:project.value?[project.value]:[]};
     if(source.provider==='manual')payload.capture_meeting_id=meeting.value||null;
     if(agentMailSource&&linking()){
      payload.title=('AgentMail update: '+(preview.source_label||'Email')).slice(0,1000);
@@ -5327,7 +5329,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
    similarSeen=true;
    if(found.length){showSimilar(found);return;}
   }
-  const body={priority:priority.value,text:text.value.trim(),details:details.value.trim()||null,owner:ownerName()||null,due_date:due.value||null,meeting_id:meeting.value||null,project_id:project.value||null,request_id:requestId};
+  const body={priority:priority.value,text:text.value.trim(),details:details.value.trim()||null,owner:ownerName()||null,due_date:due.value||null,...(start.value?{start_date:start.value}:{}),meeting_id:meeting.value||null,project_id:project.value||null,request_id:requestId};
   if(criterion.value.trim())body.completion_criteria=criterion.value.trim();
   if(mention!==null){body.mention_index=mention;body.minutes_revision=minutesRevision;}
   if(questionSource){body.question_source=questionSource;body.minutes_revision=minutesRevision;}

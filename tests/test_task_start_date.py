@@ -39,6 +39,15 @@ class TaskStartDateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'YYYY-MM-DD'):
             self.change(start_date='05.01.2027')
 
+    def test_new_task_keeps_its_start_date(self):
+        made = self.s.create_task(dict(request_id='b' * 32, text='Plan', due_date='2026-12-20', start_date='2026-12-16'))
+        self.assertEqual((made['start_date'], 'start_date' in self.s.items.items[made['id']]['manual']), ('2026-12-16', True))
+        with self.assertRaisesRegex(ValueError, 'start date is after the due date'):
+            self.s.create_task(dict(request_id='c' * 32, text='Plan', due_date='2026-12-20', start_date='2026-12-21'))
+        with self.assertRaisesRegex(ValueError, 'YYYY-MM-DD'):
+            self.s.create_task(dict(request_id='d' * 32, text='Plan', start_date='16.12.2026'))
+        self.assertNotIn('start_date', self.s.items.items[self.task['id']])
+
     def test_a_damaged_saved_start_date_is_refused_on_load(self):
         base = dict(self.s.items.items[self.task['id']])
         for bad in ('2026-1-5', 20261216, '2026-W51-1'):

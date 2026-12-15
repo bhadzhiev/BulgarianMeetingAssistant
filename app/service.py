@@ -3316,7 +3316,10 @@ class MeetingService:
             try:
                 if not isinstance(due,str) or dt.date.fromisoformat(due).isoformat()!=due:raise ValueError()
             except (TypeError,ValueError):raise ValueError('Due date must use YYYY-MM-DD') from None
+        from .work_items import start_date
+        start=start_date(body.get('start_date'),due)
         payload=dict(text=text.strip(),owner=(owner or '').strip() or None,due_date=due,meeting_id=meeting_id,project_id=project_id)
+        if start:payload['start_date']=start
         if priority!='normal':payload['priority']=priority
         if (details or '').strip():payload['details']=details.strip()
         if (criteria or '').strip():payload['completion_criteria']=criteria.strip()
@@ -3394,6 +3397,7 @@ class MeetingService:
                 supersedes=[],superseded_by=None,creation_request=request_id,creation_payload=payload)
             if payload.get('details'):item['details']=payload['details'];item['manual'].append('details')
             if payload.get('completion_criteria'):item['completion_criteria']=payload['completion_criteria'];item['manual'].append('completion_criteria')
+            if payload.get('start_date'):item['start_date']=payload['start_date'];item['manual'].append('start_date')
             if project_id is not None:item['project_ids']=[project_id]
             elif 'project_ids' in payload:item['project_ids']=[]
             if mention is not None:

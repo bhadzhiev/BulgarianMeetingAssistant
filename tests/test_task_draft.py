@@ -96,6 +96,14 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(seen['name'],'task_draft');self.assertEqual(seen['system'],task_draft.SYSTEM)
         self.assertIs(seen['max_tokens'],None,'a draft keeps the settings output budget')
 
+    def test_source_task_keeps_the_start_date_and_refuses_one_after_the_due_date(self):
+        with self.assertRaisesRegex(ValueError,'start date is after the due date'):
+            task_draft.create(self.s,dict(self.approved(),title='Check backup',due_date='2026-12-20',start_date='2026-12-21',operation_id='d'*32))
+        result=task_draft.create(self.s,dict(self.approved(),title='Check backup',due_date='2026-12-20',start_date='2026-12-16',operation_id='f'*32))
+        task=self.s.items.items[result['item_id']]
+        self.assertEqual(task['start_date'],'2026-12-16')
+        self.assertIn('start_date',task['manual'])
+
     def test_source_task_keeps_person_selected_priority(self):
         body=dict(self.approved(),title='Check backup',priority='high',operation_id='c'*32)
         result=task_draft.create(self.s,body)

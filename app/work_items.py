@@ -40,6 +40,20 @@ def task_priority(value: str) -> str:
 # Blocked and Ready for review (2026-12-14): blocked separates a person who waits on an obstacle from one who is late;
 # review is delivered work that waits for the person who checks it. Both stay open (status 'open').
 MAX_DEPENDENCIES = 20
+
+
+def start_date(value, due=None):
+    """A task start date (2026-12-15): YYYY-MM-DD or None, not after the due date."""
+    if value is None:
+        return None
+    try:
+        if not isinstance(value, str) or dt.date.fromisoformat(value).isoformat() != value:
+            raise ValueError()
+    except (TypeError, ValueError):
+        raise ValueError('Start date must be a date in YYYY-MM-DD format') from None
+    if due and value > due:
+        raise ValueError('The start date is after the due date')
+    return value
 WORKFLOW_STATES = ('todo', 'in_progress', 'waiting', 'blocked', 'review', 'done', 'cancelled')
 
 

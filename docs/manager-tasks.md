@@ -136,9 +136,8 @@ Task lists use one compact layout. The Compact/Cards switch and its stored densi
 
 ### Task start date
 
-A task can have a **Start date** (2026-12-15): when the work begins. Set it in the task editor,
-before the due date; the start cannot be after the due date. The New task form does not have
-the field yet: create the task, then open it.
+A task can have a **Start date** (2026-12-15): when the work begins. Set it in New task or in
+the task editor, before the due date; the start cannot be after the due date.
 
 - The card shows **Starts dd.mm.yyyy** while the start is in the future and the work has not
   begun. Planned work is not late work.

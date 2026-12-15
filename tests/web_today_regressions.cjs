@@ -3,7 +3,7 @@ const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.h
 const T=require('../web/task-model.js');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // Today is the first entry of the navigation and the start page; New meeting keeps its own address.
-assert.match(html,/<nav class="primary-navigation" aria-label="Primary navigation">\n  <a href="\/\?view=today" id="open-today" class="tasks-link sidebar-link">/);
+assert.match(html,/<nav class="primary-navigation" aria-label="Primary navigation">\n  <a href="\/\?view=today" id="open-today" class="tasks-link sidebar-link" tabindex="0">/);
 assert.match(html,/<section id="today" hidden>\n    <div class="heading"><h1>Today<\/h1>/);
 assert.match(app,/else if\(target==='today'\)await perform\(openToday\);/);
 assert.match(app,/else if\(target==='new'\)\{if\(view!=='setup'&&view!=='recording'\)await \$\('new-meeting'\)\.onclick\(\);else syncPageHeader\(view\);\}/);

@@ -50,3 +50,9 @@ assert.equal(items.attrs['aria-labelledby'],'d','the open tab names the shared p
 // A strip that is not there is not an error.
 c.wireTablist(null);c.wireTablist(undefined);
 console.log('Tablist PASS: one tab stop, arrows and Home/End, panels named, hidden tabs skipped.');
+// WebKit leaves plain links out of the Tab order, so the skip link has an explicit tab stop (2026-12-15).
+assert.match(require('node:fs').readFileSync('web/index.html','utf8'),/<a class="skip-link" href="#main-content" tabindex="0">Skip to content<\/a>/);
+console.log('Skip link PASS: reachable with Tab in WebKit.');
+// Every link of the page has the explicit tab stop, so the sidebar is reachable with Tab in the desktop app.
+{const html=require('node:fs').readFileSync('web/index.html','utf8'),links=html.match(/<a [^>]*>/g);assert.ok(links.length>10);for(const tag of links)assert.match(tag,/tabindex="0"/,tag);}
+console.log('Links PASS: every page link is a tab stop in WebKit.');

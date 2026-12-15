@@ -4063,7 +4063,7 @@ function repositoryEditor(project,{open=false,onSaved=null}={}){
 }
 // Project health and risks (2026-12-15): code sets the health from the dates, milestones, open risks and open tasks,
 // and names every reason. The person records the risks; no AI judges the project.
-const PROJECT_HEALTH={off_track:['danger','Off track'],attention:['warn','Needs attention'],on_track:['ok','On track'],no_plan:['muted','No plan yet']};
+const PROJECT_HEALTH={off_track:['danger','Off track'],attention:['warn','Needs attention'],on_track:['ok','On track'],no_dates:['muted','Not enough dates'],no_plan:['muted','No plan yet']};
 const RISK_IMPACT={high:'High impact',medium:'Medium impact',low:'Low impact'};
 function healthBlock(project){
  const box=el('section','project-health'),head=el('div','milestone-top'),[tone,label]=PROJECT_HEALTH[project.health?.state]||['muted','No plan yet'];

@@ -38,8 +38,11 @@ every reason; no AI judges the project.
 
 - **Off track**: the target date passed with open tasks, or a milestone is late.
 - **Needs attention**: work is due after the target date, a milestone is at risk, a high-impact
-  risk is open, or an open task is past due or blocked.
-- **On track**: a plan exists and nothing above applies.
+  risk is open, an open task is past due or blocked, or a To do task passed its start date
+  (2026-12-15).
+- **On track**: a plan with dates exists and nothing above applies.
+- **Not enough dates** (2026-12-15): open tasks, but no target date, no milestone date and no
+  due date. Atlanta cannot measure progress, so it does not say On track.
 - **No plan yet**: no open tasks, dates, milestones or risks.
 
 The project card shows the health badge, except for No plan yet.

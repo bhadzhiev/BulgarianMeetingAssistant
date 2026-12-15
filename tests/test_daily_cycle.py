@@ -234,6 +234,21 @@ class DailyCycleTests(unittest.TestCase):
         self.assertEqual(manager_attention.build(self.service, manager['id'])['groups']['checks'], [])
         self.assertEqual(manager_attention.build(self.service, other['id'])['groups']['help'], [])
 
+    def test_a_followed_task_that_did_not_start_on_time_reaches_results_to_check(self):
+        manager = self.service.save_person(dict(name='Manager'))['person']
+        other = self.service.save_person(dict(name='Other'))['person']
+        task = self.service.update_item(self.task['id'], self.task['text'], dict(owner_person_id=other['id'], follower_person_id=manager['id'],
+                                        start_date='2000-01-01', due_date=None), self.task['revision'])
+        checks = manager_attention.build(self.service, manager['id'])['groups']['checks']
+        self.assertEqual([(r['task_id'], r['date'], r['reason']) for r in checks],
+                         [(task['id'], '2000-01-01', 'The planned start passed and the work has not begun · Other owns it')])
+        # Not for the owner (Today has Time to start), not once the work began, not with a planned check.
+        self.assertEqual(manager_attention.build(self.service, other['id'])['groups']['checks'], [])
+        begun = self.service.update_item(task['id'], task['text'], dict(workflow_state='in_progress'), task['revision'])
+        self.assertEqual(manager_attention.build(self.service, manager['id'])['groups']['checks'], [])
+        self.service.update_item(task['id'], task['text'], dict(workflow_state='todo', follow_up_date='2099-01-01'), begun['revision'])
+        self.assertEqual(manager_attention.build(self.service, manager['id'])['groups']['checks'], [])
+
     def test_a_shared_task_check_shows_to_the_co_assignee_and_names_the_owner(self):
         owner = self.service.save_person(dict(name='Owner'))['person']
         helper = self.service.save_person(dict(name='Helper'))['person']

@@ -221,7 +221,9 @@ questions wait under **Status and context**, with **Mark all reviewed**.
 **Needs me** brings together decisions raised at dailies, explicit promises to
 help from dailies and 1:1s, and due checks on tasks you own, share or follow after
 you choose your profile. A check on a shared task names the owner, who stays
-accountable for it. Record **I promised to help** and **Mark help provided**
+accountable for it. A task you follow for someone else also shows under **Results to check**
+when its start date passed and it is still To do (2026-12-15), unless a check date is set. Your
+own tasks show under Time to start in Today instead. Record **I promised to help** and **Mark help provided**
 in the daily review. The dashboard and agenda use saved local records without
 requesting another AI analysis.
 

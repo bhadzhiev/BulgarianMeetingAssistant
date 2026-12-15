@@ -25,4 +25,12 @@ assert.match(app,/\['due_date','follow_up_date','start_date'\]\.includes\(key\)&
 assert.match(app,/label\('Priority',taskFieldMark\(priority,TASK_MARKS\.priority\)\),label\('Start date',start\),label\('Due date',due\),label\('Project',project\),label\('Milestone',milestone\)\);/);
 assert.equal((app.match(/due_date:due\.value\|\|null,\.\.\.\(start\.value\?\{start_date:start\.value\}:\{\}\),/g)||[]).length,2);
 assert.match(app,/due\.onchange=start\.onchange=\(\)=>editorDirty\.set\(dirtyKey,true\);/);
+// My Work sort (2026-12-15): Start date puts the nearest start first, no start after, then the due date; Reset filters keeps it.
+const html=fs.readFileSync('web/index.html','utf8');
+assert.match(html,/<select id="task-sort" aria-label="Sort tasks"><option value="">Due date<\/option><option value="start">Start date<\/option><\/select>/);
+const order=[{id:'none',due_date:'2026-12-16'},{id:'late',start_date:'2026-12-20'},{id:'soon2',start_date:'2026-12-17',due_date:'2026-12-30'},{id:'soon1',start_date:'2026-12-17',due_date:'2026-12-18'}].sort(T.byStart).map(t=>t.id);
+assert.deepEqual(order,['soon1','soon2','late','none']);
+assert.match(app,/\(sort\.value==='start'\?AtlantaTasks\.byStart\(a,b\):\(a\.due_date\|\|'9999'\)\.localeCompare\(b\.due_date\|\|'9999'\)\)/);
+assert.match(app,/sort\.onchange=\(\)=>\{store\('task-sort',sort\.value\);renderTasks\(\);\};/);
+assert.doesNotMatch(app.slice(app.indexOf('function resetTaskFilters'),app.indexOf('function resetTaskFilters')+600),/task-sort/);
 console.log('Start date editor and card PASS: field order, save on change, later start on the card, history date.');

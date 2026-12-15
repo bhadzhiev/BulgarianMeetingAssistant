@@ -79,6 +79,8 @@
    // Starts soon (2026-12-15): my To do tasks whose planned start comes in the next 7 days, nearest first.
    soon:accepted.filter(item=>item.start_date&&item.start_date>today&&workflow(item)==='todo'&&inView(item,'mine',{self,people,today})&&(Date.parse(item.start_date)-Date.parse(today))/864e5<=7).sort((a,b)=>a.start_date.localeCompare(b.start_date)||a.text.localeCompare(b.text))};
  }
+ // Sort by start date (2026-12-15): the nearest planned start first, tasks without one after them, then by due date.
+ function byStart(a,b){return (a.start_date||'9999').localeCompare(b.start_date||'9999')||(a.due_date||'9999').localeCompare(b.due_date||'9999');}
  function lastUpdate(item){
   if('last_update' in item)return item.last_update;
   return [...(item.history||[])].reverse().filter(e=>e.event==='progress_update'&&e.text).sort((a,b)=>(b.at||'').localeCompare(a.at||''))[0]||null;
@@ -118,5 +120,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewer,todayGroups,byStart,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
 });

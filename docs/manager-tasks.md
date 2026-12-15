@@ -144,6 +144,8 @@ the task editor, before the due date; the start cannot be after the due date.
 - Today lists your To do tasks under **Time to start** when their start is today or came in the
   last 7 days.
 - Today lists your To do tasks under **Starts soon** when their start comes in the next 7 days.
+- My Work → Filters → **Sort** orders the tasks by **Due date** (the default) or by **Start date**:
+  the nearest start first, then tasks without a start date. Reset filters keeps the choice.
 - The history records each change of the start date.
 
 ### Task dependencies

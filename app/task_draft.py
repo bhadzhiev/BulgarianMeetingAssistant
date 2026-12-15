@@ -249,6 +249,8 @@ def create(service, body):
     if due is not None:
         if not isinstance(due,str) or dt.date.fromisoformat(due).isoformat()!=due:raise ValueError('Choose a valid due date')
         fields['due_date']=due
+    from .work_items import start_date
+    if start_date(body.get('start_date'),due):fields['start_date']=body['start_date']
     if requester is not None:
         if not service.people.get(requester):raise ValueError('Choose an existing requester')
         fields['requester_person_id']=requester

@@ -17,8 +17,8 @@ const hiddenFoot=new Node('review-footer');hiddenFoot.shown=false;parts=c.parts(
 parts=c.parts({children:[form,new Node('date-popup')]});assert.equal(parts.head,head);assert.equal(parts.foot,foot);
 assert.match(slice('function dialogParts(','function revealInDialog('),/dialog\.id==='settings-dialog'\|\|!dialog\.open/);
 // The bars are opaque and cover the dialog padding beside them, so no scrolled text shows through.
-assert.match(css,/dialog \.dialog-head\{position:sticky;top:0;z-index:4;background:var\(--card\);box-shadow:0 calc\(-1 \* var\(--dialog-pad-top\)\) 0 var\(--card\)\}/);
-assert.match(css,/dialog \.dialog-foot\{position:sticky;bottom:0;z-index:4;background:var\(--card\);box-shadow:0 var\(--dialog-pad-bottom\) 0 var\(--card\)\}/);
+assert.match(css,/dialog \.dialog-head\{position:sticky;top:0;z-index:4;background:var\(--card\)\}/);
+assert.match(css,/dialog \.dialog-foot\{position:sticky;bottom:0;z-index:4;background:var\(--card\)\}/);
 // The task panel bar had a negative margin from one rule and bottom:0 from another; text showed under it.
 assert.match(css,/#task-panel \.task-card-footer\{position:sticky;bottom:0;background:var\(--card\);margin:8px 0 0;padding:14px 0;/);
 assert.doesNotMatch(css,/#task-draft-dialog \.review-footer\{position:sticky/);

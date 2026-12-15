@@ -88,6 +88,12 @@ def build(service, person_id):
                     if shared and not following and owner:
                         reason += ' · ' + owner['name'] + ' owns the check'
                     groups['checks'].append(dict(text=task['text'], task_id=task['id'], date=chosen, reason=reason))
+                # A task I follow for someone else that passed its planned start and is still To do (2026-12-15).
+                # My own tasks show under Time to start in Today; a set check date means the check is already planned.
+                elif (following and not mine and not check and (task.get('workflow_state') or 'todo') == 'todo'
+                      and task.get('start_date') and task['start_date'] < today):
+                    reason = 'The planned start passed and the work has not begun' + (' · ' + owner['name'] + ' owns it' if owner else '')
+                    groups['checks'].append(dict(text=task['text'], task_id=task['id'], date=task['start_date'], reason=reason))
                 elif mine and task.get('workflow_state') in ('waiting', 'blocked') and not check and task['id'] not in owned_help:
                     reason = 'Your task is ' + ('blocked' if task['workflow_state'] == 'blocked' else 'waiting') + ' and has no check date'
                     groups['help'].append(dict(text=task['text'], task_id=task['id'], reason=reason))

@@ -1,7 +1,8 @@
 """Team workload (2026-12-15): the open tasks of each team member, counted by code.
 
 The view shows facts, not a score: how many open tasks a person owns or shares, how many are blocked or past due,
-and what is due soon. A count does not judge a person. No AI reads it, and nothing leaves the Mac.
+and what is due soon. A count does not judge a person. Blocked is not late (2026-12-15), as in the 1:1 facts: a
+past-due task that is Blocked or Waiting now counts as "past due while blocked", not as "past due". No AI reads it, and nothing leaves the Mac.
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ def build(members: list[dict], tasks: list[dict], owner_of, today: str, archived
     owner_of(task) returns the person ID of the owner or None. A task only in archived projects does not count.
     """
     soon = (dt.date.fromisoformat(today) + dt.timedelta(days=SOON_DAYS)).isoformat()
-    rows = {m['id']: dict(person_id=m['id'], owned=0, shared=0, later=0, in_progress=0, waiting=0, review=0, overdue=0, due_soon=0,
+    rows = {m['id']: dict(person_id=m['id'], owned=0, shared=0, later=0, in_progress=0, waiting=0, review=0, overdue=0, overdue_blocked=0, due_soon=0,
                           no_due=0, high=0, tasks=[]) for m in members}
     unowned = 0
     for task in tasks:
@@ -44,7 +45,9 @@ def build(members: list[dict], tasks: list[dict], owner_of, today: str, archived
             row['in_progress'] += state == 'in_progress'
             row['waiting'] += state in WAITING
             row['review'] += state == 'review'
-            row['overdue'] += bool(due) and due < today
+            past = bool(due) and due < today
+            row['overdue'] += past and state not in WAITING
+            row['overdue_blocked'] += past and state in WAITING
             row['due_soon'] += bool(due) and today <= due <= soon
             row['no_due'] += not due
             row['high'] += task.get('priority') in HIGH

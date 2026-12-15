@@ -35,6 +35,13 @@ class WorkloadBuildTests(unittest.TestCase):
         self.assertEqual((i['owned'], i['shared']), (1, 0))
         self.assertEqual(result['unowned'], 1)
 
+    def test_a_past_due_task_that_is_blocked_or_waiting_is_not_counted_as_past_due(self):
+        # Blocked is not late (2026-12-15): the state today decides the column.
+        tasks = [task('a', 'm', workflow_state='blocked', due_date='2026-12-10'), task('b', 'm', workflow_state='waiting', due_date='2026-12-01'),
+                 task('c', 'm', workflow_state='in_progress', due_date='2026-12-10'), task('d', 'm', workflow_state='blocked', due_date='2026-12-20')]
+        m = build([dict(id='m')], tasks, lambda t: t['owner'], TODAY)['members'][0]
+        self.assertEqual((m['overdue'], m['overdue_blocked'], m['waiting']), (1, 2, 3))
+
     def test_a_task_that_starts_later_is_counted_on_its_own(self):
         tasks = [task('a', 'm', start_date='2026-12-20'), task('b', 'm', start_date='2026-12-15'), task('c', 'm', start_date='2026-12-20', workflow_state='in_progress')]
         m = build([dict(id='m')], tasks, lambda t: t['owner'], TODAY)['members'][0]

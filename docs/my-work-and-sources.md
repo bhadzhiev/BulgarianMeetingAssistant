@@ -35,7 +35,9 @@ Atlanta finds the facts of the week in your tasks, meetings and milestones. No A
   Past due compares the due date with the end of the week, or today for the current week. A task
   that was late in a past week and is done now does not show.
 - **Milestones at risk**: the late and at-risk milestones of active projects, with their reasons.
-- **Due next week** and the **Meetings** of the week.
+- **Not started on time** (2026-12-15): To do tasks whose start date is before the end of the week,
+  or before today for the current week.
+- **Due next week**, **Starts next week** (To do tasks that start then) and the **Meetings** of the week.
 
 Proposed, hidden and archived-only tasks do not count. Each section lists up to 50 rows.
 

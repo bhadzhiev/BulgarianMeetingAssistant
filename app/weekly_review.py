@@ -142,11 +142,15 @@ def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner
                        for t in open_tasks if t.get('workflow_state') in ('blocked', 'waiting')])
     review = ordered([row(t, 'Ready for review', t.get('due_date')) for t in open_tasks if t.get('workflow_state') == 'review'])
     upcoming = ordered([row(t, 'Due', t['due_date']) for t in open_tasks if t.get('due_date') and after <= t['due_date'] <= next_end])
+    # Start dates (2026-12-15): planned work that did not begin, and work planned to begin next week. Only To do counts.
+    todo = [t for t in open_tasks if (t.get('workflow_state') or 'todo') == 'todo' and t.get('start_date')]
+    unstarted = ordered([row(t, 'Planned start', t['start_date']) for t in todo if t['start_date'] < as_of])
+    starting = ordered([row(t, 'Starts', t['start_date']) for t in todo if after <= t['start_date'] <= next_end])
     risky = [dict(id=m['id'], text=m['name'], owner=m.get('project_name', ''), date=m.get('target_date'), detail=' · '.join(m['reasons']))
              for m in milestones if m.get('state') in ('late', 'at_risk')]
     held = [dict(id=m['id'], text=m.get('title') or 'Meeting', owner='', date=_day(m.get('started_at') or m.get('created')), detail='')
             for m in meetings if within(_day(m.get('started_at') or m.get('created')))]
     sections = dict(done=done, new=new, decisions=decisions, moved=ordered(moved), late=late, blocked=blocked, review=review,
-                    milestones=ordered(risky), upcoming=upcoming, meetings=ordered(held))
+                    unstarted=unstarted, milestones=ordered(risky), upcoming=upcoming, starting=starting, meetings=ordered(held))
     return dict(start=start, end=end, as_of=as_of, next_end=next_end,
                 counts={k: len(v) for k, v in sections.items()}, sections={k: v[:ROWS] for k, v in sections.items()})

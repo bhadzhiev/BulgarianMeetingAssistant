@@ -3375,7 +3375,7 @@ function attentionLine(row){
 // Weekly review (2026-12-15): the facts of one week by code, and up to three priorities with a note that the person
 // writes. No AI. The text leaves the Mac only when the person copies it.
 let weeklyWeek='',weeklyData=null,weeklySequence=0;
-const WEEKLY_SECTIONS=[['done','Done'],['new','New tasks'],['decisions','Decisions'],['moved','Due dates moved later'],['late','Past due'],['blocked','Blocked or waiting'],['review','Ready for review'],['milestones','Milestones at risk'],['upcoming','Due next week'],['meetings','Meetings']];
+const WEEKLY_SECTIONS=[['done','Done'],['new','New tasks'],['decisions','Decisions'],['moved','Due dates moved later'],['late','Past due'],['blocked','Blocked or waiting'],['review','Ready for review'],['unstarted','Not started on time'],['milestones','Milestones at risk'],['upcoming','Due next week'],['starting','Starts next week'],['meetings','Meetings']];
 async function openWeekly(week){
  if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;weeklyWeek=week||'';show('weekly');renderLibrary();await loadWeekly();
 }

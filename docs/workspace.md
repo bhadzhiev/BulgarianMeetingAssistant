@@ -52,7 +52,7 @@ brings it back. Only open high-impact risks change the health. A restored projec
 
 The project overview has **Owner and dates** (2026-12-15). Choose the owner from People, and
 set an optional start date and target date; the start cannot be after the target. **Save
-details** stores them in `projects.json`. The project card shows the owner and the target date.
+details** stores them in `projects.json`. The project card shows the owner, the start date and the target date.
 
 Atlanta compares the dates with the open work by code and shows the result next to the title:
 

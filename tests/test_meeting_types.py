@@ -215,7 +215,8 @@ class MeetingTypeServiceTests(unittest.TestCase):
         result = self.s.type_export(meeting)
         self.assertEqual((result['title'], result['filename']), ('Postmortem', 'postmortem.md'))
         self.assertIn('- Причината е DNS — непроверено', result['markdown'])
-        self.assertIn('| Добави алерт за DNS | Мария | 2026-11-01 | Отворено | [org/infra#7](https://github.com/org/infra/issues/7) |', result['markdown'])
+        self.assertIn('| Действие | Отговорник | Начало | Срок | Статус | GitHub |', result['markdown'])
+        self.assertIn('| Добави алерт за DNS | Мария | — | 2026-11-01 | Отворено | [org/infra#7](https://github.com/org/infra/issues/7) |', result['markdown'])
         self.assertNotIn('притеснен', result['markdown'])
         self.assertEqual(self.s.detail(meeting)['github_links'][0]['number'], 7)
         self.s.set_meeting_type(meeting, 'client')
@@ -227,6 +228,12 @@ class MeetingTypeServiceTests(unittest.TestCase):
         self.assertTrue(daily.startswith('**Daily · DNS outage · 25.10.2026**'))
         self.assertIn('**Блокери**\n- Няма блокери', daily)
         self.assertIn('- [ ] Добави алерт за DNS — Мария · до 2026-11-01', daily)
+        # The start date of the task (2026-12-15) shows in the line and in the table.
+        current = self.s.items.items[task['id']]
+        self.s.update_item(task['id'], current['text'], dict(start_date='2026-10-28'), current.get('revision'))
+        self.assertIn('- [ ] Добави алерт за DNS — Мария · от 2026-10-28 · до 2026-11-01', self.s.type_export(meeting)['markdown'])
+        self.s.set_meeting_type(meeting, 'incident')
+        self.assertIn('| Добави алерт за DNS | Мария | 2026-10-28 | 2026-11-01 | Отворено |', self.s.type_export(meeting)['markdown'])
 
     def test_archived_series_keep_their_type(self):
         target = Projects(self.root / 'projects.json')

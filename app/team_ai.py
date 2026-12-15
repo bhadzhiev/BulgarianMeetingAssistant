@@ -67,6 +67,8 @@ Rules:
   report wording, not necessarily the person's exact words in a meeting; never present it as a transcript quote.
 - A task_overdue record with state_at_due blocked or waiting passed its due date while the work was stopped. Do not
   call it late. Ask what blocked it and what support helps. A due_changed record is a moved date, not a missed one.
+- A task_not_started record means the planned start passed while the task was still To do. It is a fact about the
+  plan, not about the person: ask what changed the plan or what the work waits for. Do not call it late.
 - A task_transferred record means the task went to another owner. It does not mean the task is closed or done.
 - Use the section "previous" only for records of kind agreement or task_carried. Without such records, there is no
   earlier review: do not write about previous agreements or goals.

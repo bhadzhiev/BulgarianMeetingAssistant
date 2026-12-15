@@ -37,3 +37,23 @@ assert.doesNotMatch(app.slice(app.indexOf('function resetTaskFilters'),app.index
 assert.match(app,/field\('State',workflow\),field\('New start date \(optional\)',start\),field\('New due date \(optional\)',due\),/);
 assert.match(app,/if\(start\.value\)changes\.start_date=start\.value;/);
 console.log('Start date editor and card PASS: field order, save on change, later start on the card, history date.');
+// Bulk change (2026-12-15): the selected tasks get one start date, with the quick dates; the sort label follows Sort.
+assert.match(app,/option\('Set start date','start_date'\),option\('Set due date','due_date'\)/);
+assert.match(app,/if\(\['start_date','due_date','waiting'\]\.includes\(action\.value\)\)for\(const \[label,day\] of quickDates\(\)\)/);
+assert.match(app,/el\('strong','',stored\('task-sort'\)==='start'\?'Start date':'Due date \(overdue first\)'\)/);
+// Subtasks: a note, never a refusal, when a subtask starts before its main task or subtasks start before this task.
+const tree=[{id:'main',kind:'task',start_date:'2026-12-10'},{id:'sub',kind:'task',parent_task_id:'main',start_date:'2026-12-08'},
+ {id:'sub2',kind:'task',parent_task_id:'main',start_date:'2026-12-12'},{id:'done',kind:'task',parent_task_id:'main',start_date:'2026-12-01',status:'done',workflow_state:'done'}];
+assert.deepEqual(T.startConflicts(tree[1],tree),{parent:'2026-12-10',children:0});
+assert.deepEqual(T.startConflicts(tree[2],tree),{parent:null,children:0});
+assert.deepEqual(T.startConflicts(tree[0],tree),{parent:null,children:1});
+assert.deepEqual(T.startConflicts(tree[0],tree,'2026-12-15'),{parent:null,children:2});
+assert.deepEqual(T.startConflicts(tree[0],tree,''),{parent:null,children:0});
+assert.match(app,/'Starts before its main task \('\+date\(found\.parent\)\+'\)'/);
+assert.match(app,/start\.addEventListener\('change',drawStartNote\);drawStartNote\(\);/);
+// Prepare me: a missed start is a badge on the shared card, or a hint on a row of a task the list does not have.
+assert.match(app,/if\(task\.not_started\)facts\.append\(statusBadge\(\{tone:'warn',label:'Not started on time'\}\)\);/);
+assert.match(app,/'Not started on time · planned '\+date\(task\.start_date\)/);
+// 1:1 facts: the evidence record of a missed start has its own label.
+assert.match(app,/task_not_started:'Not started on time',/);
+console.log('Start date bulk, subtasks, Prepare me and 1:1 PASS.');

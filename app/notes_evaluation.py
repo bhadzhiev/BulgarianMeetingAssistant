@@ -65,7 +65,8 @@ def evaluate(minutes: dict, segments: list) -> dict:
                                                      'first_moment', 'limited_decisions', 'answered_later')}
     for i, a in enumerate(rows):
         for b in rows[i + 1:]:
-            if similarity(a['text'], b['text']) >= DUPLICATE:
+            # Today repeats a task on purpose: it is the plan of each person (2026-12-16).
+            if {a['field'], b['field']} != {'tasks', 'today'} and similarity(a['text'], b['text']) >= DUPLICATE:
                 details['duplicates'].append(dict(a=f"{a['field']}[{a['index']}]", b=f"{b['field']}[{b['index']}]",
                                                   cross_section=a['field'] != b['field'], text=a['text']))
     for row in rows:

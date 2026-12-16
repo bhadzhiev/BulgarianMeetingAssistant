@@ -43,7 +43,7 @@ class PromptRulesTests(unittest.TestCase):
         self.assertIn('запиши всички в задачата', self.prompt)
 
     def test_type_sections_and_summary_do_not_repeat_other_sections(self):
-        self.assertIn('Секциите на типа срещата и updates не повтарят решение или задача.', self.prompt)
+        self.assertIn('Секциите на типа срещата и updates не повтарят решение или задача, освен ако типът изрично го иска.', self.prompt)
         # Since 2026-11-13 the summary is an overview in paragraphs for a person who was not there.
         self.assertIn('summary се пише последно. То е обзорът на срещата за човек, който не е бил на нея: до 3 абзаца', self.prompt)
         self.assertIn('Абзацът може да\nназове накратко основно решение или задача, но не ги изброява поотделно', self.prompt)
@@ -297,8 +297,17 @@ class PrecisionRuleTests(unittest.TestCase):
                      'Моментът е там, където се казва самото твърдение, не началото на срещата',
                      'Факти от различни моменти са отделни твърдения',
                      'Въпрос, на който по-късно в текста е отговорено, не е отворен',
-                     'не заменяй неясен термин с предполагаем'):
+                     'Когато контекстът ясно показва името зад грешно чут термин',
+                     'иначе остави чутото и не го представяй като име или заглавие',
+                     'Не изпускай завършена работа, обновена версия или резултат от проверка'):
             self.assertIn(rule, prompt)
+
+    def test_a_daily_keeps_the_plan_of_each_person_in_today(self):
+        from meeting_assistant import llm_prompt
+        daily = llm_prompt('[00:00:01] Да.', meeting_type='daily')
+        self.assertIn('today изрично повтаря задачите за днес', daily)
+        self.assertIn('Който не е казал план, няма ред', daily)
+        self.assertNotIn('today изрично повтаря', llm_prompt('[00:00:01] Да.'))
 
 
 if __name__ == '__main__':

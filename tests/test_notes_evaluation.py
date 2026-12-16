@@ -73,6 +73,14 @@ class NotesEvaluationTests(unittest.TestCase):
                                      capture_output=True, text=True)
             self.assertNotEqual(refused.returncode, 0)
 
+    def test_a_plan_for_today_may_repeat_its_task_but_not_another_section(self):
+        text='Мария да обнови настройките на опашката'
+        row=dict(text=text, evidence_timestamp='00:02:00')
+        task=dict(task=text, evidence_timestamp='00:02:00')
+        self.assertEqual(evaluate(dict(tasks=[task], today=[row]), SEGMENTS)['signals']['duplicates'], 0)
+        self.assertEqual(evaluate(dict(tasks=[task], updates=[row]), SEGMENTS)['signals']['duplicates'], 1)
+        self.assertEqual(evaluate(dict(today=[row, dict(row)]), SEGMENTS)['signals']['duplicates'], 1)
+
 
 if __name__ == '__main__':
     unittest.main()

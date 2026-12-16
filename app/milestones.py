@@ -122,9 +122,9 @@ def status(milestone: dict, tasks: list[dict], today: str) -> dict:
         state = 'no_tasks'
     else:
         state = 'on_track'
-        if not open_:
-            reasons.append('mark it reached when the result is checked')
-    return dict(milestone, state=state, reasons=reasons, total=len(linked), done=len(done), open=len(open_), blocked=blocked, late=late)
+    # Every linked task is done (2026-12-16): Atlanta suggests the mark, also after the target date, and never sets it.
+    ready = bool(done and not open_ and not milestone['reached'])
+    return dict(milestone, state=state, ready=ready, reasons=reasons, total=len(linked), done=len(done), open=len(open_), blocked=blocked, late=late)
 
 
 def schedule(project: dict, tasks: list[dict], milestones: list[dict], today: str) -> dict:

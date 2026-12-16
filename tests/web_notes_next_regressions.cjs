@@ -17,7 +17,7 @@ assert.deepEqual(Tasks.possibleQuestions([{text:'Как стана така.'},{
 const run=slice('async function runMeetingChanges(','function pollMeetingChanges(');
 assert.ok(run.indexOf("/api/meeting-changes/preview")<run.indexOf('await ask(')&&run.indexOf('await ask(')<run.indexOf("/api/meeting-changes/start"));
 assert.match(run,/It does not send the transcripts or your private observations/);assert.match(run,/approval:preview\.approval/);
-const poll=slice('function pollMeetingChanges(','// The notes open with');assert.ok(poll.indexOf('if(hasEdits())return')>0&&poll.indexOf('if(hasEdits())return')<poll.indexOf('await openMeeting('),'a finished comparison keeps open edits');
+assert.match(slice('function pollMeetingChanges(','// The notes open with'),/await reloadMeeting\(changesJob\.meeting_id\)/);
 assert.match(app,/This does not mean that they are done or forgotten\./);
 // The request numbers: cut and failed requests are named, and missing tokens are not zero.
 const c=vm.createContext({AtlantaUX:{count:(n,word)=>n+' '+word+(n===1?'':'s'),dateTime:()=>'now'},time:n=>n+'s'});vm.runInContext(slice('const USAGE_LABELS=','// The elapsed time only moves'),c);

@@ -32,8 +32,19 @@ class MilestoneStatusTests(unittest.TestCase):
         self.assertEqual(self.state([task('a')], target_date='2026-12-18'), ('at_risk', ['0 of 1 tasks done', 'the target is within 7 days']))
         self.assertEqual(self.state([task('a')], target_date='2026-12-13'), ('late', ['The target date passed', '0 of 1 tasks done']))
         self.assertEqual(self.state([task('a', workflow_state='done', status='done')]),
-                         ('on_track', ['1 of 1 tasks done', 'mark it reached when the result is checked']))
+                         ('on_track', ['1 of 1 tasks done']))
         self.assertEqual(self.state([task('a')], reached=True, target_date='2026-12-01'), ('reached', ['Marked reached', '1 linked task is still open']))
+
+    def test_the_mark_is_suggested_only_when_every_linked_task_is_done(self):
+        done = task('a', workflow_state='done', status='done')
+        ready = lambda tasks, **fields: milestones.status(dict(self.m, **fields), tasks, TODAY)['ready']
+        self.assertTrue(ready([done]))
+        self.assertTrue(ready([done, task('b', workflow_state='cancelled')]))
+        self.assertTrue(ready([done], target_date='2026-12-13'), 'also after the target date')
+        self.assertFalse(ready([done, task('b')]))
+        self.assertFalse(ready([]))
+        self.assertFalse(ready([done], reached=True))
+        self.assertFalse(milestones.status(self.m, [done], TODAY)['reached'], 'only the person marks it')
 
     def test_a_start_date_with_no_task_begun_is_at_risk(self):
         self.assertEqual(self.state([task('a'), task('b')], start_date='2026-12-10'),

@@ -14,7 +14,7 @@ let analyticsData = null, trackersData = [];
 let notesEditing = false;
 let initialRouteHandled=false, lastGoogleConnected=false;
 const statusNames = {starting:'Starting',recording:'Recording',paused:'Paused',stopping:'Saving',recorded:'Recorded',processing:'Processing',ready:'Ready',error:'Needs attention',interrupted:'Interrupted'};
-function el(tag, className, text) { const node = document.createElement(tag); if(className) node.className=className; if(text!==undefined) node.textContent=text; return node; }
+function el(tag, className, text) { const node = document.createElement(tag); if(className) node.className=className; if(text!==undefined) node.textContent=text; if(tag==='a') node.tabIndex=0; return node; } // WebKit leaves plain links out of the Tab order.
 // Reusable components: a button is always type="button"; actionBtn wires it into perform; emptyNote is the standard empty-state line.
 function btn(className, label, onclick, title) { const b = el('button', className, label); b.type='button'; if(title) b.title=title; if(onclick) b.onclick=onclick; return b; }
 function actionBtn(className, label, fn, title) { return btn(className, label, () => perform(fn), title); }
@@ -79,7 +79,9 @@ function participantLabel(name){if(!name)return 'Unidentified participant';const
 function knownSpeaker(name) { const person=personFor(name);if(person)return person.name;if(Array.isArray(state?.people))return null;const key=(name||'').trim().toLocaleLowerCase();if(/^speaker[ _-]?\d+$/i.test(key))return null; return key?(state?.speakers||[]).find(n=>n.toLocaleLowerCase()===key):undefined; }
 // One avatar color per person (2026-11-20): the color comes from the name, so the same person has the same color in
 // every list. Eight fixed tones gave two people the same color too often; a hue from 360 and three lightness levels keep them apart.
-function speakerColor(name){const key=String(name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();let hash=2166136261;for(const c of key){hash^=c.codePointAt(0);hash=Math.imul(hash,16777619)>>>0;}return 'hsl('+(hash%360)+' 48% '+[28,34,40][(hash>>>16)%3]+'%)';}
+function speakerColor(name){const key=String(name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase();let hash=2166136261;for(const c of key){hash^=c.codePointAt(0);hash=Math.imul(hash,16777619)>>>0;}const hue=hash%360;let light=[28,34,40][(hash>>>16)%3];while(whiteContrast(hue,light)<4.6)light--;return 'hsl('+hue+' 48% '+light+'%)';}
+// Yellow and green look lighter than blue at one lightness, so white initials need a darker shade there (2026-12-16).
+function whiteContrast(hue,light){const l=light/100,a=.48*Math.min(l,1-l),part=n=>{const k=(n+hue/30)%12,v=l-a*Math.max(-1,Math.min(k-3,9-k,1));return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;};return 1.05/(.2126*part(0)+.7152*part(8)+.0722*part(4)+.05);}
 function paintAvatar(node,name){const color=name?speakerColor(name):'';node.style.background=color;node.style.color=name?'#fff':'';if(color)node.style.setProperty('--avatar',color);else node.style.removeProperty('--avatar');return node;}
 function initials(name) { return name.split(/\s+/).filter(Boolean).slice(0,2).map(word=>[...word][0].toLocaleUpperCase()).join(''); }
 function speakerBadge(target,name) {
@@ -682,6 +684,12 @@ function renderLibrary() {
  $('library').classList.toggle('empty',!rows.length);if(!rows.length) $('library').append(el('p','empty-library',query||filter?'No matching meetings.':'No recent meetings.'));
  for(const m of rows.slice(0,5)) { const button=el('button','meeting-item'+(m.id===selected&&view==='detail'?' current':''));if(m.id===selected&&view==='detail')button.setAttribute('aria-current','true'); button.append(el('strong','',m.title),el('small','',(m.title.includes(date(m.created))?'':date(m.created)+' · ')+(statusNames[m.status]||m.status)+(m.done?' · Done':''))); button.onclick=()=>perform(()=>openMeeting(m.id)); $('library').append(button); }
  const all=btn('quiet library-all','All meetings →');all.title='Open every meeting in the Library';all.onclick=()=>perform(openConversations);if(meetings.length)$('library').append(all);
+}
+// The page follows finished background work. A reload would discard open edits, so then only the notice shows (2026-12-16).
+async function reloadMeeting(id){
+ if(view!=='detail'||detail?.id!==id)return;
+ if(hasEdits()){detailChangedWhileEditing=true;$('detail-refresh-notice').hidden=false;return;}
+ await openMeeting(id,true);
 }
 async function openMeeting(id,force=false) {
  const sequence=++meetingLoadSequence;
@@ -1540,10 +1548,7 @@ function pollMeetingChanges(){
   if(changesJob.running){pollMeetingChanges();return;}
   if(changesJob.status==='Ready')toast('Comparison ready');
   else if(changesJob.error)toast('Comparison failed: '+changesJob.error);
-  if(view!=='detail'||detail?.id!==changesJob.meeting_id)return;
-  // A reload would discard open edits; the result is saved, so it can wait.
-  if(hasEdits())return toast('Save or cancel your edits, then open the meeting again to see the comparison');
-  await openMeeting(changesJob.meeting_id,true);
+  await reloadMeeting(changesJob.meeting_id);
  }),2000);
 }
 // The notes open with who spoke and what they hold, as written meeting notes do (2026-11-13).
@@ -1640,7 +1645,8 @@ function pollTeamAnalysis(){
   if(teamAnalysisJob.running){if(here)renderTeamAnalysis();pollTeamAnalysis();return;}
   if(teamAnalysisJob.status==='Ready')toast('Team analysis ready');
   else if(teamAnalysisJob.error)toast('Team analysis failed: '+teamAnalysisJob.error);
-  if(here)await openMeeting(teamAnalysisJob.meeting_id,true);
+  if(here)renderTeamAnalysis();
+  await reloadMeeting(teamAnalysisJob.meeting_id);
  }),2000);
 }
 function renderMeetingAnalytics(busy=false) {
@@ -1722,7 +1728,7 @@ function showSettingsTab(name) {
 }
 // Links open in the default browser (the click handler above); only https links are made, after all HTML is escaped (2026-11-21).
 function inlineMarkdown(text) {
- const links=[],keep=(href,label)=>'\u0000'+(links.push('<a href="'+href+'" target="_blank" rel="noopener noreferrer">'+label+'</a>')-1)+'\u0000';
+ const links=[],keep=(href,label)=>'\u0000'+(links.push('<a href="'+href+'" target="_blank" rel="noopener noreferrer" tabindex="0">'+label+'</a>')-1)+'\u0000';
  return text.replace(/\u0000/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
   .replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<]+?)(?=[.,;:!?)\]]*(?:\s|$|&quot;|&gt;|&lt;))/g,(m,label,href,bare)=>keep(href||bare,label||bare))
   .replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>')
@@ -3427,7 +3433,7 @@ function renderDailyAfter(meeting,busy){
   return;
  }
  async function reload(){
-  if(view==='detail'&&selected===meeting.id)await openMeeting(meeting.id,true);
+  await reloadMeeting(meeting.id);
  }
  async function review(row,action,extra={}){
   await api('/api/daily/'+meeting.id+'/review',{revision:daily.revision,key:row.key,action,...extra});
@@ -3955,7 +3961,7 @@ $('pause').onclick=$('bar-pause').onclick=()=>perform(()=>api('/api/pause',{paus
 $('bar-stop').onclick=()=>perform(async()=>{if(await ask('Stop and save “'+(state.active?.title||'this recording')+'”?',{ok:'Stop & save',cancel:'Keep recording'}))await api('/api/stop',{});});
 $('bar-open').onclick=()=>perform(async()=>{if(!state.active||!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=state.active.id;show('recording');renderState();});
 for(const [id,action] of [['process','transcribe'],['summarize','summarize'],['recover','recover'],['correct','correct']])$(id).onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;if(action==='summarize'&&state.settings.summarizer==='none'){openSettings('notes');toast('Choose a meeting-notes provider first');return;}await api('/api/meetings/'+selected+'/process',{action});dirtyNotes=dirtyTranscript=false;toast('Processing queued');await openMeeting(selected,true);});
-$('edit-title').onclick=()=>perform(async()=>{const title=await ask('Meeting name',{value:detail.title,ok:'Rename'});if(title?.trim()){await api('/api/meetings/'+selected+'/edit',{title});await openMeeting(selected,true);}});
+$('edit-title').onclick=()=>perform(async()=>{const title=await ask('Meeting name',{value:detail.title,ok:'Rename'});if(title?.trim()){await api('/api/meetings/'+selected+'/edit',{title});await reloadMeeting(selected);}});
 $('save-transcript').onclick=()=>perform(async()=>{await withEditorSave($('detail'),async()=>{if(!detail||detail.id!==selected)throw new Error('Reopen the meeting before saving.');if(dirtyNotes||itemEditing||speakerNaming)throw new Error('Save other edits before updating the transcript.');detail=await api('/api/meetings/'+selected+'/edit',{transcript:detail.transcript,transcript_revision:detail.transcript_revision,refresh_notes:false,defer_analysis:true});dirtyTranscript=false;detailChangedWhileEditing=false;transcriptEditing=false;lastFingerprint=JSON.stringify(detail);renderDetail();toast('Transcript corrections saved');});});
 $('save-notes').onclick=$('save-outcomes').onclick=()=>perform(()=>withEditorSave($('detail'),async()=>{if(!validDates($('detail')))return;for(const field of ITEM_FIELDS)detail.minutes[field]=(detail.minutes[field]||[]).filter(item=>item.text.trim());if(detail.minutes.discussion)detail.minutes.discussion=cleanDiscussion(detail.minutes.discussion);notesEditing=false;try{await saveMinutes(notesBase);}catch(e){notesEditing=true;throw e;}toast('Meeting notes saved');}));
 for(const name of ['notes','outcomes']) {
@@ -4014,8 +4020,8 @@ $('delete-meeting').onclick=()=>perform(async()=>{
 $('sync-all-meetings').onclick=()=>perform(async()=>{const result=await api('/api/calendar/sync-all',{});toast(result.queued+' saved meetings queued for calendar sync');});
 $('auto-title').onchange=$('calendar-enabled').onchange=settingsFields;
 $('title-provider').onchange=()=>{$('title-model').value=$('title-provider').value==='openai'?'gpt-4.1-mini':'gpt-4.1-mini';settingsFields();};
-$('generate-title').onclick=()=>perform(async()=>{await api('/api/meetings/'+selected+'/title',{});toast('AI title queued');await openMeeting(selected,true);});
-$('sync-calendar').onclick=()=>perform(async()=>{await api('/api/meetings/'+selected+'/calendar',{});toast('Calendar sync queued');await openMeeting(selected,true);});
+$('generate-title').onclick=()=>perform(async()=>{await api('/api/meetings/'+selected+'/title',{});toast('AI title queued');await reloadMeeting(selected);});
+$('sync-calendar').onclick=()=>perform(async()=>{await api('/api/meetings/'+selected+'/calendar',{});toast('Calendar sync queued');await reloadMeeting(selected);});
 $('forget-elevenlabs-key').onclick=()=>perform(async()=>{const saved=await api('/api/settings',{elevenlabs_api_key:''});state.elevenlabs_api_key_configured=false;state.elevenlabs_key_error=saved.elevenlabs_key_error;$('elevenlabs-api-key').value='';$('elevenlabs-key-state').textContent=saved.elevenlabs_key_error?'· '+saved.elevenlabs_key_error:'';$('forget-elevenlabs-key').disabled=true;toast(saved.elevenlabs_key_error||'ElevenLabs key removed from Keychain');});
 $('forget-openrouter-key').onclick=()=>perform(async()=>{const saved=await api('/api/settings',{openrouter_api_key:''});state.openrouter_api_key_configured=false;state.openrouter_key_error=saved.openrouter_key_error;$('openrouter-api-key').value='';$('openrouter-key-state').textContent=saved.openrouter_key_error?'· '+saved.openrouter_key_error:'';$('forget-openrouter-key').disabled=true;toast(saved.openrouter_key_error||'OpenRouter key removed from Keychain');});
 $('forget-local-ai-key').onclick=()=>perform(async()=>{const saved=await api('/api/settings',{local_ai_api_key:''});state.local_ai_api_key_configured=false;state.local_ai_key_error=saved.local_ai_key_error;$('local-ai-api-key').value='';$('local-ai-key-state').textContent=saved.local_ai_key_error?'· '+saved.local_ai_key_error:'';$('forget-local-ai-key').disabled=true;toast(saved.local_ai_key_error||'API key removed from Keychain');});
@@ -4353,8 +4359,9 @@ function milestoneBlock(project){
   const line=el('div','milestone-row'),main=el('div'),top=el('div','milestone-top'),[tone,label]=MILESTONE_STATES[row.state]||['muted',row.state];
   top.append(el('strong','',row.name),statusBadge({tone,label}));
   main.append(top,el('p','hint',[row.start_date?'Start '+date(row.start_date):'',row.target_date?'Target '+date(row.target_date):'No target date',...row.reasons].filter(Boolean).join(' · ')));
+  if(row.ready)main.append(el('p','milestone-ready','✓ '+(row.done===1?'The linked task is done.':'All '+row.done+' linked tasks are done.')+' Check the result, then choose Mark reached.'));
   const actions=el('div','action-group');
-  actions.append(actionBtn('secondary small-action',row.reached?'Reopen':'Mark reached',()=>changeMilestone({project_id:project.id,action:row.reached?'reopen':'reach',id:row.id})));
+  actions.append(actionBtn((row.ready?'primary':'secondary')+' small-action',row.reached?'Reopen':'Mark reached',()=>changeMilestone({project_id:project.id,action:row.reached?'reopen':'reach',id:row.id})));
   const edit=el('details','milestone-edit');edit.append(el('summary','','Edit'),milestoneForm(project,row));
   actions.append(edit,actionBtn('quiet danger-text small-action','Delete…',async()=>{if(!(await ask('Delete the milestone '+row.name+'? '+AtlantaUX.count(row.total,'linked task')+' stay in the project without it.',{ok:'Delete',danger:true})))return;await changeMilestone({project_id:project.id,action:'delete',id:row.id});toast('Milestone deleted');}));
   line.append(main,actions);box.append(line);

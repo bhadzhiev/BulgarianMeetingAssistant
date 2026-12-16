@@ -2,7 +2,7 @@
 :root{color-scheme:light dark;
 --sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',sans-serif;
 --warn:#d18a1c;--warn-soft:#fdf5e7;--warn-line:#f2deb6;--warn-ink:#8a5a0f;--warn-on:#3d2a06;
---red:#c2413a;
+--red:#b5362f;--private-note:#6b4a8a;--marker-check:#2f5f8a;
 --mark:#ffe58f;--shadow-color:#0f2a3008;--shadow-strong:#0f2a3024;--backdrop:#0b1b2066}
 @media (prefers-color-scheme:dark){:root{
 --mark:#6b5a12;--shadow-color:#0000}}
@@ -57,7 +57,7 @@ select:disabled{opacity:.55;cursor:default}#library{overflow:auto;flex:1;margin-
 .due-label{font-weight:600;color:var(--muted)}.due-label.overdue{color:var(--red)}.due-label.today{color:var(--warn-ink)}.due-label.soon{color:var(--green)}
 .tracked-source{padding:0;font-size:12px;text-align:left}
 .task-editor.done textarea{text-decoration:line-through;color:var(--muted)}.task-bottom .checkbox{display:inline-flex;align-items:center;gap:6px;margin:0 10px 0 0}
-.private-notes{border-left:3px solid #6b4a8a;padding-left:12px}.private-notes h3::after{content:' · private';font-weight:400;color:var(--muted);font-size:12px}
+.private-notes{border-left:3px solid var(--private-note);padding-left:12px}.private-notes h3::after{content:' · private';font-weight:400;color:var(--muted);font-size:12px}
 
 .segment.ai-corrected textarea{background:var(--accent-soft);border-left:2px solid var(--green)}
 .restore-original{padding:2px 7px;font-size:10px;font-weight:700;color:var(--green);border:1px solid var(--line);border-radius:10px}
@@ -109,7 +109,7 @@ select:disabled{opacity:.55;cursor:default}#library{overflow:auto;flex:1;margin-
 .marker-panel{margin-top:24px;border-top:1px solid var(--line);padding-top:18px;text-align:left}.marker-panel .hint{margin:8px 0 10px}
 .marker-bar{display:flex;gap:8px;flex-wrap:wrap}.marker-bar input{flex:1;min-width:180px}.marker-bar button{font-size:12px;padding:9px 13px;white-space:nowrap}
 .marker-list{display:flex;flex-direction:column;gap:4px}.marker-row{display:flex;align-items:center;gap:10px;font-size:12px;padding:6px 10px;border-radius:8px;background:var(--surface);border-left:3px solid var(--muted)}
-.marker-row.important{border-left-color:var(--warn)}.marker-row.decision{border-left-color:var(--green)}.marker-row.check{border-left-color:#2f5f8a}
+.marker-row.important{border-left-color:var(--warn)}.marker-row.decision{border-left-color:var(--green)}.marker-row.check{border-left-color:var(--marker-check)}
 .marker-time{font-variant-numeric:tabular-nums;color:var(--green);font-weight:600;padding:0;background:transparent;font-size:12px}.marker-kind{font-weight:600}.marker-note{color:var(--muted);flex:1;overflow-wrap:anywhere}.marker-row .quiet{margin-left:auto;padding:2px 6px}
 .detail-markers{margin:0 0 16px}.detail-markers h3{font-size:13px;margin:0 0 8px}
 .backup-list{margin:14px 0}.backup-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.backup-row strong{display:block;font-size:13px}
@@ -262,17 +262,17 @@ meter::-webkit-meter-optimum-value{background:var(--ok)}
 .brand-icon{background:var(--glow);font:800 22px var(--display);letter-spacing:-.5px;border-radius:14px;box-shadow:0 8px 24px -8px #14b8a6aa}
 .brand strong{font:800 21px var(--display);letter-spacing:-.3px}
 .brand small{display:block;margin-top:4px;color:var(--side-muted);font-size:9px;letter-spacing:1.1px;font-weight:600;line-height:1;white-space:nowrap}
-.sidebar .primary{background:var(--glow);color:#fff;box-shadow:0 10px 26px -12px #14b8a6}
+.sidebar .primary{background:var(--glow);color:var(--on-accent);box-shadow:0 10px 26px -12px #14b8a6}
 .sidebar .primary:hover:not(:disabled){filter:brightness(1.08);background:var(--glow)}
 .sidebar .tasks-link{justify-content:flex-start;margin-top:4px;padding:10px 14px;background:transparent;color:var(--side-muted);font-weight:600}
 .sidebar .tasks-link:hover:not(:disabled){background:var(--side-hover);color:var(--side-ink)}
-.sidebar .tasks-link.current{background:var(--side-active);color:var(--side-ink);box-shadow:inset 3px 0 0 #2dd4bf}
+.sidebar .tasks-link.current{background:var(--side-active);color:var(--side-ink);box-shadow:inset 3px 0 0 var(--green)}
 .sidebar .count-badge{margin-left:auto}
 .search-label{color:var(--side-muted)}
 .meeting-item{color:var(--side-ink)}
 .meeting-item small{color:var(--side-muted)}
 .meeting-item:hover{background:var(--side-hover)}
-.meeting-item.current{background:var(--side-active);box-shadow:inset 3px 0 0 #2dd4bf}
+.meeting-item.current{background:var(--side-active);box-shadow:inset 3px 0 0 var(--green)}
 .empty-library{color:var(--side-muted)}
 .sidebar footer{border-color:var(--side-line);color:var(--side-muted)}
 .sidebar footer button{color:var(--side-muted)}
@@ -294,7 +294,7 @@ meter::-webkit-meter-optimum-value{background:var(--ok)}
 .sidebar .primary{display:flex;align-items:center;justify-content:center;gap:8px}
 .sidebar .tasks-link{gap:11px}
 .sidebar .tasks-link .nav-icon{opacity:.8}
-.sidebar .tasks-link.current .nav-icon{color:#2dd4bf;opacity:1}
+.sidebar .tasks-link.current .nav-icon{color:var(--green);opacity:1}
 /* White text on fixed colour fills stays white in both themes. */
 .brand-icon,.speaker-badge:not(.empty):not(.new){color:#fff}
 #connection::first-letter{color:var(--ok)}
@@ -510,7 +510,7 @@ a.small-action{padding:7px 12px;font-size:12px}
 #bar-meter{width:90px;height:8px}
 .bar-warning{font-size:12px;font-weight:600;color:var(--danger-ink)}
 .recording-bar button.secondary,.bar-stop{height:34px;padding:0 14px;font-size:12px}
-.bar-stop{background:var(--red);color:#fff}
+.bar-stop{background:var(--red);color:var(--on-accent)}
 .bar-stop:hover:not(:disabled){filter:brightness(1.08)}
 @media(max-width:1000px){#bar-meter{display:none}}
 
@@ -1052,8 +1052,9 @@ button:has(.icon),a:has(.icon){display:inline-flex;align-items:center;gap:6px}
 
 /* Action feedback: a running action shows a spinner on its control and a bar at the top; a saved change shows a check mark. */
 #activity{position:fixed;top:0;left:0;right:0;height:3px;z-index:20;overflow:hidden;background:var(--accent-soft);pointer-events:none}
-#activity::before{content:'';position:absolute;top:0;bottom:0;width:30%;background:var(--green);animation:activity 1.1s ease-in-out infinite}
-@keyframes activity{from{left:-30%}to{left:100%}}
+#activity::before{content:'';position:absolute;top:0;bottom:0;left:0;width:30%;background:var(--green);animation:activity 1.1s ease-in-out infinite}
+/* A transform, not left: left laid the page out on every frame. */
+@keyframes activity{from{transform:translateX(-100%)}to{transform:translateX(334%)}}
 .is-busy{cursor:progress!important;opacity:.75}
 button.is-busy::after{content:'';display:inline-block;width:.8em;height:.8em;margin-left:.5em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -2086,7 +2087,7 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 
 /* Palette (approved 2026-11-19): green neutrals in light; slate with an emerald accent in dark. Four text levels: titles, content, people and notes, then dates and inactive marks. */
 :root{--text-strong:#0b120b;--text-2:#172016;--text-3:#40523e;--text-4:#55684f;--paper:#d7ddd2;--side-bg:#e6ebe0;--card:#eaf0e4;--modal:#eaf0e4;--field:#e4eade;--surface:#e4eade;--surface-2:#dce5d6;--ink:#172016;--muted:#40523e;--muted-2:#52664f;--placeholder:#52664f;--line:#bac9b4;--line-soft:#c7d3c1;--line-strong:#768a70;--green:#006d2c;--accent-strong:#005423;--accent-active:#005423;--accent-soft:#d4ebd5;--accent-soft-2:#c7e3ca;--selected:#c7e3ca;--light:#dcebd8;--on-accent:#fff;--focus:#006d2c40;--ok:#006d2c;--ok-soft:#d4ebd5;--ok-line:#9fc5a1;--side-card:#eaf0e4;--side-line:#bac9b4;--side-ink:#172016;--side-muted:#40523e;--side-hover:#dce5d6;--side-active:#c7e3ca;--control-line:#bac9b4;--control-hover:#dce5d6;--secondary-ink:#40523e;--glow:linear-gradient(#006d2c,#006d2c);--info:#205b8d;--danger-ink:#9c2020;--danger-soft:#f3dddd;--danger-line:#d9aaaa;--mono:'JetBrains Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;--display:'Space Mono',-apple-system,BlinkMacSystemFont,sans-serif}
-@media(prefers-color-scheme:dark){:root{--paper:#0d1117;--side-bg:#0d1117;--card:#161b22;--modal:#161b22;--field:#0f141b;--surface:#1a2029;--surface-2:#212833;--ink:#e5e7eb;--muted:#9ca3af;--muted-2:#71717a;--placeholder:#71717a;--line:#262d38;--line-soft:#1f2630;--line-strong:#52525b;--green:#10b981;--accent-strong:#34d399;--accent-active:#059669;--accent-soft:#0f2a23;--accent-soft-2:#12382d;--selected:#12382d;--light:#1f2630;--on-accent:#03140d;--focus:#10b98166;--ok:#34d399;--ok-soft:#0f2a23;--ok-line:#1f5d4a;--side-card:#161b22;--side-line:#1f2630;--side-ink:#e5e7eb;--side-muted:#9ca3af;--side-hover:#161b22;--side-active:#1a2029;--control-line:#2d3540;--control-hover:#1f2630;--secondary-ink:#d4d4d8;--glow:linear-gradient(#10b981,#059669);--info:#93c5fd;--danger-ink:#f87171;--danger-soft:#2a1518;--danger-line:#7f2a2e;--text-strong:#fff;--text-2:#d4d4d8;--text-3:#9ca3af;--text-4:#71717a}}
+@media(prefers-color-scheme:dark){:root{--paper:#0d1117;--side-bg:#0d1117;--card:#161b22;--modal:#161b22;--field:#0f141b;--surface:#1a2029;--surface-2:#212833;--ink:#e5e7eb;--muted:#9ca3af;--muted-2:#8b919c;--placeholder:#8b919c;--line:#262d38;--line-soft:#1f2630;--line-strong:#52525b;--green:#10b981;--accent-strong:#34d399;--accent-active:#059669;--accent-soft:#0f2a23;--accent-soft-2:#12382d;--selected:#12382d;--light:#1f2630;--on-accent:#03140d;--focus:#10b98166;--ok:#34d399;--ok-soft:#0f2a23;--ok-line:#1f5d4a;--side-card:#161b22;--side-line:#1f2630;--side-ink:#e5e7eb;--side-muted:#9ca3af;--side-hover:#161b22;--side-active:#1a2029;--control-line:#2d3540;--control-hover:#1f2630;--secondary-ink:#d4d4d8;--glow:linear-gradient(#10b981,#059669);--info:#93c5fd;--danger-ink:#f87171;--danger-soft:#2a1518;--danger-line:#7f2a2e;--text-strong:#fff;--text-2:#d4d4d8;--text-3:#9ca3af;--text-4:#8b919c;--private-note:#b69af5;--marker-check:#79afff}}
 .primary{box-shadow:none}
 /* New task in the header is the main action; New meeting in the sidebar is calmer. */
 .sidebar #new-meeting{background:var(--accent-soft);color:var(--green);border:1px solid color-mix(in srgb,var(--green) 40%,transparent);text-shadow:none}
@@ -2299,7 +2300,7 @@ main:has(#tasks:not([hidden])) .page-header>.heading .subheading{flex:1 1 180px;
 .task-tile .task-tile-facts .project-chip{--tone:currentColor;color:var(--project-light,var(--text-2))}
 @media(prefers-color-scheme:dark){.task-tile .task-tile-facts .project-chip{color:var(--project-dark,var(--text-2))}}
 /* The card avatar (2026-11-21): a ring and initials in the person's colour on a quiet tint of it, like the other badges. */
-.task-tile .tracked-owner .speaker-badge{color:color-mix(in srgb,var(--avatar,var(--muted)) 75%,var(--text-strong))!important;background:color-mix(in srgb,var(--avatar,var(--muted)) 22%,var(--card))!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--avatar,var(--muted)) 80%,var(--text-strong) 20%);font-weight:700}
+.task-tile .tracked-owner .speaker-badge{color:color-mix(in srgb,var(--avatar,var(--muted)) 65%,var(--text-strong))!important;background:color-mix(in srgb,var(--avatar,var(--muted)) 22%,var(--card))!important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--avatar,var(--muted)) 80%,var(--text-strong) 20%);font-weight:700}
 @media(prefers-color-scheme:dark){.task-tile .tracked-owner .speaker-badge{color:color-mix(in srgb,var(--avatar,var(--muted)) 45%,#fff)!important}}
 .task-tile .tracked-owner .speaker-badge.no-owner{color:var(--text-3)!important;background:var(--surface-2)!important;box-shadow:inset 0 0 0 1.5px var(--line-strong)}
 /* The round state control sits on the line of the dates, at the size of the other icons on the card. */
@@ -2547,3 +2548,17 @@ main:focus{outline:none}
 .change-list,.question-list{margin:8px 0;padding:0;list-style:none}.change-list li{padding:10px 0;border-bottom:1px solid var(--line)}.change-list p{margin:0 0 4px;overflow-wrap:anywhere}
 .question-list li{padding:4px 0}
 @media(max-width:760px){.daily-table,.daily-table tbody,.daily-table tr,.daily-table th,.daily-table td{display:block}.daily-table thead{display:none}.daily-table th:first-child{width:auto}.daily-table td{padding:2px 8px 8px}.daily-table td::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px}}
+
+.milestone-ready{margin:4px 0 0;color:var(--ok);font-weight:500}
+
+/* Reduced motion: the bar and the spinner stand still, so a running action keeps a visible sign (2026-12-16). */
+@media(prefers-reduced-motion:reduce){#activity::before{animation:none!important;width:100%}button.is-busy::after{animation:none!important}}
+
+/* Printing a page (2026-12-16): black on white in both themes, without the window, the tools and the fixed bars. */
+@media print{
+ :root:root{color-scheme:light;--paper:#fff;--card:#fff;--modal:#fff;--field:#fff;--surface:#fff;--surface-2:#f2f2f2;--light:#f2f2f2;--ink:#000;--text-strong:#000;--text-2:#000;--text-3:#333;--text-4:#444;--muted:#444;--muted-2:#444;--secondary-ink:#222;--line:#bbb;--line-soft:#ccc;--control-line:#bbb;--green:#005423;--ok:#005423;--ok-soft:#fff;--accent-soft:#fff;--info:#205b8d;--warn-ink:#8a5a0f;--warn-soft:#fff;--danger-ink:#9c2020;--danger-soft:#fff;--red:#9c2020}
+ .sidebar,.topbar,.skip-link,#activity,#activity-status,#toast,#jobs-panel,.recording-bar,.tabs,.detail-actions,.note-actions,.action-group,.row-menu,.card-action,.stamp-show,#playback,#attention,#processing-details,#job-progress,#calendar-status{display:none!important}
+ button:disabled{opacity:1}
+ body{background:#fff}main{margin:0!important;padding:0!important;max-width:none}.card,.entity-card{box-shadow:none!important}
+ tr,.note-item,.change-list li{break-inside:avoid}h2,h3,h4{break-after:avoid}
+}

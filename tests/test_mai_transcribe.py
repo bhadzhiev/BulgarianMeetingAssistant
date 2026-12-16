@@ -32,7 +32,16 @@ class MemoryKeyStore:
         MemoryKeyStore.saved = None
 
 
-_patches = [patch('app.mai_transcribe.KeyStore', MemoryKeyStore), patch.dict('os.environ', {'OPENROUTER_API_KEY': ''})]
+class OtherKeyStore(MemoryKeyStore):
+    """The keys of the other providers: kept apart, and never in the real Keychain."""
+    def __init__(self): self.value = None
+    def get(self): return copy.deepcopy(self.value)
+    def set(self, value): self.value = copy.deepcopy(value)
+    def delete(self): self.value = None
+
+
+_patches = [patch('app.mai_transcribe.KeyStore', MemoryKeyStore), patch('app.local_ai.KeyStore', OtherKeyStore),
+            patch('app.scribe.KeyStore', OtherKeyStore), patch.dict('os.environ', {'OPENROUTER_API_KEY': ''})]
 
 
 def setUpModule():

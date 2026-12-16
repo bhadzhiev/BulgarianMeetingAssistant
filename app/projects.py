@@ -1,4 +1,8 @@
-"""Projects (for example "DevOps" or "Client X") and series of recurring meetings inside a project."""
+"""Projects (for example "DevOps" or "Client X") and series of recurring meetings.
+
+A series belongs to one project, or to the team (2026-12-16): a team series has project_id None, because the people of
+a daily work in several projects. Its meetings keep the project they have, so the projects of their tasks do not change.
+"""
 from __future__ import annotations
 
 import json
@@ -96,7 +100,7 @@ class Projects(SafeJSON):
                     if 'daily_agenda' in entry:
                         from .daily import validate_agenda
                         validate_agenda(entry['daily_agenda'])
-                    if entry.get('project_id') not in {p['id'] for p in data['projects']}:raise ValueError('Series has no project')
+                    if 'project_id' not in entry or entry['project_id'] is not None and entry['project_id'] not in {p['id'] for p in data['projects']}:raise ValueError('Series has no project')
                     type_id=entry.get('type')
                     # Unknown legacy type names fall back to General on read/merge.
                     if type_id is not None and (not isinstance(type_id,str) or len(type_id)>128):raise ValueError('Invalid series type')
@@ -137,13 +141,11 @@ class Projects(SafeJSON):
         if spec is None:
             return None
         self.guard_write()
-        if project_id is None:
-            raise ValueError('Choose a project for the series')
         if not isinstance(spec, dict):
             raise ValueError('Invalid series')
         if 'id' in spec:
             series = self.get('series', spec['id'])
-            if not series or series['project_id'] != project_id:
+            if not series or series['project_id'] not in (None, project_id):
                 raise ValueError('This series does not belong to the project')
             return spec['id']
         name = _name(spec.get('name'))
@@ -155,7 +157,7 @@ class Projects(SafeJSON):
         return series['id']
 
     def _same_name(self, kind: str, name: str, project_id=None):
-        """The entry with this name, ignoring case. Series names are unique inside one project."""
+        """The entry with this name, ignoring case. Series names are unique inside one project, and among the team series."""
         return next((e for e in self.data[kind] if e['name'].casefold() == name.casefold()
                      and (kind == 'projects' or e['project_id'] == project_id)), None)
 
@@ -167,7 +169,7 @@ class Projects(SafeJSON):
         name = _name(name)
         other = self._same_name(kind, name, entry.get('project_id'))
         if other and other['id'] != entry_id:
-            raise ValueError(('A project' if kind == 'projects' else 'A series in this project') + ' already has this name')
+            raise ValueError(('A project' if kind == 'projects' else 'A team series' if entry['project_id'] is None else 'A series in this project') + ' already has this name')
         entry['name'] = name
 
     def set_series_type(self, series_id, kind) -> None:
@@ -177,6 +179,21 @@ class Projects(SafeJSON):
         if not series:
             raise ValueError('This series no longer exists. Reload and try again.')
         series['type'] = kind
+
+    def is_team_series(self, series_id) -> bool:
+        series = self.get('series', series_id)
+        return bool(series) and series['project_id'] is None
+
+    def set_team_series(self, series_id) -> None:
+        """Make a project series a team series. Its meetings, type and agenda stay."""
+        self.guard_write()
+        series = self.get('series', series_id)
+        if not series:
+            raise ValueError('This series no longer exists. Reload and try again.')
+        other = self._same_name('series', series['name'])
+        if other and other['id'] != series_id:
+            raise ValueError('A team series already has this name')
+        series['project_id'] = None
 
     def set_goal(self, project_id, goal) -> None:
         """The goal of a project: what the project exists to deliver. Empty or None clears it."""
@@ -317,8 +334,8 @@ class Projects(SafeJSON):
                     continue
                 project_id = None
                 if kind == 'series':
-                    project_id = mapping['projects'].get(entry.get('project_id'), entry.get('project_id'))
-                    if not self.get('projects', project_id):
+                    project_id = mapping['projects'].get(entry['project_id'], entry['project_id'])
+                    if project_id is not None and not self.get('projects', project_id):
                         continue
                 same = self._same_name(kind, name, project_id)
                 if same:

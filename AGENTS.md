@@ -17,7 +17,7 @@ backend into `/Applications/Atlanta.app`.
 ```sh
 .venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 164 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 165 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -101,6 +101,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - **Local-only networking:** the server binds localhost, checks origins, uses a random session
   credential. Do not add network listeners or telemetry.
 - Items keep stable IDs across edits; histories and evidence quotes are append-only.
+- A series belongs to one project or to the team (`project_id` is null, 2026-12-16). A meeting in a team series keeps its own
+  project, because tasks without a project take the project of their meeting.
 - Daily stand-ups group saved notes by participant for the review and use a series agenda (up to three topics). Only
   an explicit review applies a source-backed update to a selected open task across projects. Team's Needs me view
   reads daily reviews, open agreements and due task checks without sending new AI requests.

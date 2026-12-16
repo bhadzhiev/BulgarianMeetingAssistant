@@ -656,6 +656,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/daily/series':
                 from app.daily import create_series
                 result = create_series(service, body)
+            elif path == '/api/daily/series/meetings':
+                from app.daily import add_earlier
+                result = add_earlier(service, body)
             elif path == '/api/daily/agenda':
                 from app.daily import change_agenda
                 result = change_agenda(service, body)

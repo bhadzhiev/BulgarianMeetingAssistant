@@ -177,7 +177,7 @@ class Conversations:
                 m=s.library.get(entry['id'])
                 if m['id']==s.active or m['id'] in s.busy:raise ValueError('Wait until selected meetings finish recording or processing')
                 if entry.get('revision')!=scope_revision(m):raise WorkItemConflict('A meeting moved since selection. Refresh before applying.')
-                changes.append(dict(id=m['id'],project_id=project,series_id=series if series else (m.get('series_id') if project and project==m.get('project_id') else None)))
+                changes.append(dict(id=m['id'],project_id=project,series_id=series if series else (m.get('series_id') if project and project==m.get('project_id') or s.projects.is_team_series(m.get('series_id')) else None)))
             s.library.assign_scopes(changes)
             return dict(updated=len(changes))
 

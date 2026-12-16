@@ -1670,12 +1670,14 @@ class MeetingService:
 
     def change_scope(self, kind, entry_id, action, name=None, value=None):
         """Update project and series metadata or remove a project or series."""
-        if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore', 'lifecycle'} or action == 'type' and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore', 'lifecycle'} and kind != 'projects':
+        if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore', 'lifecycle', 'team'} or action in {'type', 'team'} and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore', 'lifecycle'} and kind != 'projects':
             raise ValueError('Invalid change')
         with self.lock, self.projects.lock:
             if action == 'type':
                 # Only new meetings use the new default; saved meetings keep their type.
                 self.projects.set_series_type(entry_id, self._meeting_type(name)[0])
+            elif action == 'team':
+                self.projects.set_team_series(entry_id)
             elif action == 'color':
                 self.projects.set_color(entry_id, value)
             elif action == 'goal':
@@ -1698,7 +1700,8 @@ class MeetingService:
                 removed = self.projects.delete(kind, entry_id)
                 for meeting in self.library.list():
                     if kind == 'projects' and meeting.get('project_id') == entry_id:
-                        self.library.update(meeting['id'], project_id=None, series_id=None)
+                        # A daily of the team stays in its series when a project goes away.
+                        self.library.update(meeting['id'], project_id=None, series_id=meeting['series_id'] if self.projects.is_team_series(meeting.get('series_id')) else None)
                     elif meeting.get('series_id') in removed:
                         self.library.update(meeting['id'], series_id=None)
             self.projects.save()
@@ -2286,12 +2289,17 @@ class MeetingService:
         with self.lock, self.projects.lock:
             series = self.projects.get('series', series_id) if series_id else None
             project = self.projects.get('projects', series['project_id'] if series else project_id)
-            if not project or series_id and not series:
+            team = bool(series) and series['project_id'] is None
+            if not (project or team) or series_id and not series:
                 raise ValueError('Choose a project or a series')
             meetings = [m for m in self.library.list() if (m.get('series_id') == series_id if series else m.get('project_id') == project['id'])]
             self._refresh_items()
             with self.items.lock:
-                registry = [item for item in self.item_list()['items'] if project['id'] in item['effective_project_ids']]
+                # A team series reads the work of every project that is not archived, and the work without a project.
+                archived = {p['id'] for p in self.projects.data['projects'] if p.get('archived')}
+                registry = [item for item in self.item_list()['items']
+                            if (not item['effective_project_ids'] or set(item['effective_project_ids']) - archived if team
+                                else project['id'] in item['effective_project_ids'])]
             existing_types={meeting_types.of(m)['id'] for m in meetings}
             requires_type=not series and meeting_type is None and len(existing_types)>1
             kind = (self._meeting_type(meeting_type)[0] if meeting_type is not None else
@@ -2299,9 +2307,9 @@ class MeetingService:
             kind = meeting_types.definition(kind, self.templates.get(kind))
             result = briefing.build(meetings, {m['id']: self._minutes(m['id']) for m in meetings}, registry,
                                     {m['id']: read_json(self.library.directory(m['id']) / 'markers.json', []) for m in meetings},
-                                    dt.date.today(), project['name'] + (' · ' + series['name'] if series else ''), kind, project_id=None if series else project['id'])
+                                    dt.date.today(), series['name'] + ' · team' if team else project['name'] + (' · ' + series['name'] if series else ''), kind, project_id=None if series else project['id'])
             from .followup import build as build_followup
-            result.update(project_id=project['id'],series_id=series_id,requires_type=requires_type)
+            result.update(project_id=project['id'] if project else None,series_id=series_id,requires_type=requires_type)
             result['followup']=build_followup(self,result,registry,meetings,{m['id']:self._minutes(m['id']) for m in meetings})
             if series and kind['id'] == 'daily' and self._series_type(series_id) == 'daily':
                 from .daily import before
@@ -2451,9 +2459,9 @@ class MeetingService:
                     project_id = mapping['projects'].get(meeting.get('project_id'), meeting.get('project_id'))
                     series_id = mapping['series'].get(meeting.get('series_id'), meeting.get('series_id'))
                     if not self.projects.get('projects', project_id):
-                        project_id = series_id = None
+                        project_id = None
                     series = self.projects.get('series', series_id)
-                    if not series or series['project_id'] != project_id:
+                    if not series or series['project_id'] not in (None, project_id):
                         series_id = None
                     if (project_id, series_id) != (meeting.get('project_id'), meeting.get('series_id')):
                         self.library.update(meeting_id, project_id=project_id, series_id=series_id)

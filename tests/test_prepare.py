@@ -102,8 +102,11 @@ class PrepareTests(unittest.TestCase):
         again = self.service.set_scope(meeting_id, {'name': 'devops'}, {'name': 'weekly'})
         self.assertEqual((again['project_id'], again['series_id']), (detail['project_id'], detail['series_id']))
         self.assertEqual(len(self.service.projects.data['projects']), 1)
-        with self.assertRaisesRegex(ValueError, 'Choose a project'):
-            self.service.set_scope(meeting_id, None, {'name': 'Weekly'})
+        # Without a project the name makes a team series (2026-12-16).
+        team = self.service.set_scope(meeting_id, None, {'name': 'Weekly'})
+        self.assertNotIn(team['series_id'], (None, detail['series_id']))
+        self.assertIsNone(self.service.projects.get('series', team['series_id'])['project_id'])
+        self.service.set_scope(meeting_id, {'id': detail['project_id']}, {'id': detail['series_id']})
         other = self.service.projects.ensure_project({'name': 'Client X'})
         with self.assertRaisesRegex(ValueError, 'does not belong'):
             self.service.set_scope(meeting_id, {'id': other}, {'id': detail['series_id']})
@@ -112,7 +115,7 @@ class PrepareTests(unittest.TestCase):
         self.service.change_scope('projects', detail['project_id'], 'delete')
         meeting = self.service.library.get(meeting_id)
         self.assertEqual((meeting['project_id'], meeting['series_id']), (None, None))
-        self.assertEqual(self.service.projects.data['series'], [])
+        self.assertEqual([s['id'] for s in self.service.projects.data['series']], [team['series_id']])
 
     def test_a_new_recording_can_start_in_a_series(self):
         project_id = self.service.projects.ensure_project({'name': 'DevOps'})

@@ -35,20 +35,49 @@ def validate_agenda(rows):
 
 def create_series(service, body):
     with service.lock, service.projects.lock:
-        project = service.projects.get('projects', body.get('project_id'))
-        if not project or project.get('archived'):
+        # Without a project it is a team series (2026-12-16): the people of a daily work in several projects.
+        project_id = body.get('project_id')
+        project = service.projects.get('projects', project_id)
+        if project_id is not None and (not project or project.get('archived')):
             raise ValueError('Choose an active project')
         name = body.get('name')
         if not isinstance(name, str):
             raise ValueError('Enter a daily series name')
         existing = next((row for row in service.projects.data['series']
-                         if row['project_id'] == project['id'] and row['name'].casefold() == name.strip().casefold()), None)
+                         if row['project_id'] == project_id and row['name'].casefold() == name.strip().casefold()), None)
         if existing and service._series_type(existing['id']) != 'daily':
             raise ValueError('A series with this name already has a different meeting type')
-        key = service.projects.ensure_series({'name': name}, project['id'])
+        key = service.projects.ensure_series({'name': name}, project_id)
         service.projects.set_series_type(key, 'daily')
         service.projects.save()
         return dict(series_id=key, projects=service.projects.data)
+
+
+def earlier(service):
+    """The saved dailies without a series, newest first: the person can add them to a team series."""
+    from .conversations import scope_revision
+    projects = {p['id']: p['name'] for p in service.projects.data['projects']}
+    rows = [m for m in service.library.list() if meeting_types.of(m)['id'] == 'daily' and not m.get('series_id')
+            and m['id'] != service.active and m['id'] not in service.busy]
+    return [dict(id=m['id'], title=m['title'], date=m.get('started_at') or m['created'], project=projects.get(m.get('project_id')),
+                 revision=scope_revision(m)) for m in sorted(rows, key=lambda m: m.get('started_at') or m['created'], reverse=True)]
+
+
+def add_earlier(service, body):
+    """Put chosen dailies into a team series. They keep their project, so no task changes its project."""
+    entries = body.get('meetings')
+    if (not isinstance(entries, list) or not 1 <= len(entries) <= 200 or any(not isinstance(e, dict) or not isinstance(e.get('id'), str) for e in entries)
+            or len({e['id'] for e in entries}) != len(entries)):
+        raise ValueError('Select 1 to 200 dailies')
+    with service.lock, service.projects.lock, service.library.lock:
+        series = service.projects.get('series', body.get('series_id'))
+        if not series or series['project_id'] is not None or service._series_type(series['id']) != 'daily':
+            raise ValueError('Choose a team daily series')
+        loose = {row['id']: row for row in earlier(service)}
+        if any(e['id'] not in loose or loose[e['id']]['revision'] != e.get('revision') for e in entries):
+            raise WorkItemConflict('A daily changed since you selected it. Reload and try again.')
+        service.library.assign_scopes([dict(id=e['id'], project_id=service.library.get(e['id']).get('project_id'), series_id=series['id']) for e in entries])
+        return dict(updated=len(entries))
 
 
 def agenda(series):
@@ -72,8 +101,8 @@ def change_agenda(service, body):
             if task_id is not None:
                 with service.items.lock:
                     task = service.items.items.get(task_id) if isinstance(task_id, str) else None
-                    if not eligible(task) or series['project_id'] not in service.effective_project_ids(task):
-                        raise ValueError('Choose an open task in this project')
+                    if not eligible(task) or series['project_id'] and series['project_id'] not in service.effective_project_ids(task):
+                        raise ValueError('Choose an open task' + (' in this project' if series['project_id'] else ''))
             updated = [*rows, dict(id=uuid.uuid4().hex[:12], text=text.strip(),
                                    created=dt.datetime.now(dt.timezone.utc).isoformat(), task_id=task_id)]
         elif action == 'remove':
@@ -140,7 +169,8 @@ def before(service, result, series, meetings, registry):
                                                source=dict(meeting_id=latest['id'], meeting_title=latest['title'],
                                                            meeting_date=latest.get('started_at') or latest['created'],
                                                            timestamp=event.get('evidence_timestamp'))))
-    return dict(topics=agenda(series), agenda_revision=digest(agenda(series)), groups=groups,
+    return dict(topics=agenda(series), agenda_revision=digest(agenda(series)), groups=groups, team=series['project_id'] is None,
+                earlier=earlier(service) if series['project_id'] is None else [],
                 latest_meeting=dict(id=latest['id'], title=latest['title']) if latest else None)
 
 

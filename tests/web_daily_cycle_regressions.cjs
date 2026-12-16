@@ -9,7 +9,7 @@ const tasks = require('../web/task-model.js');
 
 assert.match(html, /data-team-tab="attention">Needs me/);
 assert.match(html, /id="tab-daily"[^>]+>After the daily/);
-assert.match(app, /prepareScope=\{project:data\.project_id,series:result\.series_id,type:'daily'\}/);
+assert.match(app, /prepareScope=\{project:projectId\|\|'',series:result\.series_id,type:'daily'\}/);
 assert.match(app, /openManualTask\(meeting\.id,\{text:row\.text.*mention:row\.index,minutesRevision:meeting\.minutes_revision/);
 assert.match(app, /'update',\{task_id:task\.id,task_revision:task\.revision,changes\}/);
 assert.equal(tasks.inView({workflow_state:'waiting',follow_up_date:'2099-01-01'},'followup',{today:'2026-11-21'}),false);

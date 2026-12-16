@@ -537,7 +537,8 @@ To find meetings by this mark, open **Filters** in the Library and choose **Stat
 ### Projects, series and Prepare me
 
 Group meetings into **projects** (for example "DevOps" or "Client X") and recurring meetings into a
-**series** inside a project (for example "Weekly sync"). On a saved meeting, click **＋ Add to a project**
+**series** inside a project (for example "Weekly sync"), or into a **team series** without a project when its
+people work in several projects. On a saved meeting, click **＋ Add to a project**
 under the title; choose an existing project and series or type a new name. A new recording can start in
 a project and series from the **A new meeting** form. The sidebar filter shows the meetings of one project.
 Manage names in **Settings → Projects**; deleting a project or series never deletes meetings.

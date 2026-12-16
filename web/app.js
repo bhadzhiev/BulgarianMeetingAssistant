@@ -138,7 +138,7 @@ function renderAttention(busy){
  const head=el('div','attention-head');head.append(el('strong','',items.length?'Needs attention · '+items.length:'No outstanding flags'));
  if(!items.length){
   head.append(el('span','hint',d.minutes?'No automatic checks are flagged. Review AI statements against their source.':'Generate notes to collect decisions and tasks.'));
-  if(d.project_id){const next=actionBtn('secondary small-action','Prepare the next meeting',()=>openPrepare(d.project_id,d.series_id||''));head.append(next);}
+  if(d.project_id||isTeamSeries(d.series_id)){const next=actionBtn('secondary small-action','Prepare the next meeting',()=>openPrepare(d.project_id,d.series_id||''));head.append(next);}
  }
  box.append(head,...items);box.classList.toggle('done',!items.length);
 }
@@ -3182,10 +3182,14 @@ async function loadReviewQueue(){
   box.append(card);
  }
 }
-// Projects group meetings; a series groups the meetings that repeat inside a project.
+// Projects group meetings; a series groups the meetings that repeat, inside a project or for the team (2026-12-16).
 let lastProjects='', prepareScope={project:'',series:'',type:''}, prepareData=null;
 const projectList=()=>state?.projects?.projects||[];
 const seriesOf=projectId=>(state?.projects?.series||[]).filter(series=>series.project_id===projectId);
+const seriesById=id=>(state?.projects?.series||[]).find(series=>series.id===id);
+// A team series has no project: its people work in several projects, and each meeting keeps its own project.
+const isTeamSeries=id=>{const series=seriesById(id);return !!series&&!series.project_id;};
+const teamSeries=()=>(state?.projects?.series||[]).filter(series=>!series.project_id);
 // Meeting types: the purpose of a meeting adds sections to its notes and changes Prepare me.
 const typeList=()=>state?.meeting_types||[];
 const typeOf=id=>typeList().find(t=>t.id===id)||typeList()[0]||{id:'general',label:'General',description:'',task_title:'Tasks',export:'Meeting summary',sections:[]};
@@ -3218,24 +3222,28 @@ function typeSections(type,minutes) {
 const PROJECT_PALETTE=['#79afff','#79c995','#d9c56f','#d97bac','#b69af5','#e6a36b','#64c7ba','#d98282','#929d96'];
 function projectDot(project){const dot=el('span','project-dot');if(project?.color)dot.style.background=project.color;dot.title=project?.color?'Project color':'No project color';return dot;}
 function fillProjects(select,value,none,extra=[],{activeOnly=false}={}) { select.replaceChildren(option(none,''),...projectList().filter(p=>!activeOnly||!p.archived||p.id===value).map(p=>option(p.name+(p.archived?' · archived':''),p.id)),...extra); select.value=[...select.options].some(o=>o.value===value)?value:''; }
-function fillSeries(select,projectId,value,none,extra=[]) { select.replaceChildren(option(none,''),...seriesOf(projectId).map(s=>option(s.name,s.id)),...extra); select.value=[...select.options].some(o=>o.value===value)?value:''; select.disabled=!projectId&&!extra.length; }
+function fillSeries(select,projectId,value,none,extra=[]) { select.replaceChildren(option(none,''),...(projectId?seriesOf(projectId):[]).map(s=>option(s.name,s.id)),...teamSeries().map(s=>option(s.name+' · team',s.id)),...extra); select.value=[...select.options].some(o=>o.value===value)?value:''; select.disabled=select.options.length<2&&!projectId; }
 function syncProjects() {
  registerTypes();
  const signature=JSON.stringify(state.projects); if(signature===lastProjects) return; lastProjects=signature;
  fillProjects($('project-filter'),$('project-filter').value,'All projects',projectList().length?[option('No project','__none__')]:[]); $('project-filter').hidden=!projectList().length;
  fillProjects($('record-project'),$('record-project').value,'No project',[],{activeOnly:true}); fillSeries($('record-series'),$('record-project').value,$('record-series').value,'No series');
- $('record-prepare').disabled=!$('record-project').value;
+ syncRecordPrepare();
  if($('settings-dialog').open) renderProjectSettings();
  if(view==='detail'&&detail) renderScope(detail);
 }
 $('project-filter').onchange=()=>{lastLibrary='';renderLibrary();};
-$('record-project').onchange=()=>{fillSeries($('record-series'),$('record-project').value,'','No series');$('record-prepare').disabled=!$('record-project').value;$('record-type').value=seriesType('');renderRecordMore();};
+const syncRecordPrepare=()=>{$('record-prepare').disabled=!$('record-project').value&&!$('record-series').value;};
+// A team series stays when the project changes: it does not depend on the project.
+$('record-project').onchange=()=>{const team=isTeamSeries($('record-series').value)?$('record-series').value:'';fillSeries($('record-series'),$('record-project').value,team,'No series');syncRecordPrepare();if(!team)$('record-type').value=seriesType('');renderRecordMore();};
+// A daily goes to the team series by itself when there is one clear choice; the person can still choose No series.
+$('record-type').onchange=()=>{if($('record-type').value!=='daily'||$('record-project').value||$('record-series').value)return;const rows=teamSeries().filter(s=>s.type==='daily'),series=rows.find(s=>s.id===stored('daily-series'))||(rows.length===1?rows[0]:null);if(series){$('record-series').value=series.id;syncRecordPrepare();renderRecordMore();}};
 // A series brings its default type; the person can still choose another one for this meeting.
-$('record-series').onchange=()=>{$('record-type').value=seriesType($('record-series').value);renderRecordMore();};
+$('record-series').onchange=()=>{$('record-type').value=seriesType($('record-series').value);syncRecordPrepare();renderRecordMore();};
 $('record-prepare').onclick=()=>perform(()=>openPrepare($('record-project').value,$('record-series').value,$('record-type').value));
 function renderScope(d) {
- const box=$('detail-scope'), project=projectList().find(p=>p.id===d.project_id), series=seriesOf(d.project_id).find(s=>s.id===d.series_id); box.replaceChildren();
- const edit=el('button','quiet scope-chip'); if(project?.color)edit.append(projectDot(project)); if(project)edit.append(document.createTextNode('Project: '+project.name+(series?' · '+series.name:'')+' '),icon('edit'));else edit.append(document.createTextNode('＋ Add to a project')); edit.type='button'; edit.title='Project and series of this meeting'; edit.onclick=()=>openScopeDialog(d); box.append(edit);
+ const box=$('detail-scope'), project=projectList().find(p=>p.id===d.project_id), series=seriesById(d.series_id); box.replaceChildren();
+ const edit=el('button','quiet scope-chip'); if(project?.color)edit.append(projectDot(project)); if(project)edit.append(document.createTextNode('Project: '+project.name+(series?' · '+series.name:'')+' '),icon('edit'));else if(series)edit.append(document.createTextNode('Series: '+series.name+' '),icon('edit'));else edit.append(document.createTextNode('＋ Add to a project')); edit.type='button'; edit.title='Project and series of this meeting'; edit.onclick=()=>openScopeDialog(d); box.append(edit);
  const type=el('select','scope-chip scope-type'); type.setAttribute('aria-label','Meeting type'); type.title='Meeting type · changes the notes sections and Prepare me'; fillTypes(type,d.meeting_type||'general',d.meeting_template&&!typeList().some(t=>t.id===d.meeting_type)?[option(d.meeting_template.label+' · deleted template',d.meeting_type)]:[]);
  type.onchange=()=>perform(async()=>{
   const value=type.value,previous=d.meeting_type||'general',label=typeOf(value).label;
@@ -3254,24 +3262,24 @@ function renderScope(d) {
   } else undoToast('Meeting type: '+label,()=>perform(async()=>{await setType(previous);toast('Undone');}));});
  const typeLabel=el('label','scope-type-label','Type');typeLabel.append(type);box.append(typeLabel);
  const instructions=btn('quiet scope-chip','AI instructions');instructions.onclick=()=>{promptRequestedScope='meeting:'+d.id;openSettings('prompts');};$('detail-secondary-actions').replaceChildren(instructions);
- if(project){const prepare=actionBtn('quiet','Prepare the next meeting',()=>openPrepare(d.project_id,d.series_id||''));$('detail-secondary-actions').append(prepare);}
+ if(project||isTeamSeries(d.series_id)){const prepare=actionBtn('quiet','Prepare the next meeting',()=>openPrepare(d.project_id,d.series_id||''));$('detail-secondary-actions').append(prepare);}
 }
 function syncScopeSeries(value) {
  const project=$('scope-project').value; $('scope-project-name').hidden=project!=='__new__';
- fillSeries($('scope-series'),project==='__new__'?null:project,value,'No series',project?[option('New series…','__new__')]:[]);
- $('scope-series').disabled=!project; $('scope-series-name').hidden=$('scope-series').value!=='__new__';
+ fillSeries($('scope-series'),project==='__new__'?null:project,value,'No series',[option(project?'New series…':'New team series…','__new__')]);
+ $('scope-series-name').hidden=$('scope-series').value!=='__new__';
 }
 function openScopeDialog(d) {
  clearError(); fillProjects($('scope-project'),d.project_id,'No project',[option('New project…','__new__')]); syncScopeSeries(d.series_id);
  $('scope-project-name').value=''; $('scope-series-name').value=''; $('scope-dialog').showModal();
 }
-$('scope-project').onchange=()=>{syncScopeSeries('');if($('scope-project').value==='__new__')$('scope-project-name').focus();};
+$('scope-project').onchange=()=>{syncScopeSeries(isTeamSeries($('scope-series').value)?$('scope-series').value:'');if($('scope-project').value==='__new__')$('scope-project-name').focus();};
 $('scope-series').onchange=()=>{$('scope-series-name').hidden=$('scope-series').value!=='__new__';if(!$('scope-series-name').hidden)$('scope-series-name').focus();};
 $('scope-close').onclick=()=>$('scope-dialog').close();
 $('scope-form').onsubmit=event=>{event.preventDefault();return perform(async()=>{
  const projectValue=$('scope-project').value, seriesValue=$('scope-series').value;
  const project=!projectValue?null:projectValue==='__new__'?{name:$('scope-project-name').value}:{id:projectValue};
- const series=!projectValue||!seriesValue?null:seriesValue==='__new__'?{name:$('scope-series-name').value}:{id:seriesValue};
+ const series=!seriesValue?null:seriesValue==='__new__'?{name:$('scope-series-name').value}:{id:seriesValue};
  detail=await api('/api/meetings/'+selected+'/scope',{project,series}); lastFingerprint=JSON.stringify(detail);
  state=await api('/api/state'); $('scope-dialog').close(); renderState(); renderDetail(); lastLibrary=''; renderLibrary(); toast('Saved');});};
 // Settings → Meeting types: the built-in types, read-only, and your own templates.
@@ -3302,6 +3310,11 @@ $('template-form').onsubmit=event=>{event.preventDefault();return perform(async(
  catch(e){showError($('template-error'),e.message);}});};
 $('template-delete').onclick=()=>perform(async()=>{if(!templateEditing||!(await ask('Delete the template "'+templateEditing.label+'"?\n\nSaved meetings keep their notes and their copy of the template. Series that use it become General.',{ok:'Delete',danger:true})))return;
  const result=await api('/api/templates/delete',{id:templateEditing.id,revision:templateEditing.revision});state.meeting_types=result.meeting_types;state.projects=result.projects;lastProjects='';registerTypes();syncProjects();renderTypeSettings();$('template-dialog').close();toast('Template deleted');});
+// The meetings, the type and the agenda stay; only the link between the series and the project goes away.
+async function makeTeamSeries(series,done){
+ if(!(await ask('Make "'+series.name+'" a team series?\n\nIt then belongs to no project, for people who work in several projects. Its meetings and tasks do not change.',{ok:'Make team series'})))return;
+ state.projects=(await api('/api/projects/change',{kind:'series',id:series.id,action:'team'})).projects;lastProjects='';syncProjects();toast('"'+series.name+'" is a team series');await done();
+}
 function renderProjectSettings() {
  const list=$('project-list'); list.replaceChildren();
  if(!projectList().length) list.append(emptyNote('No projects yet. Choose ＋ New project.'));
@@ -3309,7 +3322,8 @@ function renderProjectSettings() {
   line.append(el(kind==='projects'?'strong':'span','',entry.name),rename,remove);
   const change=async body=>{state.projects=(await api('/api/projects/change',Object.assign({kind,id:entry.id},body))).projects;lastProjects='';syncProjects();renderProjectSettings();};
   if(kind==='series'){const type=el('select');type.setAttribute('aria-label','Default meeting type of '+entry.name);type.title='New meetings of this series start with this type';fillTypes(type,entry.type||'general');
-   type.onchange=()=>perform(async()=>{const previous=entry.type||'general';await change({action:'type',name:type.value});undoToast('New meetings of "'+entry.name+'" start as '+typeOf(type.value).label,()=>perform(async()=>{await change({action:'type',name:previous});toast('Undone');}));});line.insertBefore(type,rename);}
+   type.onchange=()=>perform(async()=>{const previous=entry.type||'general';await change({action:'type',name:type.value});undoToast('New meetings of "'+entry.name+'" start as '+typeOf(type.value).label,()=>perform(async()=>{await change({action:'type',name:previous});toast('Undone');}));});line.insertBefore(type,rename);
+   if(entry.project_id){const team=btn('quiet','Make team series',()=>perform(()=>makeTeamSeries(entry,renderProjectSettings)));team.title='The series no longer belongs to one project';line.insertBefore(team,rename);}}
   if(kind==='projects'){const color=el('input');color.type='color';color.className='project-color';color.value=entry.color||PROJECT_PALETTE[0];color.setAttribute('aria-label','Color of '+entry.name);color.title='Project color, shown on cards and headings';color.onchange=()=>perform(async()=>{const previous=entry.color||PROJECT_PALETTE[0];await change({action:'color',value:color.value});undoToast('Color of "'+entry.name+'" saved',()=>perform(async()=>{await change({action:'color',value:previous});toast('Undone');}));});line.insertBefore(color,rename);}
   rename.onclick=()=>perform(async()=>{const name=await ask('New name',{value:entry.name,ok:'Rename'});if(name?.trim()&&name.trim()!==entry.name)await change({action:'rename',name});});
   remove.onclick=()=>perform(async()=>{if(await ask('Delete "'+entry.name+'"'+(kind==='projects'?' and its series':'')+'?\n\nMeetings stay; they only leave this group.',{ok:'Delete',danger:true}))await change({action:'delete'});});
@@ -3321,6 +3335,7 @@ function renderProjectSettings() {
    const buttons=el('div','action-group');buttons.append(save,cancel);block.replaceChildren(area,buttons);area.focus();};
   block.append(text,edit);return block;};
  for(const project of projectList()) { const box=el('div','project-entry'); box.append(row('projects',project),goalBlock(project),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
+ if(teamSeries().length){const box=el('div','project-entry team-series');box.append(el('strong','','Team series'),el('p','hint','Recurring meetings of people who work in several projects.'),...teamSeries().map(series=>row('series',series)));list.append(box);}
 }
 function sourceListen(source){return source?.meeting_id&&source.timestamp?listenButton(source.meeting_id,source.start??stampSeconds(source.timestamp),{label:'',until:source.end,className:'chip-listen'}):'';}
 function sourceChip(source) {
@@ -3335,15 +3350,16 @@ function latestMeetingProject(){
 }
 async function openPrepare(projectId,seriesId,kind) {
  if(!(await leaveEdits())) return; dirtyTranscript=dirtyNotes=false; selected=null; show('prepare');
- prepareScope={project:projectId||prepareScope.project||latestMeetingProject(),series:projectId?seriesId||'':prepareScope.series,type:kind||''};
+ const wanted=seriesId||(projectId?'':prepareScope.series);
+ prepareScope=isTeamSeries(wanted)?{project:'',series:wanted,type:kind||''}:{project:projectId||prepareScope.project||latestMeetingProject(),series:projectId?seriesId||'':prepareScope.series,type:kind||''};
  renderLibrary(); await loadPrepare();
 }
 async function loadPrepare() {
  const request=readers.start('prepare');syncRoute(true);
- fillProjects($('prepare-project'),prepareScope.project,'Choose a project'); fillSeries($('prepare-series'),prepareScope.project,prepareScope.series,'All meetings of the project');
- $('prepare-empty').hidden=!!projectList().length; $('prepare-content').hidden=true;$('daily-before').hidden=true;
+ fillProjects($('prepare-project'),prepareScope.project,isTeamSeries(prepareScope.series)?'All projects':'Choose a project'); fillSeries($('prepare-series'),prepareScope.project,prepareScope.series,prepareScope.project?'All meetings of the project':'Choose a series');
+ $('prepare-empty').hidden=!!projectList().length||!!teamSeries().length; $('prepare-content').hidden=true;$('daily-before').hidden=true;
  $('prepare-title').textContent=prepareScope.type==='daily'?'Before the daily':'Prepare me';
- if(!prepareScope.project){$('prepare-summary').textContent='Choose a project or a series.';return;}
+ if(!prepareScope.project&&!prepareScope.series){$('prepare-summary').textContent='Choose a project or a series.';if(prepareScope.type==='daily'){$('daily-before').hidden=false;renderDailyBefore({project_id:null});}return;}
  const query=prepareScope.series?{series:prepareScope.series}:{project:prepareScope.project};if(prepareScope.type)query.type=prepareScope.type;
  // The tasks of Prepare me use the My Work card, so they need the full work items.
  const [fresh,items]=await Promise.all([api('/api/prepare?'+new URLSearchParams(query)),api('/api/items?light=1')]);if(!readers.current(request)||view!=='prepare')return;prepareData=fresh;itemsData=items;
@@ -3352,15 +3368,15 @@ async function loadPrepare() {
  renderPrepare(prepareData);
 }
 $('prepare-project').onchange=()=>{prepareScope={project:$('prepare-project').value,series:'',type:prepareScope.type==='daily'?'daily':''};perform(loadPrepare);};
-$('prepare-series').onchange=()=>{prepareScope.series=$('prepare-series').value;prepareScope.type='';perform(loadPrepare);};
+$('prepare-series').onchange=()=>{prepareScope.series=$('prepare-series').value;if(isTeamSeries(prepareScope.series))prepareScope.project='';prepareScope.type='';perform(loadPrepare);};
 $('open-prepare').onclick=()=>perform(()=>openPrepare());
 $('prepare-next-meeting').onclick=()=>{prepareScope.type=$('prepare-type').value||prepareData?.meeting_type||'';$('new-meeting').click();};
 $('copy-agenda').onclick=()=>perform(async()=>{await navigator.clipboard.writeText(prepareData.markdown);toast('Agenda copied · paste it into the invitation or a chat');});
 // The daily's context is shared by preparation and the saved meeting review.
 function dailyOpen(project='',series=''){
  const saved=(state.projects?.series||[]).find(row=>row.id===stored('daily-series')&&row.type==='daily'&&!projectList().find(p=>p.id===row.project_id)?.archived);
- if(!project&&saved){project=saved.project_id;series=saved.id;}
- if(!project){const first=(state.projects?.series||[]).find(row=>row.type==='daily'&&projectList().some(p=>p.id===row.project_id&&!p.archived));if(first){project=first.project_id;series=first.id;}}
+ if(!project&&!series&&saved){project=saved.project_id;series=saved.id;}
+ if(!project&&!series){const first=teamSeries().find(row=>row.type==='daily')||(state.projects?.series||[]).find(row=>row.type==='daily'&&projectList().some(p=>p.id===row.project_id&&!p.archived));if(first){project=first.project_id;series=first.id;}}
  return openPrepare(project,series,'daily');
 }
 async function openDailyReview(id){
@@ -3376,17 +3392,30 @@ function dailyTopicRows(topics,remove,after=false,busy=false){
  }
  return list;
 }
+// Saved dailies without a series: the person chooses which ones belong to the team series. They keep their project.
+function earlierDailies(seriesId,rows){
+ const card=el('details','card daily-panel earlier-dailies'),list=el('ul','daily-rows'),chosen=new Set(rows.map(row=>row.id));
+ const add=actionBtn('primary small-action','',async()=>{
+  const result=await api('/api/daily/series/meetings',{series_id:seriesId,meetings:rows.filter(row=>chosen.has(row.id)).map(({id,revision})=>({id,revision}))});
+  state=await api('/api/state');renderState();lastLibrary='';renderLibrary();toast(AtlantaUX.count(result.updated,'daily','dailies')+' added to the series');if(view==='prepare'&&prepareScope.series===seriesId)await loadPrepare();});
+ const sync=()=>{add.textContent='Add '+AtlantaUX.count(chosen.size,'daily','dailies');add.disabled=!chosen.size;};
+ for(const row of rows){const line=el('li','daily-row'),label=el('label','checkbox'),box=el('input');box.type='checkbox';box.checked=true;box.onchange=()=>{box.checked?chosen.add(row.id):chosen.delete(row.id);sync();};
+  label.append(box,el('span','',' '+withDate(row.title,row.date)+(row.project?' · '+row.project:'')));line.append(label);list.append(line);}
+ sync();card.append(el('summary','',AtlantaUX.count(rows.length,'earlier daily','earlier dailies')+' without a series'),el('p','hint','Choose the dailies of this team. They keep their project, notes and tasks.'),list,add);return card;
+}
 function renderDailyBefore(data){
  const box=$('daily-before');box.replaceChildren();
  if(!data.daily){
-  const card=el('section','card'),button=actionBtn('secondary','Create daily series…',async()=>{
+  const create=async projectId=>{
    const name=await ask('Name this recurring daily',{value:'Daily stand-up',ok:'Create series'});
    if(!name?.trim())return;
-   const result=await api('/api/daily/series',{project_id:data.project_id,name:name.trim()});
+   const result=await api('/api/daily/series',{project_id:projectId,name:name.trim()});
    state.projects=result.projects;lastProjects='';syncProjects();
-   prepareScope={project:data.project_id,series:result.series_id,type:'daily'};await loadPrepare();
-  });
-  card.append(el('p','','Choose a daily series to carry agenda topics between meetings.'),button);box.append(card);return;
+   prepareScope={project:projectId||'',series:result.series_id,type:'daily'};await loadPrepare();
+  };
+  const card=el('section','card'),buttons=el('div','action-group');buttons.append(actionBtn('primary','Create team series…',()=>create(null)));
+  if(data.project_id)buttons.append(actionBtn('secondary','Create series for this project…',()=>create(data.project_id)));
+  card.append(el('p','','A daily series carries agenda topics between meetings. Choose a team series when people work in several projects.'),buttons);box.append(card);return;
  }
  const daily=data.daily;store('daily-series',data.series_id);
  async function change(action,fields){
@@ -3404,7 +3433,10 @@ function renderDailyBefore(data){
  head.append(addTopic,start);card.append(head);
  if(daily.topics.length)card.append(dailyTopicRows(daily.topics,id=>change('remove',{id})));
  if(daily.latest_meeting)card.append(actionBtn('quiet small-action','Review the last daily',()=>openDailyReview(daily.latest_meeting.id)));
+ const own=seriesById(data.series_id);
+ if(!daily.team&&own)card.append(actionBtn('quiet small-action','Make team series…',()=>makeTeamSeries(own,()=>openPrepare('',own.id,'daily'))));
  box.append(card);
+ if(daily.earlier?.length)box.append(earlierDailies(data.series_id,daily.earlier));
  for(const [key,title] of [['decisions','Decisions needed'],['blockers','Blockers and waiting'],['checks','Checks due'],['changed','Changes since the last daily']]){
   const rows=daily.groups[key]||[];if(!rows.length)continue;
   const group=el('section','card daily-panel'),list=el('ul','daily-rows');
@@ -5315,7 +5347,7 @@ function meetingCard(m,{variant='list',participants=null,select=null,onChange=nu
  const picker=el('details','project-pick'),summary=el('summary','add-project','＋ Add project'),pick=el('select'),save=el('button','primary small-action','Save'),cancel=el('button','secondary small-action','Cancel');
  compactAction(summary,'plus');summary.hidden=!!projects.length;pick.setAttribute('aria-label','Project for '+m.title);fillProjects(pick,ids[0]||'','No project');save.type=cancel.type='button';
  cancel.onclick=()=>{picker.open=false;};
- save.onclick=()=>perform(async()=>{await api('/api/meetings/'+m.id+'/scope',{project:pick.value?{id:pick.value}:null,series:pick.value&&pick.value===m.project_id&&m.series_id?{id:m.series_id}:null});picker.open=false;state=await api('/api/state');renderState();lastTasks='';toast(pick.value?'Meeting moved to '+(projectList().find(p=>p.id===pick.value)?.name||'the project'):'Meeting removed from its project');if(onChange)await onChange();});
+ save.onclick=()=>perform(async()=>{await api('/api/meetings/'+m.id+'/scope',{project:pick.value?{id:pick.value}:null,series:m.series_id&&(pick.value&&pick.value===m.project_id||isTeamSeries(m.series_id))?{id:m.series_id}:null});picker.open=false;state=await api('/api/state');renderState();lastTasks='';toast(pick.value?'Meeting moved to '+(projectList().find(p=>p.id===pick.value)?.name||'the project'):'Meeting removed from its project');if(onChange)await onChange();});
  const pickBody=el('div','project-pick-body');pickBody.append(pick,save,cancel);picker.append(summary,pickBody);chips.append(picker);
  const change=btn('quiet',projects.length?'Change project…':'Add to a project…',()=>{picker.open=true;pick.focus();});
  // Done is the person's own mark that they finished with a meeting; processing never sets or clears it (2026-11-14).
@@ -6294,7 +6326,7 @@ function applyCaptureSetup(draft,automatic){
  for(const [id,value] of [['record-project',draft.project_id],['record-series',draft.series_id],['record-type',draft.meeting_type]])if(value)captureMissing[id]=value;
  if(!automatic||!captureEdited.has('microphone'))captureWantedMic=draft.microphone_name;
  if(!automatic||!captureEdited.has('mode')){const mode=document.querySelector('input[name=mode][value="'+(draft.mode==='online'?'online':'in_person')+'"]');mode.checked=true;}
- assign('transcription-timing',draft.transcription_timing);captureWantedFallback=draft.fallback_microphone;assign('fallback-microphone',draft.fallback_microphone);$('record-prepare').disabled=!$('record-project').value;
+ assign('transcription-timing',draft.transcription_timing);captureWantedFallback=draft.fallback_microphone;assign('fallback-microphone',draft.fallback_microphone);syncRecordPrepare();
  renderRecordMore();renderReadiness();renderCaptureSetup();
 }
 function renderCaptureSetup(){
@@ -6302,7 +6334,7 @@ function renderCaptureSetup(){
  if(!captureInitialized){captureInitialized=true;if(saved?.data){applyCaptureSetup(recordingSetupDraft(),true);return;}}
  const errors=[];
  for(const [id,value] of Object.entries(captureMissing)){
-  const available=id==='record-project'?projectList().some(p=>p.id===value):id==='record-series'?seriesOf($('record-project').value).some(p=>p.id===value):typeList().some(p=>p.id===value);
+  const available=id==='record-project'?projectList().some(p=>p.id===value):id==='record-series'?isTeamSeries(value)||seriesOf($('record-project').value).some(p=>p.id===value):typeList().some(p=>p.id===value);
   if(!available){if(![...$(id).options].some(o=>o.value===value))$(id).append(option('Unavailable · choose another',value));$(id).value=value;errors.push(id==='record-project'?'Choose a project; the previous one is unavailable.':id==='record-series'?'Choose a series; the previous one is unavailable in this project.':'Choose a meeting type; the previous one is unavailable.');}
  }
  if(captureWantedMic){const matches=state.devices.filter(d=>d.name===captureWantedMic);if(matches.length===1)$('microphone').value=String(matches[0].id);else{if(![...$('microphone').options].some(o=>o.value==='__missing__'))$('microphone').append(option('Choose microphone · '+captureWantedMic,'__missing__'));$('microphone').value='__missing__';errors.push('Choose the microphone; the previous device is unavailable or ambiguous.');}}
@@ -6479,7 +6511,7 @@ function renderFollowup(data){
  if(!box.children.length)box.append(emptyNote('No commitments or confirmed blockers yet. Review a meeting or link work to this project.'));
  for(const error of follow.check_errors||[])box.append(el('p','notice warning',error));
 }
-$('followup-check').onclick=()=>perform(async()=>{const button=$('followup-check');button.disabled=true;try{const data=await api('/api/followup/check',{project_id:prepareScope.project,series_id:prepareScope.series||null,meeting_type:prepareData.meeting_type});if(view==='prepare'&&prepareScope.project===data.project_id){prepareData=data;renderPrepare(data);}}finally{button.disabled=false;}});
+$('followup-check').onclick=()=>perform(async()=>{const button=$('followup-check');button.disabled=true;try{const data=await api('/api/followup/check',{project_id:prepareScope.project,series_id:prepareScope.series||null,meeting_type:prepareData.meeting_type});if(view==='prepare'&&prepareScope.project===(data.project_id||'')&&prepareScope.series===(data.series_id||'')){prepareData=data;renderPrepare(data);}}finally{button.disabled=false;}});
 
 let typePromptCatalog=null,typePromptSelected=null,typePromptOriginal='',typePromptSequence=0;
 function typePromptDirty(){return typePromptSelected!==null&&$('type-prompt-text').value!==typePromptOriginal;}

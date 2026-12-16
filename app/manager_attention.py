@@ -25,7 +25,7 @@ def build(service, person_id):
             label = active[project] if project else meeting['title']
             if meeting['id'] == service.active or meeting['id'] in service.busy:
                 continue
-            if project:
+            if key:
                 latest.setdefault(key, dict(project_id=project, series_id=meeting.get('series_id'), id=meeting['id'], title=meeting['title']))
             directory = service.library.directory(meeting['id'])
             saved = read_receipts(directory)
@@ -51,9 +51,9 @@ def build(service, person_id):
                     if row['key'] not in resolved and (not question or question['status'] == 'open' and not question.get('dismissed')):
                         groups['decisions'].append(dict(text=row['text'], meeting_id=meeting['id'], project=label,
                                                         timestamp=row['timestamp'], reason='Raised for a decision at a daily'))
-        series = [dict(id=row['id'], project_id=row['project_id'], name=row['name'], project=active[row['project_id']],
+        series = [dict(id=row['id'], project_id=row['project_id'], name=row['name'], project='Team' if row['project_id'] is None else active[row['project_id']],
                        latest=latest.get(row['id'])) for row in service.projects.data['series']
-                  if row['project_id'] in active and service._series_type(row['id']) == 'daily']
+                  if (row['project_id'] is None or row['project_id'] in active) and service._series_type(row['id']) == 'daily']
         for member in service.people.list():
             if not in_team(member):
                 continue

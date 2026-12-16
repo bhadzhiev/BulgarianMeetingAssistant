@@ -137,7 +137,8 @@ Select up to 200 meetings and move them to a project together. Scope revisions
 prevent overwriting a newer project assignment; active meetings cannot be moved.
 The app journals the scope update so an interrupted batch completes on restart.
 Explicit WorkItem project assignments are preserved. A series is retained only
-when its parent project stays the same, unless a new series is selected.
+when its parent project stays the same, unless a new series is selected. A meeting
+always keeps its team series.
 
 From a saved transcript choose **Attach excerpt to project** and select speaker
 turns or a time range. Ranges include complete overlapping transcript segments,
@@ -231,10 +232,16 @@ assign an owner/deadline, or publish anything to GitHub. A changed source requir
 
 ### Before and after the daily
 
-Open **Team → Needs me → Before the daily**. Select a project and a daily
-stand-up series, or create one there. The view shows changes since the last
+Open **Team → Needs me → Before the daily**. Select a daily stand-up series, or create
+one there. A **team series** belongs to no project (2026-12-16): use it when the people of the
+daily work in several projects. **Make team series…** changes a series of one project into a
+team series; its meetings, agenda and tasks stay. A team series lists the **earlier dailies without a
+series**: choose the dailies of this team and add them in one step. They keep their project, so no
+task changes its project. The checks of a team series read the tasks of all projects that are not
+archived. On **New meeting**, the Daily stand-up type selects the team series when there is one clear
+choice. The view shows changes since the last
 daily, decisions, blockers and checks. Add up to three topics to its agenda.
-**Start next daily** opens recording setup with that project, series and
+**Start next daily** opens recording setup with that project (if any), series and
 meeting type. Topics stay on the series until you remove them or mark them
 discussed in a meeting. A topic added after a meeting started belongs to a
 later agenda.

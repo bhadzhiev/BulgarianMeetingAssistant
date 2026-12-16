@@ -37,19 +37,23 @@ def statements(minutes: dict) -> list[dict]:
             text = _text(field, mention).strip()
             if text:
                 rows.append(dict(field=field, index=index, text=text,
-                                 stamp=mention.get('evidence_timestamp') if isinstance(mention, dict) else None))
+                                 stamp=mention.get('evidence_timestamp') if isinstance(mention, dict) else None,
+                                 moments=list(mention.get('evidence_timestamps') or []) if isinstance(mention, dict) else []))
     return rows
 
 
-def support(text: str, segments: list, stamp: str | None) -> float | None:
-    """The share of the statement's word stems said at its moment. None when the moment is not a segment."""
+def support(text: str, segments: list, stamp: str | None, moments: list | tuple = ()) -> float | None:
+    """The share of the statement's word stems said at its moments. None when the main moment is not a segment.
+
+    A summary paragraph is supported by all its moments together (evidence_timestamps, 2026-12-16)."""
     span = quote_span(segments, stamp) if stamp else None
     if not span:
         return None
     stems = _stems(text)
     if not stems:
         return 1.0
-    said = _stems(' '.join(_segment_text(s) for s in segments[span[0]:span[1]]))
+    spans = [span, *(other for other in (quote_span(segments, m) for m in moments) if other)]
+    said = _stems(' '.join(_segment_text(s) for start, end in spans for s in segments[start:end]))
     return len(stems & said) / len(stems)
 
 
@@ -73,10 +77,11 @@ def evaluate(minutes: dict, segments: list) -> dict:
         if not span:
             details['unknown_moment'].append(dict(ref=ref, stamp=row['stamp'], text=row['text']))
             continue
-        share = support(row['text'], segments, row['stamp'])
+        share = support(row['text'], segments, row['stamp'], row['moments'])
         if share is not None and share < WEAK_SUPPORT:
             details['weak_support'].append(dict(ref=ref, stamp=row['stamp'], support=round(share, 2), text=row['text']))
-        if (segments[span[0]].get('start') or 0) - first <= FIRST_SECONDS and row['field'] != 'tasks':
+        # A paragraph with later moments does not use the start as its only source.
+        if (segments[span[0]].get('start') or 0) - first <= FIRST_SECONDS and row['field'] != 'tasks' and not row['moments']:
             details['first_moment'].append(dict(ref=ref, stamp=row['stamp'], text=row['text']))
         if row['field'] == 'decisions':
             # The limit often comes in the same exchange ("yes, only that one of them differs").

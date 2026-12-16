@@ -1126,12 +1126,19 @@ function sourceBlock(stamp,{panels=null}={}) {
  const box=el('div','note-source');
  if(!stamp) { box.append(el('span','no-source','No source moment')); return box; }
  const segment=segmentAt(stamp);
- if(detail.files.includes('recording.wav')){
-  // Play only the cited segment and stay in the notes.
-  box.append(listenButton(detail.id,segment?segment.start:stampSeconds(stamp),{label:stamp,until:segment?.end,className:'quiet stamp',title:'Play this moment'}));
- }else{const show=btn('quiet stamp',stamp);show.title='Show this moment in the transcript';show.onclick=()=>showMoment(stamp);box.append(show);}
+ box.append(momentButton(stamp,segment));
  if(segment) { const quote=el('button','quote',(segment.speaker?segment.speaker+': ':'')+'“'+segment.text+'”'); quote.type='button'; quote.title='Show in the transcript'; quote.onclick=()=>showMoment(stamp);if(panels){box.append(cardDisclosure('Source quotation','quote',[quote],panels));return box;}const evidence=el('details','source-quote'),summary=el('summary','detail-control');summary.title='Source quotation';summary.setAttribute('aria-label','Source quotation');summary.append(icon('quote'),el('span','sr-only','Source quotation'));evidence.append(summary,quote);box.append(evidence); }
  return box;
+}
+function momentButton(stamp,segment=segmentAt(stamp)) {
+ // Play only the cited segment and stay in the notes.
+ if(detail.files.includes('recording.wav'))return listenButton(detail.id,segment?segment.start:stampSeconds(stamp),{label:stamp,until:segment?.end,className:'quiet stamp',title:'Play this moment'});
+ const show=btn('quiet stamp',stamp);show.title='Show this moment in the transcript';show.onclick=()=>showMoment(stamp);return show;
+}
+// A summary paragraph joins facts said at different moments: each one links to where it was said (2026-12-16).
+function moreMoments(item) {
+ const more=item.evidence_timestamps||[];if(!more.length)return '';
+ const box=el('div','note-moments');box.append(el('span','hint','Also at'),...more.map(stamp=>momentButton(stamp)));return box;
 }
 let notesBase=null;
 const NOTE_FIELDS=['summary','decisions','updates','next_steps','needs_decision','tasks','open_questions','observations','discussion'];
@@ -1177,7 +1184,7 @@ function noteSection(minutes,field,title,busy,hint) {
   if(!items.length) section.hidden=true;
   else { const list=el('ul','note-list');const entries=field==='decisions'?AtlantaTasks.meetingGroups(items).map(({task,index,mentions})=>({item:task,index,mentions})):items.map((item,index)=>({item,index,mentions:[item]})); entries.forEach(({item,index,mentions})=>{ const li=el('li','note-item'+(item.review==='verified'?' verified':'')), meta=el('div','note-meta'), decision=field==='decisions'&&state.settings?.meeting_task_ai&&detail.items?.[item.item_id];
    if(decision) meta.append(decisionBadge(decision));
-   const noteText=linkedText(el('p','note-text'),decision?.text||item.text),actions=decision?editDeleteButtons(decision,noteText):noteButtons(items,index,noteText,busy,title);for(const action of actions){action.disabled=busy;for(const inner of action.querySelectorAll?.('button')||[])inner.disabled=busy||inner.disabled;}meta.append(decision?'':reviewBadge(item,busy),mentions.length===1?sourceBlock(item.evidence_timestamp):'',...actions);
+   const noteText=linkedText(el('p','note-text'),decision?.text||item.text),actions=decision?editDeleteButtons(decision,noteText):noteButtons(items,index,noteText,busy,title);for(const action of actions){action.disabled=busy;for(const inner of action.querySelectorAll?.('button')||[])inner.disabled=busy||inner.disabled;}meta.append(decision?'':reviewBadge(item,busy),mentions.length===1?sourceBlock(item.evidence_timestamp):'',mentions.length===1?moreMoments(item):'',...actions);
    // An unanswered question of the notes is often work in disguise: Make task turns it into a task for
    // someone, and the task keeps this meeting and moment as its source (2026-11-14).
    if(['open_questions','needs_decision'].includes(field)&&!decision){
@@ -1207,9 +1214,11 @@ function noteSection(minutes,field,title,busy,hint) {
   area.oninput=()=>{item.text=area.value;markNotes();};
   const bottom=el('div','task-bottom'), select=el('select'), remove=el('button','quiet','Remove');
   select.setAttribute('aria-label','Source for '+title+' '+(index+1)); select.disabled=busy; select.append(option('No source moment',''),...stamps.map(stamp=>option(stamp,stamp)));
-  select.value=item.evidence_timestamp||''; select.onchange=()=>{item.evidence_timestamp=select.value||null;markNotes();};
+  select.value=item.evidence_timestamp||''; select.onchange=()=>{item.evidence_timestamp=select.value||null;if(item.evidence_timestamps)item.evidence_timestamps=item.evidence_timestamps.filter(m=>m!==item.evidence_timestamp);markNotes();draw();};
   remove.type='button'; remove.disabled=busy; remove.onclick=()=>{items.splice(index,1);markNotes();draw();};
-  bottom.append(el('label','','Source'),select,remove); row.append(area);
+  bottom.append(el('label','','Source'),select);
+  for(const stamp of item.evidence_timestamps||[]){const drop=btn('quiet small-action note-moment-remove',stamp+' ×');drop.disabled=busy;drop.title='Remove this moment';drop.setAttribute('aria-label','Remove the moment '+stamp);drop.onclick=()=>{item.evidence_timestamps=item.evidence_timestamps.filter(m=>m!==stamp);markNotes();draw();};bottom.append(drop);}
+  bottom.append(remove); row.append(area);
   const name=EXPLANATIONS[field];if(name){const label=el('label','note-explanation-editor'),why=el('textarea');why.value=item[name]||'';why.rows=2;why.disabled=busy;why.placeholder=name==='rationale'?'Why it was decided, and how people reacted':'Who asked, what is known, what is unclear';why.oninput=()=>{if(why.value.trim())item[name]=why.value;else delete item[name];markNotes();};label.append(el('span','',name==='rationale'?'Reason':'Context'),why);row.append(label);}
   row.append(bottom); list.append(row); }); }
  draw();

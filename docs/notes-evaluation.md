@@ -32,7 +32,7 @@ Each signal is a reason to read a statement, not a proof of an error. Lower is b
 |---|---|
 | Statements | Every line of the notes, in all sections (information only) |
 | Summary chars | The length of the summary (information only) |
-| Duplicates | Two statements that say the same thing, also across sections |
+| Duplicates | Two statements that say the same thing, also across sections. A daily plan (Today) that repeats its task is intended and does not count |
 | No moment | A statement without a transcript moment |
 | Unknown moment | A moment that is not the start of a transcript segment |
 | Weak support | Less than a quarter of the statement's words are said at its moments (a summary paragraph uses all its moments) |

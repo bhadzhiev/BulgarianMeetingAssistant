@@ -221,5 +221,5 @@ class LocalAITests(unittest.TestCase):
             self.assertEqual(list_models('https://api.example.invalid/v1','secret-key'),['kimi'])
             self.assertEqual(request.call_args.args[0].get_header('Authorization'),'Bearer secret-key')
         refused=urllib.error.HTTPError('https://api.example.invalid/v1/models',401,'Unauthorized',{},None)
-        with patch('app.local_ai.urlopen',side_effect=refused),self.assertRaisesRegex(ValueError,'asks for authentication'):
+        with patch('app.local_ai.urlopen',side_effect=refused),self.assertRaisesRegex(ValueError,'asks for an API key.*type the model name'):
             list_models('https://api.example.invalid/v1')

@@ -86,7 +86,8 @@ the settings it started with for automatic processing.
   **API key**. The app saves it in macOS Keychain and sends it only to that endpoint; the OpenAI key
   never goes there. An address outside this Mac and its local network shows a warning, and the
   privacy text names the host that receives meeting text. Without a key, processing stops before it
-  starts. `LOCAL_AI_API_KEY`, if set before the app starts, is used instead and is not saved.
+  starts. When the server refuses the key (HTTP 401), the error says so: enter the key again, save, and click
+  **Load available models** to test it. `LOCAL_AI_API_KEY`, if set before the app starts, is used instead and is not saved.
 - **Model context** (advanced; always shown for a cloud API) is the context of the served model. Up to 16,384 tokens, a long
   meeting goes in parts of 10,000 characters. A larger context takes the meeting in larger parts, up
   to 400,000 characters, so a cloud model usually reads the whole meeting at once. A part is never

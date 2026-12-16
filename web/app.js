@@ -1396,10 +1396,10 @@ function renderNotes(busy=false) {
  if(!detail.minutes&&!notesEditing)$('outcomes').prepend(meetingTaskEmailButton(busy));
  if(!detail.minutes) { for(const id of ['notes','outcomes']) $(id).append(emptyNote('Generate meeting notes to see the decisions, tasks, unresolved questions and next steps.')); return; }
  const minutes=detail.minutes;
- if(!notesEditing)$('notes').append(notesOverview(minutes));
+ if(!notesEditing)$('notes').append(...[notesOverview(minutes),glanceSection(minutes),meetingType(detail).id==='daily'&&dailyTable(minutes),changesSection(busy)].filter(Boolean));
  if(detail.notes_consolidation&&!notesEditing&&!busy)$('notes').append(consolidationProof(detail.notes_consolidation));
  if(detail.minutes_proposal||detail.notes_need_refresh||detail.notes_refresh_error)for(const id of ['notes','outcomes']) $(id).append(detail.minutes_proposal?proposalBanner(busy):transcriptRefreshBanner(busy));
- $('notes').append(noteSection(minutes,'summary','Summary',busy),...(minutes.discussion?.length||notesEditing?[discussionSection(minutes,busy)]:[]),...typeSections(meetingType(detail),minutes).map(s=>noteSection(minutes,s.key,s.title,busy)),noteSection(minutes,'needs_decision','Questions for your decision',busy));
+ $('notes').append(noteSection(minutes,'summary','Summary',busy),...(minutes.discussion?.length||notesEditing?[discussionSection(minutes,busy)]:[]),...foldDailySections(typeSections(meetingType(detail),minutes).map(s=>[s.key,noteSection(minutes,s.key,s.title,busy)])),noteSection(minutes,'needs_decision','Questions for your decision',busy));
  $('outcomes').append(noteSection(minutes,'decisions','Decisions',busy));
  // Updates on work that started before the meeting. Older notes have none, so the section shows only when it has content.
  if(minutes.updates?.length||notesEditing)$('outcomes').append(noteSection(minutes,'updates','Updates on work in progress',busy,state.settings?.meeting_task_ai?'Progress, blockers and clarifications about work that started before this meeting. A later step suggests the task each one belongs to.':'Progress, blockers and clarifications about work that started before this meeting. Use them to update your tasks.'));
@@ -1479,6 +1479,73 @@ function discussionSection(minutes,busy){
 }
 // Empty points go; a topic without points goes; a topic without a name keeps its points under "Other".
 function cleanDiscussion(topics){return topics.map(topic=>({...topic,topic:topic.topic.trim()||'Other',points:topic.points.filter(point=>point.text.trim())})).filter(topic=>topic.points.length);}
+// The outcome and what needs the reader, before the details (2026-12-16). It repeats saved statements; nothing is new here.
+function glanceSection(minutes){
+ const rows=AtlantaTasks.glance(minutes);if(rows.length<2)return null;
+ const section=el('section','note-section notes-glance'),list=el('dl');section.append(el('h3','','At a glance'),list);
+ for(const row of rows){const value=el('dd');for(const item of row.items)value.append(citedLine(item));if(row.more)value.append(el('p','hint','+'+row.more+' more'));list.append(el('dt','',row.label),value);}
+ return section;
+}
+function citedLine({text,stamp}){const line=linkedText(el('p','cited-line'),text);if(stamp)line.append(' ',stampButton(stamp));return line;}
+const DAILY_COLUMNS=[['progress','Progress'],['today','Today'],['blocked','Blocked by']];
+function dailyTable(minutes){
+ const rows=AtlantaTasks.dailyByPerson(minutes,[...new Set(detail.transcript.map(s=>s.speaker).filter(name=>name&&!/^SPEAKER[ _-]?\d+$/i.test(name)))]);if(!rows.length)return null;
+ const section=el('section','note-section daily-people'),table=el('table','daily-table'),head=el('tr'),body=el('tbody'),top=el('thead');
+ for(const title of ['Person',...DAILY_COLUMNS.map(([,label])=>label)]){const cell=el('th','',title);cell.scope='col';head.append(cell);}
+ for(const row of rows){const line=el('tr'),person=el('th','',row.person||'No name in the line');person.scope='row';line.append(person);
+  for(const [key,label] of DAILY_COLUMNS){const cell=el('td');cell.dataset.label=label;if(row[key].length)cell.append(...row[key].map(citedLine));else cell.append(el('span','hint','—'));line.append(cell);}body.append(line);}
+ top.append(head);table.append(top,body);section.append(el('h3','','By person'),table);return section;
+}
+// The table already shows the plans and the blockers of a daily; the lines with their review controls wait closed.
+function foldDailySections(sections){
+ const folded=!notesEditing&&meetingType(detail).id==='daily'?sections.filter(([key,section])=>['today','blockers'].includes(key)&&!section.hidden):[];
+ if(!folded.length)return sections.map(([,section])=>section);
+ const box=el('details','daily-lines');box.append(el('summary','','Plans and blockers, line by line'),...folded.map(([,section])=>section));
+ return [box,...sections.filter(row=>!folded.includes(row)).map(([,section])=>section)];
+}
+// Changes since the previous meeting (2026-12-16): the AI compares two sets of saved notes after the person confirms.
+const CHANGE_KINDS={resolved:['Resolved','ok'],changed:['Changed','warn'],progress:['Progress','muted'],continuing:['Still open','warn'],new:['New','muted']};
+let changesJob=null,changesTimer=null;
+function changesSection(busy=false){
+ const data=detail.meeting_changes,saved=data?.saved,job=changesJob?.meeting_id===detail.id?changesJob:null,running=!!job?.running;
+ if(!data?.previous&&!saved)return null;
+ const section=el('section','note-section meeting-changes'),head=el('div','card-heading');head.append(el('h3','','Changes since the previous meeting'));section.append(head);
+ if(data.previous){const run=actionBtn('secondary small-action',running?'Comparing…':saved?'Compare again…':'Compare…',runMeetingChanges);run.disabled=busy||running;head.append(run);}
+ if(running){const line=el('p','notice','The AI compares the notes of the two meetings.');line.append(' ',actionBtn('quiet small-action','Stop',async()=>{changesJob=await api('/api/meeting-changes/stop',{job:job.id});renderMeetingTab();}));section.append(line);}
+ else if(job?.error)section.append(el('p','error',job.error));
+ if(!saved){const line=el('p','hint','Compare these notes with ');line.append(openMeetingBtn(data.previous.title,data.previous.id),' · '+date(data.previous.date)+'. Atlanta shows what it sends before it asks the AI.');section.append(line);return section;}
+ const previous=row=>sourceChip({meeting_id:saved.previous.id,meeting_title:'Before',timestamp:row.timestamp});
+ section.append(el('p','hint','Compared with '+saved.previous.title+' · '+date(saved.previous.date)+' · by '+saved.model+' · check both moments before you rely on a change'));
+ if(saved.stale)section.append(el('p','notice warning','The notes changed after this comparison, or there is a newer earlier meeting. Choose Compare again to include the changes.'));
+ const list=el('ul','change-list');
+ for(const row of saved.changes){const li=el('li'),[label,tone]=CHANGE_KINDS[row.kind],facts=el('div','note-meta');facts.append(statusBadge({tone,label}));if(row.previous?.timestamp)facts.append(previous(row.previous));if(row.current.timestamp)facts.append(stampButton(row.current.timestamp));
+  li.append(el('p','note-text',row.text));if(row.previous)li.append(el('p','hint','Before: '+row.previous.text));li.append(el('p','hint','Now: '+row.current.text),facts);list.append(li);}
+ section.append(saved.changes.length?list:emptyNote('The AI found no changes between these notes.'));
+ if(saved.unmatched.length){const box=el('details','changes-unmatched'),open=el('ul','change-list');box.append(el('summary','',AtlantaUX.count(saved.unmatched.length,'earlier open point')+' without a match'),el('p','hint','The comparison found nothing about these in the new notes. This does not mean that they are done or forgotten.'),open);
+  for(const row of saved.unmatched){const li=el('li');li.append(el('p','note-text',[row.text,row.owner].filter(Boolean).join(' · ')));if(row.timestamp)li.append(previous(row));open.append(li);}section.append(box);}
+ return section;
+}
+async function runMeetingChanges(){
+ const meetingId=detail.id,preview=await api('/api/meeting-changes/preview',{meeting_id:meetingId});
+ if(!preview.size.fits)return error('These notes need about '+preview.size.tokens.toLocaleString('en-GB')+' tokens, and the model context is '+preview.size.context.toLocaleString('en-GB')+' tokens. Increase the model context in Settings → Notes & AI, or use a model with a larger context.');
+ if(!(await ask('Compare with the previous meeting?\n\nPrevious meeting: '+preview.previous.title+' · '+date(preview.previous.date)+'.\nAtlanta sends the saved notes of both meetings ('+preview.characters+' characters) to '+preview.model+(preview.base_url?' at '+preview.base_url:'')+'. The notes hold names.\nIt does not send the transcripts or your private observations.\nThe result stays on this Mac and changes no task.',{ok:'Compare'})))return;
+ changesJob=await api('/api/meeting-changes/start',{meeting_id:meetingId,approval:preview.approval});
+ if(detail?.id===meetingId)renderMeetingTab();
+ pollMeetingChanges();
+}
+function pollMeetingChanges(){
+ clearTimeout(changesTimer);if(!changesJob)return;
+ changesTimer=setTimeout(()=>perform(async()=>{
+  changesJob=await api('/api/meeting-changes/status?job='+changesJob.id);
+  if(changesJob.running){pollMeetingChanges();return;}
+  if(changesJob.status==='Ready')toast('Comparison ready');
+  else if(changesJob.error)toast('Comparison failed: '+changesJob.error);
+  if(view!=='detail'||detail?.id!==changesJob.meeting_id)return;
+  // A reload would discard open edits; the result is saved, so it can wait.
+  if(hasEdits())return toast('Save or cancel your edits, then open the meeting again to see the comparison');
+  await openMeeting(changesJob.meeting_id,true);
+ }),2000);
+}
 // The notes open with who spoke and what they hold, as written meeting notes do (2026-11-13).
 // Speaker labels that nobody named (SPEAKER_00) are not people, so they are not listed.
 function notesOverview(minutes){
@@ -1583,7 +1650,16 @@ function renderMeetingAnalytics(busy=false) {
  $('meeting-analytics-error').hidden=!detail.analytics_error;$('meeting-analytics-error').textContent=detail.analytics_error?'Some analytics need attention · '+detail.analytics_error:'';
  if(!data){target.append(emptyNote(detail.transcript.length?'Choose Reanalyze to refresh speaking-time statistics.':'Transcribe or import a meeting to build conversation analytics.'));return;}
  const speakers=el('section','analytics-section'),speakerRows=el('div');speakers.append(el('h3','','Talk time'));if(data.total_speech_seconds)speakers.append(el('p','hint',shortDuration(data.total_speech_seconds)+' of diarized speech. Silence is excluded.'));speakers.append(speakerRows);speakerStats(speakerRows,data.speakers||[]);target.append(speakers);
- // Question detection and topic hits stay in saved analytics; they are not a work queue.
+ // Topic hits stay in saved analytics. Detected questions are no work queue: they show apart from the open questions of
+ // the notes, closed and without actions (2026-12-16), because the two counts measure different things.
+ const open=(detail.minutes?.open_questions||[]).filter(item=>item.text),possible=AtlantaTasks.possibleQuestions(data.questions);
+ if(!open.length&&!possible.length)return;
+ const questions=el('section','analytics-section');questions.append(el('h3','','Questions'));
+ questions.append(el('p','',detail.minutes?AtlantaUX.count(open.length,'open question')+' in the notes':'Generate meeting notes to see the open questions.'));
+ if(open.length){const list=el('ul','question-list');for(const item of open){const li=el('li');li.append(citedLine({text:item.text,stamp:item.evidence_timestamp}));list.append(li);}questions.append(list);}
+ if(possible.length){const box=el('details','possible-questions'),list=el('ul','question-list');box.append(el('summary','',AtlantaUX.count(possible.length,'possible question')+' in the transcript'),el('p','hint','Atlanta finds these by a question mark or a question word. Most are answered in the conversation or only clarify something, so they are not open work.'),list);
+  for(const item of possible){const li=el('li');li.append(citedLine({text:(item.speaker?item.speaker+': ':'')+item.text,stamp:time(item.timestamp)}));list.append(li);}questions.append(box);}
+ target.append(questions);
 }
 
 async function loadAnalytics() {
@@ -3720,7 +3796,15 @@ function renderProcessingTime(){
  const elapsed=active&&d.processing_started_at?Math.max(0,now-d.processing_started_at):d.processing_elapsed||0;
  const timings=Object.entries(d.processing_timings||{}).map(([name,seconds])=>name+': '+time(seconds));
  $('processing-details').hidden=!d.processing_stage;$('processing-time').hidden=false;
- $('processing-time').textContent=d.processing_stage+' · '+time(elapsed)+(active&&d.processing_stage_started_at?' · this stage '+time(Math.max(0,now-d.processing_stage_started_at)):'')+(timings.length?'\n'+timings.join('\n'):'');
+ $('processing-time').textContent=d.processing_stage+' · '+time(elapsed)+(active&&d.processing_stage_started_at?' · this stage '+time(Math.max(0,now-d.processing_stage_started_at)):'')+(timings.length?'\n'+timings.join('\n'):'')+usageLines(d.ai_usage);
+}
+// The AI requests of this meeting in numbers (2026-12-16): a cut answer or a repeated request explains a long run.
+const USAGE_LABELS={summarize:'Notes',correct:'Transcript correction',analytics:'Topics',task_matching:'Task matching',title:'Title',team_analysis:'Team analysis',meeting_changes:'Comparison',daily_work:'Increment'};
+function usageLines(runs){
+ const total=(rows,key)=>rows.every(row=>row[key]===null)?'not reported':rows.reduce((sum,row)=>sum+(row[key]||0),0).toLocaleString('en-GB');
+ const lines=(runs||[]).slice(-8).reverse().map(run=>{const rows=run.requests,count=result=>rows.filter(row=>row.result===result).length;
+  return (USAGE_LABELS[run.action]||run.action)+' · '+AtlantaUX.dateTime(run.at)+' · '+AtlantaUX.count(rows.length,'request')+(count('cut')?' · '+count('cut')+' cut at the output limit':'')+(count('failed')?' · '+count('failed')+' failed':'')+' · tokens in '+total(rows,'input_tokens')+', out '+total(rows,'output_tokens')+' · longest '+time(Math.max(...rows.map(row=>row.seconds)))+' · '+[...new Set(rows.map(row=>row.model))].join(', ');});
+ return lines.length?'\n\nAI requests\n'+lines.join('\n'):'';
 }
 // The elapsed time only moves while a job runs, so a finished meeting costs no layout per second (2026-12-07).
 let processingPainted=false;

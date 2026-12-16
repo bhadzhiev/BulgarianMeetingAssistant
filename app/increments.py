@@ -376,7 +376,9 @@ def extract(service, meeting_id, complete=None) -> dict:
     target = _target(service)
     if complete is None:
         from .local_ai import complete_json as complete
-    answer = complete(target, messages, shape, 'daily_work', timeout=TIMEOUT, api_key=service.ai_key(target['provider']))
+    from .ai_usage import collect
+    with collect(service.library.directory(meeting_id), 'daily_work'):
+        answer = complete(target, messages, shape, 'daily_work', timeout=TIMEOUT, api_key=service.ai_key(target['provider']))
     saved = dict(version=VERSION, created_at=dt.datetime.now(dt.timezone.utc).isoformat(), model=target['local_ai_model'],
                  transcript=_signature(segments), prompt=prompt_id(), **clean(answer, segments, stamps, speakers(segments)))
     atomic_json(service.library.directory(meeting_id) / WORK_FILE, saved)

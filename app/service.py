@@ -206,6 +206,8 @@ class MeetingService:
         self.team_ai = ReviewAI(self)
         from .team_analysis import AnalysisJob
         self.team_analysis_job = AnalysisJob(self)
+        from .meeting_changes import ChangesJob
+        self.meeting_changes_job = ChangesJob(self)
         from .increments import ExtractJob
         self.increment_job = ExtractJob(self)
         from .increment_report import ReportJob
@@ -471,6 +473,9 @@ class MeetingService:
             meeting['transcript_revision'] = self._transcript_revision(meeting['transcript'])
             from . import team_analysis
             meeting['team_analysis'] = team_analysis.read(self, meeting_id)
+            from . import ai_usage, meeting_changes
+            meeting['meeting_changes'] = meeting_changes.view(self, meeting)
+            meeting['ai_usage'] = ai_usage.read(directory)
             meeting['voice_suggestions'] = self._voice_suggestions(meeting_id, directory, meeting['transcript'])
             meeting['minutes_revision'] = self._minutes_revision(directory)
             from .notes_consolidation import audit_for
@@ -4088,6 +4093,7 @@ class MeetingService:
         self.task_titles.close()
         self.team_ai.close()
         self.team_analysis_job.close()
+        self.meeting_changes_job.close()
         self.increment_job.close()
         self.increment_report_job.close()
         self.team_github.close()

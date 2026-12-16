@@ -17,7 +17,9 @@ import secrets
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 
+from . import ai_usage
 from .jobs import JobCancelled
 from .storage import atomic_json
 
@@ -311,8 +313,9 @@ def generate(service, body, complete=None, progress=None, cancel=None):
                     progress(finished, f'Part {finished} of {len(PARTS)} is ready')
             return keys, answer
 
-        with ThreadPoolExecutor(max_workers=len(PARTS), thread_name_prefix='team-analysis') as pool:
-            for keys, answer in pool.map(ask, PARTS):
+        with ai_usage.collect(directory, 'team_analysis'), ThreadPoolExecutor(max_workers=len(PARTS), thread_name_prefix='team-analysis') as pool:
+            # A pool thread starts without the context, and the request numbers need it.
+            for keys, answer in pool.map(lambda job: job[0].run(ask, job[1]), [(copy_context(), keys) for keys in PARTS]):
                 if isinstance(answer, dict):
                     result.update({key: answer.get(key) for key in keys})
     finally:
@@ -329,6 +332,7 @@ def generate(service, body, complete=None, progress=None, cancel=None):
 class AnalysisJob:
     """One cancellable team analysis at a time, in the background. The page polls the status and reads the saved
     analysis from the meeting detail when the job is ready; the result never travels in the job status."""
+    name, label, total = 'team-analysis', 'team analysis', len(PARTS)
 
     def __init__(self, service):
         self.service = service
@@ -337,14 +341,17 @@ class AnalysisJob:
     def start(self, body):
         with self.lock:
             if self.thread and self.thread.is_alive():
-                raise ValueError('Wait for the current team analysis to finish or stop it first')
+                raise ValueError(f'Wait for the current {self.label} to finish or stop it first')
             self.cancel.clear()
             run = secrets.token_hex(16)
             self.job = dict(id=run, meeting_id=body.get('meeting_id'), running=True, status='Starting',
-                            done=0, total=len(PARTS), error=None, started_at=time.time())
-            self.thread = threading.Thread(target=self._run, args=(run, dict(body)), daemon=True, name='team-analysis')
+                            done=0, total=self.total, error=None, started_at=time.time())
+            self.thread = threading.Thread(target=self._run, args=(run, dict(body)), daemon=True, name=self.name)
             self.thread.start()
             return dict(self.job)
+
+    def work(self, body, progress):
+        generate(self.service, body, progress=progress, cancel=self.cancel)
 
     def _run(self, run, body):
         def progress(done, status):
@@ -353,9 +360,9 @@ class AnalysisJob:
         try:
             if self.service.closed.is_set():
                 raise JobCancelled()
-            generate(self.service, body, progress=progress, cancel=self.cancel)
+            self.work(body, progress)
             with self.lock:
-                self.job.update(status='Ready', done=len(PARTS))
+                self.job.update(status='Ready', done=self.total)
         except JobCancelled:
             with self.lock:
                 self.job.update(status='Cancelled', error=None)
@@ -369,13 +376,13 @@ class AnalysisJob:
     def status(self, key):
         with self.lock:
             if key != self.job.get('id'):
-                raise ValueError('This team analysis is no longer available')
+                raise ValueError(f'This {self.label} is no longer available')
             return dict(self.job)
 
     def stop(self, key):
         with self.lock:
             if key != self.job.get('id'):
-                raise ValueError('This team analysis is no longer available')
+                raise ValueError(f'This {self.label} is no longer available')
             self.cancel.set()
             self.job['status'] = 'Cancelling · the current requests finish first'
             return dict(self.job)

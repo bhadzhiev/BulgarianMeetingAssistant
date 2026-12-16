@@ -150,9 +150,37 @@
   return (!owner||(owner==='__none__'?!item.owner:item.owner===owner))&&(!requester||(requester==='__none__'?!item.requester_person_id:item.requester_person_id===requester))&&(!follower||(follower==='__none__'?!item.follower_person_id:item.follower_person_id===follower));
  }
  function visibleSelection(selection,rows){const visible=new Set(rows.filter(i=>i.acceptance_state!=='proposed'&&!i.dismissed).map(i=>i.id));return new Map([...selection].filter(([id])=>visible.has(id)));}
+ // The notes at a glance (2026-12-16): the outcome, then what needs the reader, from the saved statements. No AI request.
+ const firstSentence=text=>String(text||'').split(/(?<=[.!?])\s+(?=[„“"«]?[A-ZА-Я])/u)[0].trim();
+ function glance(minutes,limit=2){
+  const rows=[],add=(label,items,key='text')=>{const found=(items||[]).filter(item=>item?.[key]?.trim());if(found.length)rows.push({label,items:found.slice(0,limit).map(item=>({text:item[key].trim(),stamp:item.evidence_timestamp||null})),more:Math.max(0,found.length-limit)});};
+  const outcome=(minutes.summary||[]).find(item=>item?.text?.trim());
+  if(outcome)rows.push({label:'Outcome',items:[{text:firstSentence(outcome.text),stamp:outcome.evidence_timestamp||null}],more:0});
+  add('Decided',meetingGroups(minutes.decisions||[]).map(group=>group.task));add('Blocked',minutes.blockers);add('Needs your decision',minutes.needs_decision);
+  if(minutes.next_steps?.some(item=>item?.text?.trim()))add('Next',minutes.next_steps);else add('Next',meetingGroups(minutes.tasks||[]).map(group=>group.task),'task');
+  return rows;
+ }
+ // A daily by person: the progress, the stated plan and the blockers of each one. The notes name the person in the
+ // line, in the owner or at the start of the text; a line without a known name stays in the last row.
+ function dailyByPerson(minutes,names=[]){
+  const people=new Map(),key=name=>name.trim().toLocaleLowerCase(),first=name=>key(name).split(/\s+/)[0];
+  const known=name=>{if(!name?.trim())return '';const exact=names.find(item=>key(item)===key(name));if(exact)return exact;const close=names.filter(item=>first(item)===first(name)&&(!/\s/.test(item.trim())||!/\s/.test(name.trim())));return close.length===1?close[0]:name.trim();};
+  const opens=(text,name)=>{const start=key(name);return text.toLocaleLowerCase().startsWith(start)&&!/[\p{L}\p{N}]/u.test(text.slice(start.length,start.length+1));};
+  const spoken=text=>[...names].sort((a,b)=>b.length-a.length).find(name=>opens(text,name))||names.filter(name=>opens(text,first(name))).reduce((found,name,index)=>index?'':name,'');
+  for(const [field,column] of [['updates','progress'],['today','today'],['blockers','blocked']])for(const item of minutes[field]||[]){
+   const text=item?.text?.trim();if(!text)continue;
+   const person=known(item.person||item.owner||spoken(text)),id=key(person);
+   if(!people.has(id))people.set(id,{person,progress:[],today:[],blocked:[]});
+   people.get(id)[column].push({text,stamp:item.evidence_timestamp||null});
+  }
+  return [...people.values()].sort((a,b)=>!a.person-!b.person);
+ }
+ // A question mark or a question word finds far more than the open questions of the notes: answered ones,
+ // clarifications and wrong words too. A mark is the better sign, so those come first.
+ function possibleQuestions(questions){const rows=(questions||[]).filter(item=>item?.text?.trim()),marked=item=>/[?？]/.test(item.text);return [...rows.filter(marked),...rows.filter(item=>!marked(item))].map(item=>({...item,marked:marked(item)}));}
  function meetingGroups(mentions){const groups=[],byId=new Map();mentions.forEach((mention,index)=>{const key=mention.item_id;if(key&&byId.has(key)){byId.get(key).mentions.push(mention);return;}const group={task:mention,index,mentions:[mention]};groups.push(group);if(key)byId.set(key,group);});return groups;}
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewers,todayGroups,mergeToday,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewers,todayGroups,mergeToday,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups,glance,dailyByPerson,possibleQuestions};
 });

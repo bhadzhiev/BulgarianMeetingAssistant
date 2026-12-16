@@ -2535,3 +2535,15 @@ main:focus{outline:none}
 .row-menu>summary,.restore-original{display:inline-flex;align-items:center}
 .row-task-link{height:24px}
 .listen-icon{width:24px;height:24px}
+
+/* Notes at a glance, the daily by person and the changes since the previous meeting (2026-12-16). */
+.notes-glance dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:8px 0 0}
+.notes-glance dt{color:var(--muted);font-weight:500}.notes-glance dd{margin:0;min-width:0}
+.cited-line{margin:0 0 4px;overflow-wrap:anywhere}.cited-line .stamp-group{vertical-align:middle}
+.daily-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px}
+.daily-table th{text-align:left;font-weight:500;padding:8px;vertical-align:top;overflow-wrap:anywhere}.daily-table thead th{color:var(--muted)}
+.daily-table th:first-child{width:16%}.daily-table td{padding:8px;vertical-align:top}.daily-table tr{border-bottom:1px solid var(--line)}
+.daily-lines,.changes-unmatched,.possible-questions{margin:12px 0}.daily-lines>summary,.changes-unmatched>summary,.possible-questions>summary{cursor:pointer;color:var(--muted)}
+.change-list,.question-list{margin:8px 0;padding:0;list-style:none}.change-list li{padding:10px 0;border-bottom:1px solid var(--line)}.change-list p{margin:0 0 4px;overflow-wrap:anywhere}
+.question-list li{padding:4px 0}
+@media(max-width:760px){.daily-table,.daily-table tbody,.daily-table tr,.daily-table th,.daily-table td{display:block}.daily-table thead{display:none}.daily-table th:first-child{width:auto}.daily-table td{padding:2px 8px 8px}.daily-table td::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px}}

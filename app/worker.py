@@ -15,7 +15,19 @@ import threading
 from .jobs import JobCancelled
 
 
+# The steps of one meeting that can ask an AI; their requests are measured in the meeting folder.
+MEASURED = {'summarize', 'correct', 'analytics', 'task_matching'}
+
+
 def execute(action, directory, settings, progress, key='', speakers=(), trackers=()):
+    if action not in MEASURED:
+        return _execute(action, directory, settings, progress, key, speakers, trackers)
+    from .ai_usage import collect
+    with collect(directory, action):
+        return _execute(action, directory, settings, progress, key, speakers, trackers)
+
+
+def _execute(action, directory, settings, progress, key='', speakers=(), trackers=()):
     if action == 'prompt_test':
         from .prompt_lab import generate
         return generate(settings,key)

@@ -98,8 +98,8 @@ class RequestKeyTests(unittest.TestCase):
         self.assertIn("'meeting_title', timeout=600, api_key=api_key", inspect.getsource(meeting_automation.generate_title))
         self.assertIn("api_key=api_key", inspect.getsource(analytics.semantic_topic_matches))
         self.assertIn("api_key=api_key", inspect.getsource(gmail_ai.extract))
-        self.assertIn("analytics.analyze(directory, settings, trackers, progress, key)", inspect.getsource(worker.execute))
-        self.assertIn("extract(settings['gmail_ai_input'],settings,progress,key)", inspect.getsource(worker.execute))
+        self.assertIn("analytics.analyze(directory, settings, trackers, progress, key)", inspect.getsource(worker._execute))
+        self.assertIn("extract(settings['gmail_ai_input'],settings,progress,key)", inspect.getsource(worker._execute))
 
 
 if __name__ == '__main__':

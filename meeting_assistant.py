@@ -369,7 +369,12 @@ def minutes_schema(sections: tuple[str, ...] = ()) -> dict[str, Any]:
     question = copy.deepcopy(item)
     question["properties"]["context"] = {"type": ["string", "null"]}
     question["required"].append("context")
-    shapes = {"decisions": reasoned, "updates": quoted, "tasks": task, "open_questions": question, "discussion": topic}
+    # A summary paragraph joins facts said at different moments: it keeps its main moment and up to
+    # MOMENT_LIMIT more, so each fact of the paragraph links to where it was said (2026-12-16).
+    paragraph = copy.deepcopy(item)
+    paragraph["properties"]["evidence_timestamps"] = {"type": "array", "items": {"type": "string"}}
+    paragraph["required"].append("evidence_timestamps")
+    shapes = {"decisions": reasoned, "updates": quoted, "tasks": task, "open_questions": question, "discussion": topic, "summary": paragraph}
     if {"today", "blockers", "coordination"} <= set(sections):
         for name in ("updates", "today", "blockers", "tasks"):
             shape = copy.deepcopy(shapes.get(name, item))
@@ -462,7 +467,7 @@ context: за всеки отворен въпрос 1–2 кратки изре
 Всеки елемент в summary, decisions, next_steps, needs_decision, open_questions, observations и всяка точка в discussion е обект:
 text е твърдението, evidence_timestamp е timestamp на сегмента, който го доказва. Не пиши timestamp в text.
 Моментът е там, където се казва самото твърдение, не началото на срещата. Факти от различни моменти са отделни твърдения;
-за абзац в summary посочи момента на основния резултат.
+за абзац в summary посочи момента на основния резултат, а в evidence_timestamps до 4 момента на другите му факти.
 Пример за един елемент: {{"text": "Решихме да мигрираме базата до края на месеца", "evidence_timestamp": "00:12:41"}}
 За решение посочи момента, в който решението е прието, а не момента, в който е предложено.
 Обсъждана възможност не е решение. Решение е избран вариант, подход или правило („точката за достъп ще е над склада,
@@ -680,6 +685,11 @@ def verify_quotes(minutes: dict[str, Any], segments: list) -> int:
     return removed
 
 
+def _stamp_seconds(stamp: str) -> int:
+    hours, minutes, seconds = (int(part) for part in stamp.split(":"))
+    return hours * 3600 + minutes * 60 + seconds
+
+
 def note_item(value: Any) -> Any:
     """Notes saved before sources existed are plain text; a cited "(00:12:03)" becomes the source."""
     if not isinstance(value, str):
@@ -697,6 +707,8 @@ NOTE_EXPLANATIONS = {"decisions": "rationale", "open_questions": "context"}
 EXPLANATION_LIMIT = 2000
 NOTE_CONTEXT_LIMIT = 160
 SUMMARY_LIMIT, OBSERVATION_LIMIT, POINT_LIMIT = 3, 3, 8
+# The moments of a summary paragraph besides its main one (evidence_timestamps, 2026-12-16).
+MOMENT_LIMIT = 4
 
 
 NOTE_CONTEXT = {field: ("person", "topic") for field in ("updates", "today", "blockers")}
@@ -731,7 +743,8 @@ def validate_minutes(minutes: dict[str, Any], segments: list[TranscriptSegment] 
         minutes[field] = [note_item(item) for item in minutes[field]]
         for item in minutes[field]:
             explanation = NOTE_EXPLANATIONS.get(field)
-            allowed = {"text", "evidence_timestamp", "review", "quote", *REGISTRY_KEYS, *NOTE_CONTEXT.get(field, ()), *([explanation] if explanation else [])}
+            allowed = {"text", "evidence_timestamp", "review", "quote", *REGISTRY_KEYS, *NOTE_CONTEXT.get(field, ()), *([explanation] if explanation else []),
+                       *(["evidence_timestamps"] if field == "summary" else [])}
             if not isinstance(item, dict) or not {"text", "evidence_timestamp"} <= set(item) or set(item) - allowed:
                 raise ValueError(f"{field} items need text and a source timestamp field")
             _check_quote(item)
@@ -749,6 +762,13 @@ def validate_minutes(minutes: dict[str, Any], segments: list[TranscriptSegment] 
                 raise ValueError("Invalid evidence timestamp")
             if stamp is not None and evidence is not None and stamp not in evidence:
                 raise ValueError(f"Timestamp {stamp} does not reference a transcript segment")
+            if "evidence_timestamps" in item:
+                more = item["evidence_timestamps"]
+                if not isinstance(more, list) or len(more) > MOMENT_LIMIT or any(
+                        not isinstance(m, str) or not re.fullmatch(r"\d{2,}:\d{2}:\d{2}", m) for m in more):
+                    raise ValueError(f"evidence_timestamps must list at most {MOMENT_LIMIT} timestamps")
+                if evidence is not None and any(m not in evidence for m in more):
+                    raise ValueError("A summary moment does not reference a transcript segment")
     for topic in minutes.get("discussion", []):
         if not isinstance(topic, dict) or set(topic) != {"topic", "points"} or not isinstance(topic["points"], list):
             raise ValueError("discussion topics need a topic and points")
@@ -850,6 +870,15 @@ def repair_minutes(minutes: Any, segments: list[TranscriptSegment], report=None)
         for item in minutes.get(field) or [] if isinstance(minutes.get(field), list) else []:
             if isinstance(item, dict) and item.get("evidence_timestamp") not in stamps:
                 item["evidence_timestamp"] = None
+            if isinstance(item, dict) and "evidence_timestamps" in item:
+                # A wrong, repeated or extra moment is dropped; the main moment comes first. In the order of the meeting.
+                more = item["evidence_timestamps"] if isinstance(item["evidence_timestamps"], list) else []
+                main = item.get("evidence_timestamp")
+                more = sorted({m for m in more if isinstance(m, str) and m in stamps and m != main}, key=_stamp_seconds)
+                if main is None and more:
+                    main, more = more[0], more[1:]
+                    item["evidence_timestamp"] = main
+                item["evidence_timestamps"] = more[:MOMENT_LIMIT]
     for topic in minutes.get("discussion") or []:
         for point in topic.get("points") or [] if isinstance(topic, dict) and isinstance(topic.get("points"), list) else []:
             if isinstance(point, dict) and point.get("evidence_timestamp") not in stamps:
@@ -879,6 +908,7 @@ def generate_minutes(args: argparse.Namespace, segments: list[TranscriptSegment]
     for field in ITEM_FIELDS:
         if field in schema["properties"]:
             schema["properties"][field]["items"]["properties"]["evidence_timestamp"]["enum"] = stamps + [None]
+    schema["properties"]["summary"]["items"]["properties"]["evidence_timestamps"]["items"]["enum"] = stamps
     schema["properties"]["discussion"]["items"]["properties"]["points"]["items"]["properties"]["evidence_timestamp"]["enum"] = stamps + [None]
     if args.summarizer in {"local", "ollama"}:
         from app.local_ai import complete_json
@@ -898,7 +928,8 @@ def save_minutes(output_dir: Path, minutes: dict[str, Any]) -> None:
         json.dumps(minutes, ensure_ascii=False, indent=2)
     )
     def line(item: dict[str, Any]) -> str:
-        source = f" ({item['evidence_timestamp']})" if item.get("evidence_timestamp") else ""
+        moments = [m for m in [item.get("evidence_timestamp"), *(item.get("evidence_timestamps") or [])] if m]
+        source = f" ({', '.join(moments)})" if moments else ""
         text = f"- {item['text']}{source}" + (" — проверено" if item.get("review") == "verified" else "")
         if (item.get("rationale") or "").strip():
             text += f"\n  Причина: {item['rationale'].strip()}"

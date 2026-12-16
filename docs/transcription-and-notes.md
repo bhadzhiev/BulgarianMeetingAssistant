@@ -201,6 +201,9 @@ From a saved meeting you can:
 
 - Play the recording or click a transcript timestamp to seek.
 - Read the notes as lists. Click a timestamp in the notes to see that moment in the transcript.
+- A summary paragraph joins facts said at different moments. Next to its main moment, **Also at** lists up to
+  four more moments, one for each fact, in the order of the meeting. In **Edit notes**, remove a moment with its
+  **×** button. Notes saved before this change have one moment for each paragraph.
 - Click **Create task** on a task line of the notes to add it to My Work (see `docs/my-work-and-sources.md`).
 - Tick a task as done directly in **My Work**.
 - Correct transcript text and manually label speakers, then **Save corrections**.

@@ -48,8 +48,10 @@ class NoteItemTests(unittest.TestCase):
 
     def test_ai_schema_asks_for_a_source_on_every_statement(self):
         schema = minutes_schema()
-        for field in ['summary', 'next_steps', 'needs_decision', 'observations']:
+        for field in ['next_steps', 'needs_decision', 'observations']:
             self.assertEqual(schema['properties'][field]['items']['required'], ['text', 'evidence_timestamp'])
+        # A summary paragraph also names the moments of its other facts (2026-12-16).
+        self.assertEqual(schema['properties']['summary']['items']['required'], ['text', 'evidence_timestamp', 'evidence_timestamps'])
         # An open question also keeps what is known about it; a decision why it was taken (2026-11-13).
         self.assertEqual(schema['properties']['open_questions']['items']['required'], ['text', 'evidence_timestamp', 'context'])
         # Decisions, updates and tasks also keep the words that were said.

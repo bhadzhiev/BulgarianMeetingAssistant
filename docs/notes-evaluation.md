@@ -35,8 +35,8 @@ Each signal is a reason to read a statement, not a proof of an error. Lower is b
 | Duplicates | Two statements that say the same thing, also across sections |
 | No moment | A statement without a transcript moment |
 | Unknown moment | A moment that is not the start of a transcript segment |
-| Weak support | Less than a quarter of the statement's words are said at its moment |
-| First moment | A statement whose moment is the first 15 seconds of the meeting |
+| Weak support | Less than a quarter of the statement's words are said at its moments (a summary paragraph uses all its moments) |
+| First moment | A statement whose only moment is in the first 15 seconds of the meeting |
 | Decision then limit | A decision followed within a few segments by "само че", "но", "освен", "обаче" and similar words |
 | Question said later | Half of an open question's words come again later: the meeting may have answered it |
 

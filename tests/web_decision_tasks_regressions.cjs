@@ -4,7 +4,7 @@ function node(tag,cls,text){return {tag,cls,text,children:[],attrs:{},value:'',i
 const opened=[],drafts=[];
 const decision={text:'Мигрираме базата',rationale:'Старата версия няма поддръжка',evidence_timestamp:'00:00:24'};
 const detail={id:'m',minutes_revision:'v1',items:{d:{id:'d',kind:'decision',text:decision.text},t:{id:'t',kind:'task',text:'Планирай миграцията'}},decision_items:{'0':'d'},decision_tasks:{d:['t']}};
-const c=vm.createContext({detail,state:{settings:{}},notesEditing:false,el:node,compactAction:n=>n,linkedText:n=>n,noteButtons:()=>[],reviewBadge:()=>'',sourceBlock:()=>'',noteExplanation:()=>null,
+const c=vm.createContext({detail,state:{settings:{}},notesEditing:false,el:node,compactAction:n=>n,linkedText:n=>n,noteButtons:()=>[],reviewBadge:()=>'',sourceBlock:()=>'',moreMoments:()=>'',noteExplanation:()=>null,
  AtlantaTasks:{meetingGroups:items=>items.map((task,index)=>({task,index,mentions:[task]}))},btn:(cls,text,fn)=>Object.assign(node('button',cls,text),{onclick:fn}),perform:fn=>fn(),openTaskPanel:async id=>opened.push(id),openManualTask:async (...args)=>drafts.push(args)});
 vm.runInContext(app.slice(app.indexOf('function noteSection('),app.indexOf('\n// Old one-line tasks')),c);
 const flatten=n=>[n,...(n?.children||[]).flatMap(x=>typeof x==='object'?flatten(x):[])];

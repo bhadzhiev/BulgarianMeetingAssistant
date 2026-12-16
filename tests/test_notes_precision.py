@@ -299,15 +299,20 @@ class PrecisionRuleTests(unittest.TestCase):
                      'Въпрос, на който по-късно в текста е отговорено, не е отворен',
                      'Когато контекстът ясно показва името зад грешно чут термин',
                      'иначе остави чутото и не го представяй като име или заглавие',
-                     'Не изпускай завършена работа, обновена версия или резултат от проверка'):
+                     'Не изпускай завършена работа, обновена версия или резултат от проверка',
+                     'Неразбираемото не е задача или въпрос'):
             self.assertIn(rule, prompt)
 
     def test_a_daily_keeps_the_plan_of_each_person_in_today(self):
         from meeting_assistant import llm_prompt
         daily = llm_prompt('[00:00:01] Да.', meeting_type='daily')
-        self.assertIn('today изрично повтаря задачите за днес', daily)
+        self.assertIn('какво всеки участник сам каза, че ще прави днес', daily)
+        self.assertIn('Провери всеки участник поотделно', daily)
+        self.assertIn('Ако този план е и задача, повтори го тук без подробностите', daily)
+        # Only a stated plan: Today is not a second list of all tasks.
+        self.assertIn('Не преписвай останалите задачи', daily)
         self.assertIn('Който не е казал план, няма ред', daily)
-        self.assertNotIn('today изрично повтаря', llm_prompt('[00:00:01] Да.'))
+        self.assertNotIn('Провери всеки участник поотделно', llm_prompt('[00:00:01] Да.'))
 
 
 if __name__ == '__main__':

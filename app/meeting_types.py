@@ -38,10 +38,12 @@ TYPES = {
         sections=[
             _section('today', 'Plans for today', 'Днес',
                      # The plan of each person is read on its own in the daily review, so it repeats the tasks
-                     # on purpose (2026-12-16): without this, a plan that was also a task left Today empty.
-                     'какво всеки участник каза, че ще прави днес: по един кратък ред на човек по тема. Започни текста с '
-                     'името му, ако е известно. Включи и работата, която е в tasks: today изрично повтаря задачите за днес, '
-                     'без подробностите им. Който не е казал план, няма ред.'),
+                     # on purpose (2026-12-16): without this, a plan that was also a task left Today empty. Only a plan
+                     # the person stated counts: "repeat the tasks for today" alone copied almost every task.
+                     'какво всеки участник сам каза, че ще прави днес или като следваща работа („днес ще…“, „сега ще…“, „ще го оправя“). '
+                     'Провери всеки участник поотделно. По един кратък ред на човек по тема; започни текста с името му, ако е '
+                     'известно. Ако този план е и задача, повтори го тук без подробностите. Не преписвай останалите задачи: '
+                     'работа, която само друг е възложил, или която е за по-късно, не е план за днес. Който не е казал план, няма ред.'),
             _section('blockers', 'Blockers', 'Блокери',
                      'какво пречи на някого да продължи: кой е блокиран и от какво. Само изрично казани пречки.',
                      ('Check {n} blocker and agree who helps', 'Check {n} blockers and agree who helps')),

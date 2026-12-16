@@ -29,6 +29,7 @@ const context = vm.createContext({
     view: 'detail',
     selected: 'a'.repeat(32),
     openMeeting: async () => {},
+    reloadMeeting: async () => {},
     sourceBlock: timestamp => node('span', '', timestamp),
 });
 vm.runInContext(app.slice(app.indexOf('function dailyTopicRows('), app.indexOf('function renderManagerAttention(')), context);

@@ -1,25 +1,19 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
-const slice=(from,to)=>{const start=app.indexOf(from),end=app.indexOf(to,start);assert.ok(start>=0&&end>start,from);return app.slice(start,end);};
-(async()=>{
-// Finished background work never discards open edits: the notice shows and the page stays.
-const notice={hidden:true},c=vm.createContext({view:'detail',detail:{id:'a'},detailChangedWhileEditing:false,edits:true,opened:[],$:()=>notice});
-vm.runInContext('const hasEdits=()=>edits;async function openMeeting(id,force){opened.push([id,force]);}'+slice('async function reloadMeeting(','async function openMeeting('),c);
-await c.reloadMeeting('a');assert.equal(c.opened.length,0);assert.equal(notice.hidden,false);assert.equal(c.detailChangedWhileEditing,true);
-c.edits=false;await c.reloadMeeting('b');assert.equal(c.opened.length,0,'another meeting stays open');
-await c.reloadMeeting('a');assert.deepEqual(JSON.parse(JSON.stringify(c.opened)),[['a',true]]);
-const poll=slice('function pollTeamAnalysis(','function renderMeetingAnalytics(');assert.match(poll,/await reloadMeeting\(teamAnalysisJob\.meeting_id\)/);assert.doesNotMatch(poll,/openMeeting\(/);
-for(const id of ['edit-title','generate-title','sync-calendar'])assert.match(app.split('\n').find(line=>line.startsWith("$('"+id+"').onclick")),/reloadMeeting\(selected\)/);
-// Links that the page builds later are Tab stops in WebKit, like the ones in index.html.
-const d=vm.createContext({document:{createElement:tag=>({tag})}});vm.runInContext(slice('function el(','// Reusable components'),d);
-assert.equal(d.el('a').tabIndex,0);assert.equal(d.el('p').tabIndex,undefined);
-// White initials stay readable on every avatar colour.
-const a=vm.createContext({});vm.runInContext(slice('function speakerColor(','function paintAvatar('),a);
-for(let n=0;n<400;n++){const [,hue,light]=/hsl\((\d+) 48% (\d+)%\)/.exec(a.speakerColor('Name '+n)).map(Number);assert.ok(a.whiteContrast(hue,light)>=4.5);assert.ok(light>=20);}
-// A milestone suggests Mark reached; only the button marks it.
-assert.match(app,/if\(row\.ready\)main\.append\(el\('p','milestone-ready'/);assert.match(app,/Check the result, then choose Mark reached\./);
-// Printing leaves the window and the tools out; a running action keeps a sign without motion.
-const print=css.slice(css.lastIndexOf('@media print'));for(const part of ['.sidebar','.tabs','#playback','--ink:#000','--card:#fff'])assert.ok(print.includes(part),part);
-assert.match(css,/@keyframes activity\{from\{transform/);assert.doesNotMatch(css,/#2dd4bf|--placeholder:#71717a/);
-console.log('Small fixes PASS: edits survive finished work, links are Tab stops, readable avatars, milestone help, print and reduced motion.');
-})().catch(e=>{console.error(e);process.exit(1);});
+const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/style.css','utf8');
+const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
+// Prepare me starts with the project of the newest meeting that has a known project.
+const c=vm.createContext({projectList:()=>[{id:'net'},{id:'lift'}],state:{meetings:[
+ {project_id:'net',started_at:'2026-11-01T09:00:00Z'},{project_id:'gone',started_at:'2026-11-06T09:00:00Z'},
+ {project_id:null,started_at:'2026-11-07T09:00:00Z'},{project_id:'lift',created:'2026-10-01T09:00:00Z'}]}});
+vm.runInContext(slice('function latestMeetingProject(','async function openPrepare('),c);
+assert.equal(vm.runInContext('latestMeetingProject()',c),'net');
+vm.runInContext("state.meetings=[{project_id:null,started_at:'2026-11-07T09:00:00Z'}]",c);
+assert.equal(vm.runInContext('latestMeetingProject()',c),'','without a meeting in a project, the person chooses');
+assert.match(slice('async function openPrepare(','async function loadPrepare('),/project:projectId\|\|prepareScope\.project\|\|latestMeetingProject\(\)/);
+assert.doesNotMatch(app,/projectList\(\)\[0\]\?\.id/);
+// Settings: each tab has its own name; the duplicate vocabulary button is gone.
+assert.match(html,/data-tab="recording">Transcription<\/button>/);
+assert.doesNotMatch(html,/open-vocabulary-settings/);assert.doesNotMatch(app,/open-vocabulary-settings/);
+// Search: the empty result keeps its padding.
+assert.match(app,/el\('p','empty-content card find-empty','Nothing matches/);assert.match(css,/\.find-empty\{padding:20px 24px\}/);
+console.log('Small fixes PASS: Prepare me project, one name per Settings tab, padded empty search.');

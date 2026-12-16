@@ -74,3 +74,15 @@ console.log('Today meetings PASS: connected and on only, error in place, Record 
  assert.match(app,/AtlantaTasks\.mergeToday\(sections\.map\(\(\[,rows,,,ahead\],i\)=>\(\{rows,keep:i===0\|\|!!ahead\}\)\)\)\.forEach\(\(rows,i\)=>\{sections\[i\]\[1\]=rows;\}\);/);
  console.log('Today one task one card PASS: first section keeps it, later reasons join, Focus and Starts soon apart.');
 }
+// Paused work (2026-12-16): behind one line, except Focus, a next check that came, and a promise to a person.
+{
+ const projects=[{id:'h',lifecycle:'on_hold'},{id:'live'},{id:'old',archived:true}],t=(id,ids,extra)=>({id,effective_project_ids:ids,...extra});
+ const items=[t('a',['h']),t('b',['h','live']),t('c',['h'],{follow_up_date:'2026-12-14'}),t('d',['h']),t('e',[]),t('f',['h','old']),t('g',['h'],{follow_up_date:'2026-12-20'})];
+ assert.deepEqual(items.map(i=>T.onHold(i,projects)),[true,false,true,true,false,true,true]);
+ const row=(id,extra)=>({task_id:id,text:id,reason:'R'+(extra?.n||''),...extra});
+ const out=T.splitOnHold([[row('d')],[row('a'),row('b'),row('c'),{text:'Decision',meeting_id:'m'}],[row('a',{n:2}),row('d'),row('e'),row('f'),row('g'),row('a',{review_id:'r'})]],items,{projects,today:'2026-12-14',focus:['d']});
+ assert.deepEqual(out.sections.map(rows=>rows.map(r=>r.task_id||r.text)),[['d'],['b','c','Decision'],['d','e','a']]);
+ assert.deepEqual(out.held.map(r=>[r.task_id,r.reason]),[['a','R · R2'],['f','R'],['g','R']]);
+ assert.match(render,/AtlantaUX\.count\(split\.held\.length,'task'\)\+' in On hold projects'/);assert.ok(render.indexOf('splitOnHold(')<render.indexOf('mergeToday('));
+ console.log('Today On hold PASS: one line, and Focus, due checks and promises stay.');
+}

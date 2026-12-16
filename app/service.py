@@ -1874,7 +1874,8 @@ class MeetingService:
             return person['id'] if person and how in ('linked', 'name') else None
         with self.lock, self.items.lock:
             tasks = self.item_list(light=True)['items']
-        return build(members, tasks, owner_of, dt.date.today().isoformat(), archived)
+        on_hold = {p['id'] for p in self.projects.data['projects'] if p.get('lifecycle') == 'on_hold'}
+        return build(members, tasks, owner_of, dt.date.today().isoformat(), archived, on_hold)
 
     def _team_person(self, person_id):
         person = self.people.get(person_id)

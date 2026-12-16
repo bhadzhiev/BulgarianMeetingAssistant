@@ -2562,3 +2562,5 @@ main:focus{outline:none}
  body{background:#fff}main{margin:0!important;padding:0!important;max-width:none}.card,.entity-card{box-shadow:none!important}
  tr,.note-item,.change-list li{break-inside:avoid}h2,h3,h4{break-after:avoid}
 }
+
+.today-on-hold>summary{cursor:pointer;color:var(--muted);padding:6px 0}

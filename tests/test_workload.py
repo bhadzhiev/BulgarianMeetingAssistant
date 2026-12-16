@@ -3,6 +3,7 @@ import datetime as dt
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from app.service import MeetingService
 from app.workload import build
@@ -48,6 +49,15 @@ class WorkloadBuildTests(unittest.TestCase):
         self.assertEqual((m['owned'], m['later'], m['in_progress']), (3, 1, 1))
         self.assertEqual({t['id']: t['start_date'] for t in m['tasks']}, {'a': '2026-12-20', 'b': '2026-12-15', 'c': '2026-12-20'})
 
+    def test_paused_work_has_its_own_count_and_stays_out_of_the_others(self):
+        tasks = [task('a', 'm', effective_project_ids=['held'], due_date='2026-12-01', priority='high'), task('b', 'm', effective_project_ids=['held', 'old']),
+                 task('c', 'm', effective_project_ids=['held', 'live'], due_date='2026-12-20'), task('d', 'm'), task('e', None, effective_project_ids=['held'])]
+        result = build([dict(id='m')], tasks, lambda t: t['owner'], TODAY, {'old'}, {'held', 'old'})
+        m = result['members'][0]
+        self.assertEqual({k: m[k] for k in ('owned', 'on_hold', 'overdue', 'high', 'due_soon')}, dict(owned=2, on_hold=2, overdue=0, high=0, due_soon=1))
+        self.assertEqual([(t['id'], t['on_hold']) for t in m['tasks']], [('c', False), ('d', False), ('a', True), ('b', True)])
+        self.assertEqual(result['unowned'], 0)
+
     def test_a_person_outside_the_team_is_not_listed(self):
         result = build([dict(id='m')], [task('a', 'x')], lambda t: t['owner'], TODAY)
         self.assertEqual((result['members'][0]['owned'], len(result['members'])), (0, 1))
@@ -67,6 +77,14 @@ class WorkloadServiceTests(unittest.TestCase):
         result = s.team_workload()
         self.assertEqual([(r['person_id'], r['owned']) for r in result['members']], [(maria['id'], 2)])
         self.assertEqual(result['unowned'], 0)
+
+    def test_the_service_reads_the_stage_of_the_project(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        s = MeetingService(Path(tmp.name) / 'library', PROJECT, google=FakeGoogle(), backup_dir=Path(tmp.name) / 'backups'); self.addCleanup(s.close)
+        s.projects.data['projects'].extend([dict(id='p1', name='Greenhouse', lifecycle='on_hold'), dict(id='p2', name='Pond')])
+        with patch('app.workload.build', return_value={}) as built:
+            s.team_workload()
+        self.assertEqual(built.call_args.args[5], {'p1'})
 
 
 if __name__ == '__main__':

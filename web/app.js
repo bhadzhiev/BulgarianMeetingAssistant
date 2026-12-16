@@ -3403,6 +3403,27 @@ function earlierDailies(seriesId,rows){
   label.append(box,el('span','',' '+withDate(row.title,row.date)+(row.project?' · '+row.project:'')));line.append(label);list.append(line);}
  sync();card.append(el('summary','',AtlantaUX.count(rows.length,'earlier daily','earlier dailies')+' without a series'),el('p','hint','Choose the dailies of this team. They keep their project, notes and tasks.'),list,add);return card;
 }
+// The round of a team daily: for each person, what they said last time and the tasks that need a word. Facts by code.
+function dailyRound(daily,pinButton){
+ const {people,nobody,said_at:last}=daily.round,cards=[],quiet=[];
+ const said=(row,owner)=>{const line=el('li','daily-row'),main=el('div'),actions=el('div','action-group'),facts=[row.topic,row.due_date&&'Due '+date(row.due_date),!owner&&row.name].filter(Boolean).join(' · ');
+  main.append(statusBadge({tone:row.kind==='Blocked'?'warn':'muted',label:row.kind}),el('span','',' '+row.text));if(facts)main.append(el('p','hint',facts));
+  if(row.source.timestamp)actions.append(btn('quiet small-action',row.source.timestamp,()=>perform(async()=>{await openMeeting(row.source.meeting_id);if(detail.transcript.length)showMoment(row.source.timestamp);})));
+  actions.append(pinButton(row.text,null));line.append(main,actions);return line;};
+ const task=(row,owner)=>{const line=el('li','daily-row'),main=el('div'),actions=el('div','action-group');
+  main.append(el('span','',row.text),el('p','hint',[row.reasons.join(' · '),row.projects.join(', '),row.due_date&&'Due '+date(row.due_date),!owner&&row.name].filter(Boolean).join(' · ')));
+  actions.append(actionBtn('quiet small-action','Open task',()=>openTaskPanel(row.item_id)),pinButton(row.text,row.item_id));line.append(main,actions);return line;};
+ for(const person of [...people,nobody]){
+  if(!person.said.length&&!person.tasks.length){if(person.name)quiet.push(person.name);continue;}
+  const card=el('section','card daily-panel daily-person'),head=el('h2','daily-person-head');if(person.name)head.append(avatar(person.name));head.append(document.createTextNode(person.name||'No person named'));card.append(head);
+  if(person.tasks.length){const list=el('ul','daily-rows');list.append(...person.tasks.map(row=>task(row,person.name)));card.append(el('h3','','Tasks'),list);}
+  if(person.said.length){const list=el('ul','daily-rows');list.append(...person.said.map(row=>said(row,person.name)));card.append(el('h3','','Last daily · '+date(last.date)),list);}
+  cards.push(card);
+ }
+ if(daily.promises?.length){const card=el('section','card daily-panel');card.append(el('h2','','I promised to help'),...daily.promises.map(attentionLine));cards.push(card);}
+ if(quiet.length)cards.push(el('p','hint daily-quiet','Nothing open from the last daily or the tasks: '+quiet.join(', ')+'.'));
+ return cards;
+}
 function renderDailyBefore(data){
  const box=$('daily-before');box.replaceChildren();
  if(!data.daily){
@@ -3437,7 +3458,11 @@ function renderDailyBefore(data){
  if(!daily.team&&own)card.append(actionBtn('quiet small-action','Make team series…',()=>makeTeamSeries(own,()=>openPrepare('',own.id,'daily'))));
  box.append(card);
  if(daily.earlier?.length)box.append(earlierDailies(data.series_id,daily.earlier));
- for(const [key,title] of [['decisions','Decisions needed'],['blockers','Blockers and waiting'],['checks','Checks due'],['changed','Changes since the last daily']]){
+ const pinButton=(text,taskId)=>{const pin=actionBtn('secondary small-action','Add to agenda…',()=>add(text,taskId));pin.disabled=daily.topics.length>=3||daily.topics.some(topic=>topic.text===text||(taskId&&topic.task_id===taskId));return pin;};
+ // A team series goes person by person (2026-12-16); the blockers and checks then stand with their person.
+ const groups=daily.round?[['decisions','Decisions needed'],['round',''],['changed','Changes since the last daily']]:[['decisions','Decisions needed'],['blockers','Blockers and waiting'],['checks','Checks due'],['changed','Changes since the last daily']];
+ for(const [key,title] of groups){
+  if(key==='round'){box.append(...dailyRound(daily,pinButton));continue;}
   const rows=daily.groups[key]||[];if(!rows.length)continue;
   const group=el('section','card daily-panel'),list=el('ul','daily-rows');
   group.append(el('h2','',title));
@@ -3446,9 +3471,7 @@ function renderDailyBefore(data){
    main.append(el('span','',row.text));if(row.owner)main.append(el('span','hint',' · '+row.owner));
    if(row.source)main.append(sourceChip(row.source));
    if(row.kind==='task'&&row.item_id)actions.append(actionBtn('quiet small-action','Open task',()=>openTaskPanel(row.item_id)));
-   const pin=actionBtn('secondary small-action','Add to agenda…',()=>add(row.text,taskId));
-   pin.disabled=daily.topics.length>=3||daily.topics.some(topic=>topic.text===row.text||(taskId&&topic.task_id===taskId));
-   actions.append(pin);line.append(main,actions);list.append(line);
+   actions.append(pinButton(row.text,taskId));line.append(main,actions);list.append(line);
   }
   group.append(list);box.append(group);
  }

@@ -52,6 +52,36 @@ class ProjectLifecycleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Invalid project lifecycle'):
             self.s.projects._valid_library(saved)
 
+    def test_a_completed_project_offers_active_only_for_later_work(self):
+        s = self.s
+        def task(text, n):
+            return s.create_task(dict(text=text, project_id=self.project, request_id=str(n) * 32))
+        def new():
+            return [(t['text'], t['reason']) for t in next(p for p in s.project_workspace(self.project)['projects'] if p['id'] == self.project).get('new_work', [])]
+        task('Known open work', 1)
+        self.stage('completed')
+        self.assertEqual(new(), [])
+        task('Later work', 2)
+        self.assertEqual(new(), [('Later work', 'New')])
+        self.assertEqual(s.projects.get('projects', self.project)['lifecycle'], 'completed')
+        s.change_scope('projects', self.project, 'lifecycle_keep')
+        self.assertEqual(new(), [])
+        task('Even later', 3)
+        self.assertEqual(new(), [('Even later', 'New')])
+        self.assertNotIn('lifecycle_known', self.stage('active'))
+        self.assertEqual(new(), [])
+        with self.assertRaisesRegex(ValueError, 'not completed'):
+            s.change_scope('projects', self.project, 'lifecycle_keep')
+
+    def test_reopened_work_counts_and_a_cancelled_project_offers_nothing(self):
+        from app.project_overview import work_after_completion
+        row = lambda key, **more: dict(dict(id=key, kind='task', text=key, status='open', workflow_state='todo', created='2020-01-01T08:00:00+00:00'), **more)
+        tasks = [row('known'), row('back'), row('old meeting'), row('done', workflow_state='done'), row('idea', acceptance_state='proposed')]
+        closed = dict(lifecycle='completed', lifecycle_known=['known'])
+        self.assertEqual([(t['id'], t['reason']) for t in work_after_completion(closed, tasks, lambda t: t['id'] == 'back')], [('back', 'Reopened'), ('old meeting', 'New')])
+        for other in (dict(closed, lifecycle='cancelled'), dict(lifecycle='completed')):
+            self.assertEqual(work_after_completion(other, tasks, lambda t: False), [])
+
 
 if __name__ == '__main__':
     unittest.main()

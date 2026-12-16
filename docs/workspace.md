@@ -13,6 +13,10 @@ done and the work that remains: open tasks, results that wait for acceptance, op
 and milestones that are not reached. Nothing closes by itself; open work stays open until you close or
 move it.
 
+A **Completed** project with later work offers **Make project active** (2026-12-17): an open task that was not open when you
+completed it, so it is new or reopened. **Keep Completed** hides the offer until there is later work. Atlanta never
+changes the stage by itself.
+
 **On hold** pauses the work (2026-12-16). **Team → Workload** counts its tasks only in their own column, and Today keeps
 them behind one line, **N tasks in On hold projects**. These stay in Today: a task in Focus, a task whose next check came,
 and a promise or an agreement to help. A task that also has another live project that is not On hold is not paused. My Work and the project page
@@ -251,6 +255,15 @@ daily, decisions, blockers and checks. Add up to three topics to its agenda.
 meeting type. Topics stay on the series until you remove them or mark them
 discussed in a meeting. A topic added after a meeting started belongs to a
 later agenda.
+
+**After the daily → By project** (2026-12-17) shows the same lines by topic. Choose the project of a topic,
+or **No project** for work outside projects. Atlanta suggests a project from the linked task, your choice at an
+earlier daily, or a project name in the notes; **Use** saves it. A name inside a
+line is a weak sign: **Use all** leaves it out. Nothing is saved before you click, no AI reads
+the lines, and no task changes. When new notes rename a topic, your choice stays with its moments in the
+recording. A project can have **other names** in **Settings → Workspace → Projects**: what people say in a
+daily. A name that fits two projects gives no suggestion. **Project → Timeline → Activity** shows the topics
+that you chose for the project, with each line and its moment. **Create task…** starts with that project.
 
 **After the daily** groups pending commitments, progress, blockers and plans
 by person and shows shared or unassigned entries together. Topic labels come

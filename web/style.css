@@ -2566,3 +2566,12 @@ main:focus{outline:none}
 }
 
 .today-on-hold>summary{cursor:pointer;color:var(--muted);padding:6px 0}
+
+/* Topics of a daily by project (2026-12-17). */
+.daily-projects{display:grid;gap:12px;margin-top:12px}
+.daily-topic{border-top:1px solid var(--line-soft);padding:10px 0}
+.daily-topic .card-heading{flex-wrap:wrap;gap:8px}
+.daily-topic select{width:auto;max-width:100%}
+.daily-loose>summary{cursor:pointer;color:var(--muted);padding:6px 0}
+.timeline-daily{min-width:0;flex:1}
+.project-new-work{display:block;flex-basis:100%}

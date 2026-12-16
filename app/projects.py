@@ -17,6 +17,7 @@ COLOR = re.compile(r'#[0-9a-fA-F]{6}')
 # Project lifecycle (2026-12-16): where the project is, separate from its health (computed) and from the archive (what
 # the lists show). Active is the default and is not stored. Completed and cancelled projects keep every task as it is.
 LIFECYCLE = ('planning', 'active', 'on_hold', 'completed', 'cancelled')
+NAMES_LIMIT = 20
 DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
 
 
@@ -58,6 +59,13 @@ def _goal(value) -> str | None:
     return value.strip() or None
 
 
+def _other_names(value) -> list[str]:
+    """What people also call the project in speech (2026-12-17). Code uses them to suggest the project of a daily topic."""
+    if not isinstance(value, list) or len(value) > NAMES_LIMIT:
+        raise ValueError(f'A project can have at most {NAMES_LIMIT} other names')
+    return list({name.casefold(): name for name in map(_name, value)}.values())
+
+
 class Projects(SafeJSON):
     _data_attribute = 'data'
     def __init__(self, path: Path):
@@ -83,6 +91,9 @@ class Projects(SafeJSON):
                     raise ValueError('Invalid project archive state')
                 if kind=='projects' and ('lifecycle' in entry and entry['lifecycle'] not in LIFECYCLE[:1]+LIFECYCLE[2:]
                                          or 'lifecycle_at' in entry and not (isinstance(entry['lifecycle_at'],str) and DAY.fullmatch(entry['lifecycle_at']))):
+                    raise ValueError('Invalid project lifecycle')
+                if kind=='projects' and 'other_names' in entry:_other_names(entry['other_names'])
+                if kind=='projects' and 'lifecycle_known' in entry and not (isinstance(entry['lifecycle_known'],list) and all(isinstance(k,str) for k in entry['lifecycle_known'])):
                     raise ValueError('Invalid project lifecycle')
                 if kind=='projects' and 'goal' in entry:
                     try:_goal(entry['goal'])
@@ -277,7 +288,35 @@ class Projects(SafeJSON):
                     return project, row
         return None, None
 
-    def set_lifecycle(self, project_id: str, value, day: str) -> None:
+    def set_other_names(self, project_id, names) -> None:
+        self.guard_write()
+        project = self.get('projects', project_id)
+        if not project:
+            raise ValueError('This project no longer exists. Reload and try again.')
+        names = [n for n in _other_names(names) if n.casefold() != project['name'].casefold()]
+        if names:
+            project['other_names'] = names
+        else:
+            project.pop('other_names', None)
+
+    @staticmethod
+    def _work_seen(entry, known) -> None:
+        """The open tasks that the person left in a completed project; any other open task offers Active again (2026-12-17).
+
+        IDs and not times: a task made from an older meeting has the date of that meeting."""
+        if entry.get('lifecycle') == 'completed':
+            entry['lifecycle_known'] = sorted(known)
+        else:
+            entry.pop('lifecycle_known', None)
+
+    def keep_completed(self, project_id, known) -> None:
+        self.guard_write()
+        entry = self.get('projects', project_id)
+        if not entry or entry.get('lifecycle') != 'completed':
+            raise ValueError('This project is not completed. Reload and try again.')
+        self._work_seen(entry, known)
+
+    def set_lifecycle(self, project_id: str, value, day: str, known=()) -> None:
         """Planning, active, on hold, completed or cancelled. The day records when the stage began."""
         self.guard_write()
         entry = self.get('projects', project_id)
@@ -292,6 +331,7 @@ class Projects(SafeJSON):
         else:
             entry['lifecycle'] = value
         entry['lifecycle_at'] = day
+        self._work_seen(entry, known)
 
     def set_archived(self, project_id: str, archived: bool) -> None:
         self.guard_write()
@@ -349,6 +389,10 @@ class Projects(SafeJSON):
                     added['lifecycle'] = entry['lifecycle']
                     if isinstance(entry.get('lifecycle_at'), str) and DAY.fullmatch(entry['lifecycle_at']):
                         added['lifecycle_at'] = entry['lifecycle_at']
+                    if 'lifecycle_known' in entry:
+                        added['lifecycle_known'] = list(entry['lifecycle_known'])
+                if kind == 'projects' and entry.get('other_names'):
+                    added['other_names'] = _other_names(entry['other_names'])
                 if kind == 'projects' and isinstance(entry.get('repositories'), list):
                     from .github_source import REPO
                     added['repositories'] = [r for r in entry['repositories'] if isinstance(r, str) and REPO.fullmatch(r)][:30]

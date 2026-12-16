@@ -21,6 +21,23 @@ def _plural(count: int, one: str, many: str) -> str:
     return f'{count} {one if count == 1 else many}'
 
 
+def open_tasks(tasks: list[dict]) -> list[dict]:
+    return [t for t in tasks if _open(t)]
+
+
+def work_after_completion(project: dict, tasks: list[dict], reopened) -> list[dict]:
+    """Open tasks that were not open when the person completed the project, or last kept it completed.
+
+    Atlanta only offers Active (2026-12-17); the stage stays the person's choice. reopened(task) is true for a task
+    that left Done.
+    """
+    if project.get('lifecycle') != 'completed' or 'lifecycle_known' not in project:
+        return []
+    known = set(project['lifecycle_known'])
+    return sorted((dict(id=t['id'], text=t['text'], reason='Reopened' if reopened(t) else 'New') for t in open_tasks(tasks) if t['id'] not in known),
+                  key=lambda row: row['text'].casefold())
+
+
 def overview(project: dict, tasks: list[dict], milestones: list[dict], today: str, waiting_name) -> dict:
     """tasks are the full items of the project, with their histories. waiting_name(task) gives who a task waits for."""
     accepted = [t for t in tasks if t.get('kind') == 'task' and t.get('acceptance_state') != 'proposed' and not t.get('dismissed')]

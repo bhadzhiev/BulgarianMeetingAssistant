@@ -1670,7 +1670,7 @@ class MeetingService:
 
     def change_scope(self, kind, entry_id, action, name=None, value=None):
         """Update project and series metadata or remove a project or series."""
-        if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore', 'lifecycle', 'team'} or action in {'type', 'team'} and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore', 'lifecycle'} and kind != 'projects':
+        if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore', 'lifecycle', 'lifecycle_keep', 'names', 'team'} or action in {'type', 'team'} and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore', 'lifecycle', 'lifecycle_keep', 'names'} and kind != 'projects':
             raise ValueError('Invalid change')
         with self.lock, self.projects.lock:
             if action == 'type':
@@ -1691,7 +1691,11 @@ class MeetingService:
                 self.projects.set_details(entry_id, owner, value.get('start_date') or None, value.get('target_date') or None)
             elif action == 'lifecycle':
                 # Never closes a task, a milestone or a risk: the completion review shows them and the person decides.
-                self.projects.set_lifecycle(entry_id, value, dt.date.today().isoformat())
+                self.projects.set_lifecycle(entry_id, value, dt.date.today().isoformat(), self._open_task_ids(entry_id))
+            elif action == 'lifecycle_keep':
+                self.projects.keep_completed(entry_id, self._open_task_ids(entry_id))
+            elif action == 'names':
+                self.projects.set_other_names(entry_id, value)
             elif action in {'archive', 'restore'}:
                 self.projects.set_archived(entry_id, action == 'archive')
             elif action == 'rename':
@@ -1706,6 +1710,11 @@ class MeetingService:
                         self.library.update(meeting['id'], series_id=None)
             self.projects.save()
             return dict(projects=self.projects.data)
+
+    def _open_task_ids(self, project_id):
+        from .project_overview import open_tasks
+        with self.items.lock:
+            return [i['id'] for i in open_tasks(self.item_list(light=True)['items']) if project_id in i['effective_project_ids']]
 
     def _milestone_of(self, value, project_ids):
         """A milestone ID for a new task: an open milestone of one of its projects, or None (2026-12-14)."""
@@ -2276,6 +2285,10 @@ class MeetingService:
                     milestones=(rows_here := [milestone_status(m, items_here, today) for m in p.get('milestones') or []]),
                     schedule=(plan := project_schedule(p, items_here, rows_here, today)),
                     health=project_health(p, items_here, rows_here, plan, today)))
+            from .project_overview import work_after_completion
+            for card in cards:
+                if card.get('lifecycle') == 'completed':
+                    card['new_work'] = work_after_completion(card, [self.items.items[i['id']] for i in data['items'] if card['id'] in i['effective_project_ids'] and i['id'] in self.items.items], self._reopened_at)
             # The chosen project gets what it needs now (app/project_overview.py), read from the full items with histories.
             chosen = next((c for c in cards if c['id'] == project_id and project_id != '__none__'), None)
             if chosen:
@@ -2454,8 +2467,10 @@ class MeetingService:
                     mapping=self.projects.merge(archived_metadata['projects.json'])
                     self.projects.save()
                 # A restored meeting follows its project by name, not only by ID.
+                from .daily_projects import remap as remap_topics
                 for meeting_id in restored:
                     meeting = self.library.get(meeting_id)
+                    remap_topics(self.library.directory(meeting_id), mapping['projects'])
                     project_id = mapping['projects'].get(meeting.get('project_id'), meeting.get('project_id'))
                     series_id = mapping['series'].get(meeting.get('series_id'), meeting.get('series_id'))
                     if not self.projects.get('projects', project_id):

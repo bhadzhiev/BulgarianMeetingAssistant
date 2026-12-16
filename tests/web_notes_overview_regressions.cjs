@@ -13,7 +13,7 @@ assert.match(app,/function notesOverview\(minutes\)/);
 assert.match(app,/filter\(name=>name&&!\/\^SPEAKER\[ _-\]\?\\d\+\$\/i\.test\(name\)\)/);
 assert.match(app,/'open question'\]\]/);
 assert.match(app,/holds\.onclick=\(\)=>switchTab\('outcomes'\)/);
-assert.match(app,/if\(!notesEditing\)\$\('notes'\)\.append\(notesOverview\(minutes\)\)/);
+assert.match(app,/if\(!notesEditing\)\$\('notes'\)\.append\(\.\.\.\[notesOverview\(minutes\),glanceSection\(minutes\)/);
 assert.match(app,/'AI notes from the recording of '\+date\(detail\.created\)\+'\. Each point links to the moment it comes from\./);
 for(const name of ['.notes-overview','.owner-group','.notes-footer'])assert.ok(css.includes(name),name+' is styled');
 console.log('Notes overview PASS: who was present, counts, tasks by owner and the source note.');

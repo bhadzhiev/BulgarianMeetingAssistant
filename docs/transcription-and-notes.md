@@ -734,3 +734,18 @@ Empty note sections are hidden while reading and remain available in the editor.
 and its action appear only for pending, open meeting items; an old Review route opens
 **Tasks & decisions** when nothing is pending. Updated-note proposals keep their separate
 review action. The Review page no longer repeats the Summary from Notes.
+
+## Read the notes faster
+
+- **At a glance** opens the notes: the outcome, the decisions, the blockers, the questions for you and the next steps. Atlanta
+  takes these from the saved statements, so it needs no AI request and also works for older notes.
+- **By person** shows a daily as a table: progress, today and blockers. A line without a known name stays in the last row.
+  The same plans and blockers wait below, line by line, with their review controls.
+- **Changes since the previous meeting** compares the notes with the latest earlier meeting in the same series. Without a
+  series, it uses the same project and meeting type. A daily without a project follows the previous daily without a project.
+  Choose **Compare…**: Atlanta first shows the two meetings, the model, the
+  address and the size. It sends only the saved notes, never the transcripts or the private observations. Each change shows
+  both statements and their moments. Earlier open points without a match are in a separate list; this does not mean that they are done.
+- **Analytics → Questions** separates the open questions of the notes from the possible questions of the transcript.
+- **Processing details** shows the AI requests of the meeting: number, cut or failed requests, tokens and the longest request.
+  A server that does not report tokens shows "not reported". Older runs have no numbers.

@@ -182,8 +182,10 @@ def openai_json(messages, schema, name, model, api_key, settings=None, timeout=6
                    response_format={'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}})
     if max_completion_tokens is not None:
         payload['max_completion_tokens'] = max_completion_tokens
-    response = post_json('https://api.openai.com/v1/chat/completions', payload,
-        headers={'Authorization': 'Bearer ' + api_key}, timeout=timeout)
+    from . import ai_usage
+    with ai_usage.request(name, model) as usage:
+        response = usage['response'] = post_json('https://api.openai.com/v1/chat/completions', payload,
+            headers={'Authorization': 'Bearer ' + api_key}, timeout=timeout)
     # Every caller learns about a cut answer, not only the ones that set a limit: notes split the part,
     # and the others show the reason instead of a JSON error (2026-12-02).
     if response['choices'][0].get('finish_reason') == 'length':

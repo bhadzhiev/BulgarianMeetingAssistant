@@ -227,6 +227,7 @@ def fit_output(settings, messages, max_tokens, name, schema=None) -> int:
 
 def complete_json(settings, messages, schema, name, timeout=600, api_key='', max_tokens=None):
     from meeting_assistant import post_json, extract_json
+    from . import ai_usage
     base_url = validate_base_url(settings.get('local_ai_base_url', DEFAULT_BASE_URL))
     model = settings.get('local_ai_model', DEFAULT_MODEL)
     mode = settings.get('local_ai_format', 'json_schema')
@@ -268,7 +269,8 @@ def complete_json(settings, messages, schema, name, timeout=600, api_key='', max
         reasoning = 'low'
     # Reading the work of one daily is a long extraction, not a judgment: on a cloud API it gets low thinking, so
     # the output limit goes to the answer; a thinking local Qwen3.5 gets none, as for the notes (2026-12-13).
-    if reasoning == 'default' and name == 'daily_work':
+    # Comparing two sets of notes is the same kind of work (2026-12-16).
+    if reasoning == 'default' and name in {'daily_work', 'meeting_changes'}:
         if is_remote(base_url):
             reasoning = 'low'
         elif isinstance(model, str) and re.search(r'(?:^|/)qwen3\.5(?:-|$)', model, re.I):
@@ -284,8 +286,9 @@ def complete_json(settings, messages, schema, name, timeout=600, api_key='', max
     elif mode == 'json_object':
         payload['response_format'] = {'type': 'json_object'}
     try:
-        response = post_json(base_url + '/chat/completions', payload, timeout=timeout,
-            **({'headers': {'Authorization': 'Bearer ' + api_key}} if api_key else {}))
+        with ai_usage.request(name, model) as usage:
+            response = usage['response'] = post_json(base_url + '/chat/completions', payload, timeout=timeout,
+                **({'headers': {'Authorization': 'Bearer ' + api_key}} if api_key else {}))
     except Exception as exc:
         advice = access_problem(exc, api_key) or 'Check the API URL, model and response format in Settings.'
         raise ValueError(f'Configured API request failed. {advice} No cloud fallback was used.' + server_reason(exc)) from exc

@@ -17,7 +17,7 @@ backend into `/Applications/Atlanta.app`.
 ```sh
 .venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 162 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 163 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -82,6 +82,11 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   parallel requests, one background job) per Analyze, the result only in `team-analysis.json`, never in notes,
   exports, search or emails. Selected observations may be used in private 1:1 preparation only: the manager chooses them, opts context into the AI preview, and approves that destination. This output stays in `private-preparation.md`, separate from exported `review.md`. The private observations of the notes
   still never judge a person.
+- **Changes since the previous meeting need a confirmation each time** (`app/meeting_changes.py`, since 2026-12-16): Compare sends the saved
+  notes of two meetings (no transcript, no private observations) to the model that the preview showed; another source or model is refused.
+  A change stays only with both statements; code lists the earlier open points without a match. The result (`meeting-changes.json`) changes no task.
+- **AI request numbers hold no text** (`app/ai_usage.py`): stage, model, seconds, tokens and result stay in `ai-usage.json` of the meeting
+  and show in Processing details.
 - **Increments read dailies only on request** (`app/increments.py`, since 2026-12-13): Team → Increments shows the
   model, address and size, and sends one request per daily only after the person confirms. The result stays in the
   meeting folder (`daily-work.json`); a mention stays only with its quote at its moment. The team report

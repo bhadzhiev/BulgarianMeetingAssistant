@@ -202,6 +202,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, self.server.service.increment_report_job.status(parse_qs(url.query).get('job', [''])[0]))
         if url.path == '/api/increments/status':
             return self.respond(200, self.server.service.increment_job.status(parse_qs(url.query).get('job', [''])[0]))
+        if url.path == '/api/meeting-changes/status':
+            return self.respond(200, self.server.service.meeting_changes_job.status(parse_qs(url.query).get('job', [''])[0]))
         if url.path == '/api/team-analysis/status':
             return self.respond(200, self.server.service.team_analysis_job.status(parse_qs(url.query).get('job', [''])[0]))
         if url.path == '/api/team/review/prepare':
@@ -489,6 +491,13 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.increment_job.start(body)
             elif path == '/api/increments/stop':
                 result = service.increment_job.stop(body.get('job'))
+            elif path == '/api/meeting-changes/preview':
+                from app import meeting_changes
+                result = meeting_changes.preview(service, body)
+            elif path == '/api/meeting-changes/start':
+                result = service.meeting_changes_job.start(body)
+            elif path == '/api/meeting-changes/stop':
+                result = service.meeting_changes_job.stop(body.get('job'))
             elif path == '/api/team-analysis/preview':
                 from app import team_analysis
                 result = team_analysis.preview(service, body)

@@ -8,6 +8,7 @@ import queue
 import re
 import threading
 import time
+from . import ai_usage
 from .prompts import record_usage
 
 
@@ -124,7 +125,7 @@ class MeetingAutomation:
             key=service.ai_key(settings.get('title_provider'))
             try:
                 record_usage(directory,'title',settings['_prompt_snapshot'])
-                title,basis=generate_title(directory,settings,key)
+                with ai_usage.collect(directory,'title'):title,basis=generate_title(directory,settings,key)
             finally:service.processing_slot.release()
             with service.lock:
                 current=service.library.get(meeting_id)

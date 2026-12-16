@@ -12,12 +12,14 @@ function node(tag='',cls='',text=''){return {tag,className:cls,textContent:text,
  c.detail.meeting_review_count=2;c.switchTab('review');assert.equal(opened,1);assert.equal(get('review-panel').hidden,false);assert.equal(rendered,2,'each switch builds the panel it opens');
  assert.match(app,/\$\('tab-review'\)\.hidden=!meetingReviewCount\(detail\)/);
 }
-// Stored question flags and topic hits never become visible chores in recording analytics.
+// Topic hits stay hidden. Detected questions show apart from the open questions of the notes, closed and without actions (2026-12-16).
 {
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);};
- const c=vm.createContext({$:get,el:node,detail:{transcript:[{}],analytics:{questions:[{text:'Кой започва?',answered:false}],topics:[{name:'MacBooks',matches:[{text:'Макар че'}]}],speakers:[{speaker:'Иван'}],total_speech_seconds:5}},shortDuration:()=> '5s',speakerStats:(target)=>target.append(node('div','','speaking time')),emptyNote:text=>node('p','',text)});
+ const c=vm.createContext({$:get,el:node,AtlantaTasks:require('../web/task-model.js'),AtlantaUX:{count:(n,word)=>n+' '+word+(n===1?'':'s')},citedLine:({text})=>node('p','',text),time:String,detail:{transcript:[{}],minutes:{open_questions:[{text:'Кой носи ключа?'}]},analytics:{questions:[{text:'Кой започва?',answered:false}],topics:[{name:'MacBooks',matches:[{text:'Макар че'}]}],speakers:[{speaker:'Иван'}],total_speech_seconds:5}},shortDuration:()=> '5s',speakerStats:(target)=>target.append(node('div','','speaking time')),emptyNote:text=>node('p','',text)});
  vm.runInContext(slice('function renderMeetingAnalytics(','async function loadAnalytics('),c);c.renderMeetingAnalytics();
- const target=get('meeting-analytics-content');assert.equal(target.children.length,1);assert.equal(target.children[0].children[0].textContent,'Talk time');assert.equal(get('reanalyze').disabled,false);
+ const target=get('meeting-analytics-content');assert.equal(target.children.length,2);assert.equal(target.children[0].children[0].textContent,'Talk time');
+ const questions=target.children[1].children;assert.equal(questions[1].textContent,'1 open question in the notes');assert.equal(questions[3].tag||questions[3].tagName||'details','details');assert.equal(questions[3].children[0].textContent,'1 possible question in the transcript');
+ assert.doesNotMatch(slice('function renderMeetingAnalytics(','async function loadAnalytics('),/Not marked as answered|actionBtn|topic\.matches/);assert.equal(get('reanalyze').disabled,false);
  assert.doesNotMatch(slice('function renderGlobalAnalytics(','function renderTrackers('),/Not marked as answered|metric\('Questions'|topic\.matches/);
  assert.doesNotMatch(html,/TALK TIME · TOPICS · QUESTIONS/);
 }

@@ -169,7 +169,11 @@ def before(service, result, series, meetings, registry):
                                                source=dict(meeting_id=latest['id'], meeting_title=latest['title'],
                                                            meeting_date=latest.get('started_at') or latest['created'],
                                                            timestamp=event.get('evidence_timestamp'))))
-    return dict(topics=agenda(series), agenda_revision=digest(agenda(series)), groups=groups, team=series['project_id'] is None,
+    team = {}
+    if series['project_id'] is None:
+        from .daily_people import build as by_person, promises
+        team = dict(round=by_person(service, meetings, registry), promises=promises(service, meetings))
+    return dict(team, topics=agenda(series), agenda_revision=digest(agenda(series)), groups=groups, team=series['project_id'] is None,
                 earlier=earlier(service) if series['project_id'] is None else [],
                 latest_meeting=dict(id=latest['id'], title=latest['title']) if latest else None)
 

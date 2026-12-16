@@ -237,8 +237,14 @@ one there. A **team series** belongs to no project (2026-12-16): use it when the
 daily work in several projects. **Make team series…** changes a series of one project into a
 team series; its meetings, agenda and tasks stay. A team series lists the **earlier dailies without a
 series**: choose the dailies of this team and add them in one step. They keep their project, so no
-task changes its project. The checks of a team series read the tasks of all projects that are not
-archived. On **New meeting**, the Daily stand-up type selects the team series when there is one clear
+task changes its project. A team series goes **person by person** (2026-12-16), in the same order each day. A person shows the tasks
+that need a word (blocked, waiting, next check due, due today, past due, ready for review, planned start
+passed) and what they said at the last daily: blockers, agreed work and the plan of that day, each with its
+moment. A line that you skipped does not return, and a line that became a task shows as that task. Tasks come
+from all projects that are not archived; tasks of On hold projects stay out until their next check comes.
+**No person named** keeps the lines and tasks without a known person. **I promised to help** shows your
+promises from these dailies. Agreements from a 1:1 do not show here, because this page is often on a shared
+screen. Code selects everything; no AI reads it. On **New meeting**, the Daily stand-up type selects the team series when there is one clear
 choice. The view shows changes since the last
 daily, decisions, blockers and checks. Add up to three topics to its agenda.
 **Start next daily** opens recording setup with that project (if any), series and

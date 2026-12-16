@@ -315,9 +315,10 @@ NOTES_PART_CHARS = 10000
 # Measured with Qwen on Bulgarian: about 2.4 characters per token and 2,500 tokens of instructions.
 from .local_ai import CHARS_PER_TOKEN  # noqa: E402  one estimate for every AI request
 # The notes request without the transcript: about 5,300 tokens by the 2-characters-per-token estimate on
-# 13.11.2026 (instructions and schema, with the reasons of decisions and the context of open questions).
+# 13.11.2026 (instructions and schema, with the reasons of decisions and the context of open questions), about 6,300
+# on 16.12.2026 with the precision rules (assumptions and exceptions, the moment of each statement, answered questions).
 # The real size is measured for each run (prompt_tokens); this value is the Settings check.
-PROMPT_TOKENS = 6000
+PROMPT_TOKENS = 6500
 MAX_PART_CHARS = 400000
 
 

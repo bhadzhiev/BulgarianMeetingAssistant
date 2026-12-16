@@ -64,6 +64,10 @@ class NotesEvaluationTests(unittest.TestCase):
             self.assertIn('| m1 | 8 → 7 |', run.stdout)
             self.assertIn('| **Total** | 8 (-1) |', run.stdout)
             self.assertEqual(before, sorted(p.stat().st_mtime_ns for p in library.rglob('*')))
+            (library / 'm1' / 'minutes.proposed.json').write_text(json.dumps(dict(MINUTES, decisions=[]), ensure_ascii=False))
+            proposed = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'evaluate_notes.py'), '--library', str(library), '--proposed'],
+                                      capture_output=True, text=True, check=True)
+            self.assertIn('| m1 | 8 → 7 |', proposed.stdout)
             bad = Path(tmp) / 'set.json'; bad.write_text(json.dumps(['../etc']))
             refused = subprocess.run([sys.executable, str(ROOT / 'scripts' / 'evaluate_notes.py'), '--library', str(library), '--set', str(bad)],
                                      capture_output=True, text=True)

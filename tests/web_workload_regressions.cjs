@@ -11,8 +11,8 @@ assert.match(load,/const data=await api\('\/api\/team\/workload'\);if\(sequence!
 console.log('Workload tab PASS: tab, panel, route and a stale load ignored.');
 // The table: counts by code, a note that a count does not judge a person, and the tasks of a person on request.
 const render=slice('function renderWorkload(','function teamPeriodText(');
-assert.match(app,/const WORKLOAD_COLUMNS=\[\['owned','Owner'\],\['shared','Shared'\],\['later','Starts later'\],\['in_progress','In progress'\],\['waiting','Waiting or blocked'\],\['review','Ready for review'\],\['overdue','Past due'\],\['overdue_blocked','Past due while blocked'\],\['due_soon','Due in 7 days'\],\['no_due','No due date'\],\['high','High priority'\]\];/);
-assert.match(render,/a count does not judge a person\. Open a person to see the work\./);
+assert.match(app,/const WORKLOAD_COLUMNS=\[\['owned','Owner'\],\['shared','Shared'\],\['later','Starts later'\],\['in_progress','In progress'\],\['waiting','Waiting or blocked'\],\['review','Ready for review'\],\['overdue','Past due'\],\['overdue_blocked','Past due while blocked'\],\['due_soon','Due in 7 days'\],\['no_due','No due date'\],\['high','High priority'\],\['on_hold','In On hold projects'\]\];/);
+assert.match(render,/a count does not judge a person\. Tasks in On hold projects have their own column and do not count in the others\. Open a person to see the work\./);
 assert.match(render,/emptyNote\('Nobody is in your team today\. Add people in My team\.'\)/);
 assert.match(render,/toggle\.onclick=\(\)=>\{detail\.hidden=!detail\.hidden;toggle\.setAttribute\('aria-expanded',String\(!detail\.hidden\)\)/);
 assert.match(render,/btn\('quiet workload-task-title',task\.text,\(\)=>perform\(\(\)=>openTaskPanel\(task\.id\)\)\)/);

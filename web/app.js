@@ -3649,6 +3649,7 @@ function renderToday(attention,upcoming={}){
   ['Ready for review',groups.review.map(item=>task(item,'The work is delivered and waits for your check',item.due_date)),'',()=>openWorkView('review')],
   ['I promised to help',attention.groups.help||[],'',null],
  ];
+ const split=AtlantaTasks.splitOnHold(sections.map(([,rows])=>rows),itemsData.items||[],{projects:projectList(),today,focus:groups.focus.map(item=>item.id)});split.sections.forEach((rows,i)=>{sections[i][1]=rows;});
  // One task, one card (2026-12-15): later sections add their reason to the first card instead of repeating the task.
  AtlantaTasks.mergeToday(sections.map(([,rows,,,ahead],i)=>({rows,keep:i===0||!!ahead}))).forEach((rows,i)=>{sections[i][1]=rows;});
  let shown=0;
@@ -3660,6 +3661,8 @@ function renderToday(attention,upcoming={}){
   body.append(section);if(rows.length&&!ahead)shown++;
  }
  if(!shown)body.append(emptyNote('Nothing else needs you now.'));
+ // Paused work does not call for action, but it never disappears without a word (2026-12-16).
+ if(split.held.length){const held=el('details','today-on-hold');held.append(el('summary','',AtlantaUX.count(split.held.length,'task')+' in On hold projects'),el('p','hint','These tasks would show above if their project was active. Put one in Focus, or set its next check, to keep it in Today.'),...split.held.map(attentionLine));body.append(held);}
  if(groups.inbox){const inbox=el('div','notice today-inbox');inbox.append(el('span','',AtlantaUX.count(groups.inbox,'proposed task')+' wait in the Inbox.'),actionBtn('secondary small-action','Open Inbox',()=>perform(()=>openWorkView('inbox'))));body.append(inbox);}
 }
 // Opens My Work on one task view, as its view buttons do.
@@ -4509,7 +4512,7 @@ async function loadTeam(){
  if(sequence!==teamSequence||view!=='team')return;teamData=fresh;teamReviewRows=reviews.reviews;renderTeam();if(teamHistoryPersonId)await loadTeamHistory(teamHistoryPersonId);
 }
 // Workload (2026-12-15): the open tasks of each active member, counted by code. Facts, not a score; no AI.
-const WORKLOAD_COLUMNS=[['owned','Owner'],['shared','Shared'],['later','Starts later'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['overdue_blocked','Past due while blocked'],['due_soon','Due in 7 days'],['no_due','No due date'],['high','High priority']];
+const WORKLOAD_COLUMNS=[['owned','Owner'],['shared','Shared'],['later','Starts later'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['overdue_blocked','Past due while blocked'],['due_soon','Due in 7 days'],['no_due','No due date'],['high','High priority'],['on_hold','In On hold projects']];
 async function loadWorkload(sequence){
  const panel=$('team-workload-panel');
  $('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-review-panel').hidden=$('team-attention-panel').hidden=$('team-increments-panel').hidden=true;panel.hidden=false;
@@ -4520,7 +4523,7 @@ async function loadWorkload(sequence){
 }
 function renderWorkload(data){
  const panel=$('team-workload-panel'),people=new Map((state.people||[]).map(p=>[p.id,p]));panel.replaceChildren();
- panel.append(el('p','hint','Open tasks of the people in your team today. Atlanta counts them from the tasks; a count does not judge a person. Open a person to see the work.'));
+ panel.append(el('p','hint','Open tasks of the people in your team today. Atlanta counts them from the tasks; a count does not judge a person. Tasks in On hold projects have their own column and do not count in the others. Open a person to see the work.'));
  if(!data.members.length){panel.append(emptyNote('Nobody is in your team today. Add people in My team.'));return;}
  const table=el('table','workload-table'),head=el('tr');head.append(el('th','','Person'),...WORKLOAD_COLUMNS.map(([,title])=>el('th','',title)));table.append(el('thead'),el('tbody'));table.tHead.append(head);
  for(const row of data.members){
@@ -4529,7 +4532,7 @@ function renderWorkload(data){
   const detail=el('tr','workload-detail'),detailCell=el('td');detailCell.colSpan=WORKLOAD_COLUMNS.length+1;detail.append(detailCell);detail.hidden=true;
   toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));if(!detail.hidden&&!detailCell.childNodes.length){
    if(!row.tasks.length)detailCell.append(el('p','hint','No open tasks.'));
-   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,waitingOnName({...task,workflow_state:task.state})&&'Waiting on '+waitingOnName({...task,workflow_state:task.state}),task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
+   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.on_hold?'Project on hold':'',task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,waitingOnName({...task,workflow_state:task.state})&&'Waiting on '+waitingOnName({...task,workflow_state:task.state}),task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
     t.append(btn('quiet workload-task-title',task.text,()=>perform(()=>openTaskPanel(task.id))),el('span','hint',facts.join(' · ')));detailCell.append(t);}}};
   table.tBodies[0].append(line,detail);
  }

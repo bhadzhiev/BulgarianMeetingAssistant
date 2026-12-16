@@ -13,6 +13,11 @@ done and the work that remains: open tasks, results that wait for acceptance, op
 and milestones that are not reached. Nothing closes by itself; open work stays open until you close or
 move it.
 
+**On hold** pauses the work (2026-12-16). **Team → Workload** counts its tasks only in their own column, and Today keeps
+them behind one line, **N tasks in On hold projects**. These stay in Today: a task in Focus, a task whose next check came,
+and a promise or an agreement to help. A task that also has another live project that is not On hold is not paused. My Work and the project page
+show all tasks, and no task changes. When the project is Active again, its tasks return to both views.
+
 A project without a goal, an owner, a target date or a milestone shows **Set up this project** on its
 overview. Write the goal there, and go to the owner, the target date or a first milestone in one step. The
 section shows the existing work of the project. It lists open tasks without a project whose repository is
@@ -274,6 +279,7 @@ counts the open tasks from the task list; no AI reads them, and nothing leaves t
   do not count in **Past due**: blocked is not late, as in the 1:1 facts. The count uses the
   state today; the 1:1 facts use the state on the due date.
 - **High priority**: tasks with the High or Critical priority.
+- **In On hold projects**: open tasks of paused projects (2026-12-16). The other columns do not count them.
 
 The person with the most owned tasks comes first. Click a name to see the tasks, and click a
 task to open it. A task with an owner name that several people share counts for nobody, and the

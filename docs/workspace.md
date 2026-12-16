@@ -111,9 +111,10 @@ Atlanta sets the state of each milestone by code and shows the reasons next to i
 - **At risk**: a linked task is blocked or past its due date, or the target is within 7 days
   and tasks are still open, or the start date passed and every open linked task is still To do.
   A start date in the future shows as "starts in N days".
-- **On track**: the other cases with linked tasks. When every linked task is done, the reason
-  asks you to mark it reached after you check the result.
+- **On track**: the other cases with linked tasks.
 - **No tasks**: no task is linked yet.
+
+When every linked task is done, Atlanta suggests **Mark reached**, also after the target date. Check the result first.
 
 Only accepted, visible, active tasks count. Atlanta does not mark a milestone reached by
 itself, and no AI is used. Deleting a milestone keeps its tasks; they lose the link, and the

@@ -4,11 +4,11 @@ const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.
 const ctx={};vm.runInNewContext(slice('function inlineMarkdown(','// Rendered markdown for texts')+';this.inlineMarkdown=inlineMarkdown;this.renderMarkdown=renderMarkdown;',ctx);
 const md=ctx.renderMarkdown;
 // Links: https only, opened in the default browser, after all HTML is escaped.
-assert.equal(ctx.inlineMarkdown('See [the plan](https://example.com/a?x=1&y=2).'),'See <a href="https://example.com/a?x=1&amp;y=2" target="_blank" rel="noopener noreferrer">the plan</a>.');
-assert.equal(ctx.inlineMarkdown('Open https://example.com/x, then reply'),'Open <a href="https://example.com/x" target="_blank" rel="noopener noreferrer">https://example.com/x</a>, then reply');
+assert.equal(ctx.inlineMarkdown('See [the plan](https://example.com/a?x=1&y=2).'),'See <a href="https://example.com/a?x=1&amp;y=2" target="_blank" rel="noopener noreferrer" tabindex="0">the plan</a>.');
+assert.equal(ctx.inlineMarkdown('Open https://example.com/x, then reply'),'Open <a href="https://example.com/x" target="_blank" rel="noopener noreferrer" tabindex="0">https://example.com/x</a>, then reply');
 assert.doesNotMatch(ctx.inlineMarkdown('[x](javascript:alert(1)) <img src=x onerror=1>'),/<a|<img/,'no script links and no raw HTML');
 assert.doesNotMatch(ctx.inlineMarkdown('http://plain.example'),/<a/,'plain http stays text');
-assert.equal(ctx.inlineMarkdown('https://a.example/**x**'),'<a href="https://a.example/**x**" target="_blank" rel="noopener noreferrer">https://a.example/**x**</a>','emphasis does not break a link');
+assert.equal(ctx.inlineMarkdown('https://a.example/**x**'),'<a href="https://a.example/**x**" target="_blank" rel="noopener noreferrer" tabindex="0">https://a.example/**x**</a>','emphasis does not break a link');
 assert.match(md('```\nhttps://example.com\n```'),/<pre><code>https:\/\/example\.com<\/code><\/pre>/,'code keeps links as text');
 // The Markdown that the backend makes from HTML mail renders as structure.
 const html=md('## Report\n\nHello **team**,\nsee [the plan](https://example.com).\n\n- First\n- Second\n\n> Old message\n>\n> line two');

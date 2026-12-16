@@ -88,9 +88,9 @@ def list_models(base_url, api_key=''):
             payload = json.load(response)
     except urllib.error.HTTPError as exc:
         if exc.code in {401, 403}:
-            hint = (' The saved key was refused.' if api_key else
-                    ' Save the API key for this address in Settings first, or type the model name.')
-            raise ValueError('The AI endpoint asks for authentication to list its models.' + hint + server_reason(exc)) from exc
+            # The caller sends the key only to the address it was saved for, so a new address has none yet.
+            advice = access_problem(exc, api_key) if api_key else KEY_MISSING + ' Save the API key for this address in Settings first, or type the model name.'
+            raise ValueError('Cannot list the models. ' + advice + server_reason(exc)) from exc
         raise ValueError('Cannot read models from the configured AI endpoint. Check its URL and that the server is running.' + server_reason(exc)) from exc
     except Exception as exc:
         raise ValueError('Cannot read models from the configured AI endpoint. Check its URL and that the server is running.') from exc
@@ -120,6 +120,25 @@ def schema_hint(schema):
         else:
             hint['enum'] = values
     return hint
+
+
+KEY_REFUSED = 'The server refused the API key.'
+KEY_MISSING = 'The server asks for an API key.'
+ACCESS_REFUSED = 'The server refused access.'
+
+
+def access_problem(exc, api_key=''):
+    """What to do when the server refuses the key or the access; empty for every other error.
+
+    A refused key is not a problem of the URL, the model or the response format, and the general advice sent a person
+    to check those first (2026-12-16)."""
+    code = getattr(exc, 'code', None)
+    if code == 401:
+        return (KEY_REFUSED + ' Enter it again in Settings → Notes & AI, save, and click Load available models to test it.' if api_key else
+                KEY_MISSING + ' Enter it in Settings → Notes & AI and save.')
+    if code == 403:
+        return ACCESS_REFUSED + ' Check that your API key can use this address and this model.'
+    return ''
 
 
 def server_reason(exc):
@@ -268,7 +287,8 @@ def complete_json(settings, messages, schema, name, timeout=600, api_key='', max
         response = post_json(base_url + '/chat/completions', payload, timeout=timeout,
             **({'headers': {'Authorization': 'Bearer ' + api_key}} if api_key else {}))
     except Exception as exc:
-        raise ValueError('Configured API request failed. Check the API URL, model and response format in Settings. No cloud fallback was used.' + server_reason(exc)) from exc
+        advice = access_problem(exc, api_key) or 'Check the API URL, model and response format in Settings.'
+        raise ValueError(f'Configured API request failed. {advice} No cloud fallback was used.' + server_reason(exc)) from exc
     try:
         choice = response['choices'][0]
         if choice.get('finish_reason') == 'length':

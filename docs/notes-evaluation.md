@@ -19,6 +19,9 @@ L="$HOME/Library/Application Support/io.github.bhadzhiev.meeting-assistant/meeti
 - `--set` reads a JSON list of meeting folder names. Keep the same list for every comparison.
 - `--against` reads `<folder>/<meeting>/minutes.json`: other notes of the same meetings, for example from a changed
   prompt. Each cell then shows `before → after`, and the total row shows the change.
+- `--proposed` compares each meeting's saved notes with `minutes.proposed.json`, the new notes that
+  **Update notes** keeps for review. Update the notes of the meetings in your list, run the check with
+  `--proposed`, and then accept or reject the new notes in the app.
 - `--details` lists every signal with its statement. `--json` prints everything as JSON.
 
 ## The signals

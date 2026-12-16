@@ -9,7 +9,8 @@ print it, or write it with --output to a path outside the repository.
   .venv/bin/python scripts/evaluate_notes.py --library <meetings folder> --set my-set.json --against <folder>
 
 --set reads a JSON list of meeting folder names. --against reads <folder>/<meeting>/minutes.json, other notes of
-the same meetings (for example from a changed prompt), and shows the change of each count.
+the same meetings (for example from a changed prompt), and shows the change of each count. --proposed compares each
+meeting's saved notes with its minutes.proposed.json: the new notes that Update notes keeps for review.
 """
 from __future__ import annotations
 
@@ -81,10 +82,13 @@ def main(argv=None) -> int:
     parser.add_argument('--set', type=Path, help='a JSON list of meeting folder names')
     parser.add_argument('--latest', type=int, default=20, help='without --set: the newest meetings with notes (20)')
     parser.add_argument('--against', type=Path, help='a folder with <meeting>/minutes.json to compare')
+    parser.add_argument('--proposed', action='store_true', help="compare with each meeting's minutes.proposed.json")
     parser.add_argument('--details', action='store_true', help='list each signal with its statement')
     parser.add_argument('--json', action='store_true', help='print the results as JSON')
     parser.add_argument('--output', type=Path, help='write the report to this file instead of printing it')
     args = parser.parse_args(argv)
+    if args.proposed and args.against:
+        parser.error('Choose --against or --proposed')
     chosen = read(args.set) if args.set else None
     if args.set and not (isinstance(chosen, list) and all(isinstance(n, str) and n and '/' not in n and n not in ('.', '..') for n in chosen)):
         parser.error('--set must be a JSON list of meeting folder names')
@@ -94,7 +98,8 @@ def main(argv=None) -> int:
         if not isinstance(minutes, dict) or not isinstance(segments, list):
             print(f'Skipped {folder.name}: no notes or no transcript', file=sys.stderr)
             continue
-        other = read(args.against / folder.name / 'minutes.json') if args.against else None
+        other = (read(folder / 'minutes.proposed.json') if args.proposed else
+                 read(args.against / folder.name / 'minutes.json') if args.against else None)
         rows.append((folder.name, evaluate(minutes, segments), evaluate(other, segments) if isinstance(other, dict) else None))
     if not rows:
         parser.error('No meeting has notes and a transcript')

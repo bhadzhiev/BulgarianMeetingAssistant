@@ -104,7 +104,7 @@ class PartSizeTests(unittest.TestCase):
         local = dict(DEFAULTS, summarizer='local')
         self.assertEqual(processing.notes_part_chars(local), 10000)
         self.assertEqual(processing.notes_part_chars(dict(local, local_ai_context=262144, local_ai_max_tokens=16384)), 400000)
-        self.assertEqual(processing.notes_part_chars(dict(local, local_ai_context=65536, local_ai_max_tokens=8192)), 102688)
+        self.assertEqual(processing.notes_part_chars(dict(local, local_ai_context=65536, local_ai_max_tokens=8192)), 101688)
         # A small context gets a smaller part: what is left after the answer and the prompt.
         self.assertEqual(processing.notes_part_chars(dict(local, local_ai_context=12288, local_ai_max_tokens=4096), 5000), 6384)
 
@@ -285,6 +285,21 @@ class SchemaHintTests(unittest.TestCase):
             local_ai.complete_json(dict(DEFAULTS, summarizer='local'), [dict(role='user', content='x')], schema, 'meeting_minutes')
         self.assertNotIn('"39"', sent['messages'][-1]['content'])
         self.assertEqual(len(sent['response_format']['json_schema']['schema']['properties']['at']['enum']), 40)
+
+
+class PrecisionRuleTests(unittest.TestCase):
+    def test_the_prompt_separates_assumptions_moments_and_answered_questions(self):
+        # Precision rules (2026-12-16), measured with scripts/evaluate_notes.py.
+        from meeting_assistant import llm_prompt
+        prompt = llm_prompt('[00:00:01] Да.')
+        for rule in ('Работно предположение („приемаме, че…“) не е решение',
+                     'запиши крайния смисъл с изключението',
+                     'Моментът е там, където се казва самото твърдение, не началото на срещата',
+                     'Факти от различни моменти са отделни твърдения',
+                     'Въпрос, на който по-късно в текста е отговорено, не е отворен',
+                     'не заменяй неясен термин с предполагаем'):
+            self.assertIn(rule, prompt)
+
 
 if __name__ == '__main__':
     unittest.main()

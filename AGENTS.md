@@ -25,6 +25,9 @@ cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 Rules:
 
 - **The venv has no pytest.** Always use unittest.
+- **Tests never open the real macOS Keychain.** All libraries share one Keychain item, so a test that saves a key would
+  replace the person's real key. `tests/keychain_guard.py` keeps credentials in memory; it is installed when a module
+  imports from the `tests` package. A new module that saves keys imports it or patches each `KeyStore`.
 - The suite does not cover real microphones, permissions, ScreenCaptureKit, diarization
   quality or paid APIs. State what you verified and what you could not.
 - After editing anything under `web/`, run the full cjs suite — see below.

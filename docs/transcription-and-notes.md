@@ -744,6 +744,7 @@ review action. The Review page no longer repeats the Summary from Notes.
   The same plans and blockers wait below, line by line, with their review controls.
 - **Changes since the previous meeting** compares the notes with the latest earlier meeting in the same series. Without a
   series, it uses the same project and meeting type. A daily without a project follows the previous daily without a project.
+  Each statement goes with its person and topic, so the same words of two people stay two statements (2026-12-17).
   Choose **Compare…**: Atlanta first shows the two meetings, the model, the
   address and the size. It sends only the saved notes, never the transcripts or the private observations. Each change shows
   both statements and their moments. Earlier open points without a match are in a separate list; this does not mean that they are done.

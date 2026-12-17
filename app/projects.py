@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import re
+import secrets
 import threading
 import uuid
 
@@ -352,6 +353,30 @@ class Projects(SafeJSON):
             removed = {entry_id}
         self.data['series'] = [s for s in self.data['series'] if s['id'] not in removed]
         return removed
+
+    def adopt_milestone(self, archived: dict, milestone_id, mapping):
+        """The milestone of a restored task in this library, or None when the archive does not have it either.
+
+        merge() joins a project by its name and keeps the local entry, so its archived milestones are not here yet
+        (2026-12-17). One with the same name is the same milestone; another one is added. Only milestones of restored
+        tasks come back, so a milestone that the person deleted does not return by itself."""
+        for entry in archived.get('projects') or []:
+            row = next((m for m in entry.get('milestones') or [] if m['id'] == milestone_id), None)
+            project = self.get('projects', mapping.get(entry['id'], entry['id'])) if row else None
+            if not project:
+                continue
+            rows = project.setdefault('milestones', [])
+            same = next((m for m in rows if m['id'] == milestone_id or m['name'].casefold() == row['name'].casefold()), None)
+            if same:
+                return same['id']
+            from .milestones import MAX_MILESTONES
+            if len(rows) >= MAX_MILESTONES:
+                return None
+            self.guard_write()
+            added = dict(row, id=secrets.token_hex(6)) if self.milestone(milestone_id)[1] else dict(row)
+            rows.append(added)
+            return added['id']
+        return milestone_id if self.milestone(milestone_id)[1] else None
 
     def merge(self, other: dict) -> dict:
         """Add the projects and series of an archive. Returns {kind: {archived ID: ID in this library}}.

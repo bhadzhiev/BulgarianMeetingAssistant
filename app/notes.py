@@ -48,9 +48,21 @@ def _key(text: str) -> str:
 
 
 def _source_differs(old: dict, new: dict) -> bool:
-    """The same statement with another moment or another exact quote. A quote the AI did not find changes nothing."""
-    return (new.get('evidence_timestamp') is not None and new.get('evidence_timestamp') != old.get('evidence_timestamp')
+    """The same statement with another moment, other further moments or another exact quote. What the AI did not find changes nothing."""
+    return (new.get('evidence_timestamps') is not None and set(new['evidence_timestamps']) != set(old.get('evidence_timestamps') or [])
+            or new.get('evidence_timestamp') is not None and new.get('evidence_timestamp') != old.get('evidence_timestamp')
             or new.get('quote') is not None and new.get('quote') != old.get('quote'))
+
+
+def _point_moments_differ(old: dict, new: dict) -> bool:
+    """The points of a discussion topic keep their words, and one of them has another moment."""
+    return any(b.get('evidence_timestamp') is not None and b['evidence_timestamp'] != a.get('evidence_timestamp')
+               for a, b in zip(old.get('points') or [], new.get('points') or []))
+
+
+def _same_evidence(old: dict, new: dict) -> bool:
+    return ((old['text'], old.get('evidence_timestamp'), old.get('quote')) == (new['text'], new.get('evidence_timestamp'), new.get('quote'))
+            and (new.get('evidence_timestamps') is None or set(new['evidence_timestamps']) == set(old.get('evidence_timestamps') or [])))
 
 
 def _task_details_differ(old: dict, new: dict) -> bool:
@@ -79,8 +91,9 @@ def changes(current: dict | None, proposed: dict) -> list[dict]:
         # A condensed overview is one edit. Applying a new version must not append its paragraphs
         # to older checked ones that express the same conclusions in a different order.
         if field == 'summary' and old and new and max(len(old), len(new)) > 1:
-            if len(old) == len(new) and all(_key(a['text']) == _key(b['text']) and not _source_differs(a, b)
-                                            for a, b in zip(old, new)):
+            if len(old) == len(new) and all(_key(a['text']) == _key(b['text']) for a, b in zip(old, new)):
+                # The same overview: each paragraph with another proof is a choice of its own.
+                result.extend(_change(field, 'source', i, i, a, b) for i, (a, b) in enumerate(zip(old, new)) if _source_differs(a, b))
                 continue
             result.append(_change(field, 'replace', None, None,
                                   dict(text='\n\n'.join(item['text'] for item in old),
@@ -99,7 +112,7 @@ def changes(current: dict | None, proposed: dict) -> list[dict]:
                            for key in NOTE_CONTEXT.get(field, ()))
                     or _points_differ(field, old[match], new[j])):
                 result.append(_change(field, 'changed', match, j, old[match], new[j]))
-            elif _source_differs(old[match], new[j]):
+            elif _source_differs(old[match], new[j]) or field == 'discussion' and _point_moments_differ(old[match], new[j]):
                 # The words stay; the moment or the quote that proves them is new. A person sees it and chooses.
                 result.append(_change(field, 'source', match, j, old[match], new[j]))
         pairs = sorted(((difflib.SequenceMatcher(None, _key(_text(field, old[i])), _key(_text(field, new[j]))).ratio(), i, j)
@@ -141,26 +154,37 @@ def apply(current: dict | None, proposed: dict, accepted) -> dict:
             continue
         field, new = change['field'], copy.deepcopy(change['proposed'])
         if change['kind'] == 'replace':
-            saved = {(item['text'], item.get('evidence_timestamp'), item.get('quote')): item
-                     for item in result[field]}
-            result[field] = [copy.deepcopy(saved.get((item['text'], item.get('evidence_timestamp'), item.get('quote')),
-                                                     dict(item, review='ai'))) for item in proposed[field]]
+            saved = result[field]
+            result[field] = [copy.deepcopy(next((item for item in saved if _same_evidence(item, row)), dict(row, review='ai'))) for row in proposed[field]]
         elif change['kind'] == 'added':
             result.setdefault(field, []).append(new if field == 'discussion' else dict(new, review='ai'))
         elif change['kind'] == 'removed':
             removed[field].append(change['current_index'])
         elif change['kind'] == 'source':
             item = result[field][change['current_index']]
+            if field == 'discussion':
+                for point, fresh in zip(item['points'], new['points']):
+                    if fresh.get('evidence_timestamp') is not None and fresh['evidence_timestamp'] != point.get('evidence_timestamp'):
+                        point.update(evidence_timestamp=fresh['evidence_timestamp'], review='ai')
+                continue
+            if new.get('evidence_timestamps') is not None:
+                item['evidence_timestamps'] = new['evidence_timestamps']
             item.update(evidence_timestamp=new.get('evidence_timestamp', item.get('evidence_timestamp')), quote=new.get('quote', item.get('quote')))
             item['review'] = 'ai'
         else:
             item = result[field][change['current_index']]
             if field == 'discussion':
-                # A new run replaces the points of a topic as a whole, after the person chose it.
-                item.update(topic=new['topic'], points=new['points'])
+                # A new run replaces the points of a topic as a whole, after the person chose it. A point that is the same
+                # in words and moment keeps its check.
+                checked = {(p['text'], p.get('evidence_timestamp')): p.get('review', 'ai') for p in item['points']}
+                item.update(topic=new['topic'], points=[dict(p, review=checked.get((p['text'], p.get('evidence_timestamp')), 'ai')) for p in new['points']])
                 continue
             # The quote proves the statement: a new statement takes its own quote, or none. The old quote proved the old words.
             item['quote'] = new.get('quote')
+            # The further moments proved the old words too.
+            item.pop('evidence_timestamps', None)
+            if new.get('evidence_timestamps') is not None:
+                item['evidence_timestamps'] = new['evidence_timestamps']
             if field == 'tasks':
                 item.update(task=new['task'], evidence_timestamp=new['evidence_timestamp'],
                             **{name: new[name] for name in TASK_DETAILS if new.get(name) is not None})

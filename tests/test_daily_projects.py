@@ -39,9 +39,12 @@ class DailyProjectsTests(unittest.TestCase):
         review = self.service.detail(key)['daily_review']
         return {u['topic'] or u['lines'][0]['text']: u for u in review['projects']}, review['revision']
 
+    def save(self, key, body):
+        return dp.save(self.service, key, dict(dict(projects_revision=dp.revision(self.service.library.directory(key))), **body))
+
     def choose(self, key, **choices):
         units, revision = self.units(key)
-        return dp.save(self.service, key, dict(revision=revision, choices=[dict(id=units[name]['id'], project_id=value) for name, value in choices.items()]))
+        return self.save(key, dict(revision=revision, choices=[dict(id=units[name]['id'], project_id=value) for name, value in choices.items()]))
 
     def test_a_choice_covers_every_line_of_the_topic_and_can_be_taken_back(self):
         key = self.meeting('2026-12-10', updates=[line('Dug the bed', '00:01:00', 'Soil'), line('Cut grass', '00:03:00', 'Lawn')],
@@ -53,7 +56,7 @@ class DailyProjectsTests(unittest.TestCase):
         units, _ = self.units(key)
         self.assertEqual((units['Soil']['project_id'], units['Lawn']['chosen'], units['Lawn']['project_id'], units['No key']['chosen']), (self.garden, True, None, False))
         self.assertEqual(set(dp.assigned(self.service, key)), {r['key'] for r in units['Soil']['lines']})
-        dp.save(self.service, key, dict(revision=revision, choices=[dict(id=units['Soil']['id'], clear=True)]))
+        self.save(key, dict(revision=revision, choices=[dict(id=units['Soil']['id'], clear=True)]))
         self.assertFalse(self.units(key)[0]['Soil']['chosen'])
 
     def test_a_renamed_topic_keeps_its_choice_by_its_moments(self):
@@ -113,7 +116,7 @@ class DailyProjectsTests(unittest.TestCase):
         self.choose(key, Yard=self.garden)
         units, revision = self.units(key)
         other = units['Yard']['lines'][1]
-        save = lambda **entry: dp.save(s, key, dict(revision=self.units(key)[1], choices=[dict(id=other['id'], **entry)]))
+        save = lambda **entry: self.save(key, dict(revision=self.units(key)[1], choices=[dict(id=other['id'], **entry)]))
         save(project_id=self.pond)
         got = lambda name='Yard': [(r['project_id'], r['own']) for r in self.units(key)[0][name]['lines']]
         self.assertEqual(got(), [(self.garden, False), (self.pond, True)])
@@ -168,13 +171,22 @@ class DailyProjectsTests(unittest.TestCase):
         s.change_scope('projects', self.garden, 'delete')
         self.assertFalse(self.units(key)[0]['Soil']['chosen'])
 
+    def test_a_page_with_older_choices_never_writes_over_newer_ones(self):
+        key = self.meeting('2026-12-10', updates=[line('Dug the bed', '00:01:00', 'Soil')])
+        page = self.service.detail(key)['daily_review']
+        send = lambda project: dp.save(self.service, key, dict(revision=page['revision'], projects_revision=page['projects_revision'], choices=[dict(id='topic:soil', project_id=project)]))
+        send(self.garden)
+        with self.assertRaisesRegex(WorkItemConflict, 'another window'):
+            send(self.pond)
+        self.assertEqual(self.units(key)[0]['Soil']['project_id'], self.garden)
+
     def test_a_stale_page_and_a_wrong_project_are_refused(self):
         key = self.meeting('2026-12-10', updates=[line('Dug the bed', '00:01:00', 'Soil')])
         units, revision = self.units(key)
         for error, body in [(WorkItemConflict, dict(revision='old', choices=[dict(id='topic:soil', project_id=None)])), (WorkItemConflict, dict(revision=revision, choices=[dict(id='topic:gone')])),
                             (ValueError, dict(revision=revision, choices=[dict(id='topic:soil', project_id='f' * 12)])), (ValueError, dict(revision=revision, choices=[]))]:
             with self.assertRaises(error):
-                dp.save(self.service, key, body)
+                self.save(key, body)
         self.assertEqual(dp.choices(self.service.library.directory(key)), [])
 
     def test_a_restored_meeting_follows_its_projects(self):

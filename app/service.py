@@ -2455,6 +2455,7 @@ class MeetingService:
                 validate_graph({key: portable.get(key, {}) for key in COLLECTIONS}, portable['items'])
                 for item in portable['items'].values():
                     normalize(item)
+        unlinked = []
         def merge(staging, restored):
             from .commit_journal import CommitJournal
             # Weekly reviews are the person's own notes: a library with its own keeps them; an empty one gets the saved.
@@ -2513,7 +2514,13 @@ class MeetingService:
                             if 'project_ids' in restored_item:
                                 restored_item['project_ids'] = sorted({mapping['projects'].get(key, key) for key in restored_item['project_ids']
                                     if self.projects.get('projects', mapping['projects'].get(key, key))})
+                            if restored_item.get('milestone_id'):
+                                restored_item['milestone_id'] = self.projects.adopt_milestone(archived_metadata.get('projects.json') or {}, restored_item['milestone_id'], mapping['projects'])
+                                if restored_item['milestone_id'] is None:
+                                    unlinked.append(item_id)
                             self.items.items[item_id] = restored_item
+                    # The milestones go in first: a task never points to one that is not saved.
+                    self.projects.save()
                     for collection in COLLECTIONS:
                         for key, record in portable.get(collection, {}).items():
                             if collection == 'conversation_links':
@@ -2541,7 +2548,7 @@ class MeetingService:
                     self.library.update(meeting_id, status='interrupted', progress='Restored from an archive',
                                         error='This meeting was busy when it was archived. Use More → Recover audio.')
             self._refresh_items()
-        return dict(self.backups(), recovered_metadata=recovered_metadata, **result)
+        return dict(self.backups(), recovered_metadata=recovered_metadata, unlinked_milestones=len(unlinked), **result)
 
     def reveal_backup(self, name):
         import subprocess

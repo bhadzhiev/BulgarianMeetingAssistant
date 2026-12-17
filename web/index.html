@@ -247,7 +247,7 @@
       </section>
       <details class="source-about"><summary>About GitHub in Atlanta</summary>
         <p class="hint">Sync is read-only. GitHub.com only. Atlanta reads the open issues and pull requests that the token can see, up to 300 per filter, newest change first. Sync uses GET requests. The app cannot introspect every token permission. Publishing an issue or comment is a separate POST after you approve its account, repository and text. GitHub status stays separate from the local task status. Repository reports send only an explicitly approved snapshot to the shown AI endpoint. Collecting reports does not write to GitHub.</p>
-        <p class="hint">Repository reports stay on this Mac and are included in Archive/Restore. Delete reports individually, or clear all report data here even after disconnecting. Saved work item source quotes and existing archives remain.</p><button id="report-clear-all" class="danger-text" type="button">Clear all local repository reports</button>
+        <p class="hint">Repository reports stay on this Mac and are included in Archive/Restore. Delete one report in its view, or delete all reports here, also after you disconnect. Saved work item source quotes and existing archives remain.</p><button id="report-clear-all" class="danger-text" type="button">Delete all local repository reports</button>
         <p class="hint">Disconnect removes the local credential, not the token on GitHub. Clearing the cache keeps promoted source quotes and archives.</p>
         <div class="work-actions work-cache"><select id="github-cache-account" aria-label="Cached GitHub account"></select><button id="github-clear" class="danger" type="button">Clear local GitHub cache</button></div>
       </details>
@@ -584,7 +584,7 @@
 <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd></td><td>Back and forward <span class="hint">or ⌥← ⌥→</span></td></tr>
 <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>While recording: Important, Decision, Check later</td></tr>
 <tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>In the Inbox: next and previous proposal</td></tr>
-<tr><td><kbd>a</kbd> <kbd>s</kbd> <kbd>d</kbd> <kbd>r</kbd></td><td>In the Inbox: accept, snooze, dismiss, restore</td></tr>
+<tr><td><kbd>a</kbd> <kbd>s</kbd> <kbd>d</kbd> <kbd>r</kbd></td><td>In the Inbox: accept, snooze, skip, restore</td></tr>
 <tr><td><kbd>?</kbd></td><td>Show this list</td></tr>
 </tbody></table>
 <div class="editor-actions"><button id="shortcuts-close" class="primary" type="button">Close</button></div></dialog>

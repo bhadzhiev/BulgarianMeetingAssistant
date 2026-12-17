@@ -1381,7 +1381,7 @@ function taskRow(task,index,busy,mentions=[task]) {
  if(item&&item.links.length>1) { const also=meetingChips(item,detail.item_meetings,detail.id); also.prepend(el('span','hint','Also in')); main.append(also,historyBlock(item,detail.item_meetings)); }
  // A task, for example a corrective action, becomes a GitHub draft or links to an existing issue.
  if(item){const edit=el('button','secondary small-action','Edit task'),remove=el('button','quiet small-action danger-text','Delete');edit.type=remove.type='button';edit.disabled=remove.disabled=busy;edit.onclick=()=>perform(()=>openTaskPanel(item.id));remove.onclick=()=>perform(()=>deleteItem(item));if(item.acceptance_state!=='proposed'){const actions=el('div','action-group task-item-actions');actions.append(compactAction(doneButton(item,busy),item.status==='done'?'restore':'check'),compactAction(edit,'edit'),compactAction(remove,'trash'));main.append(actions);}else main.append(compactAction(edit,'edit'));}
- if(item?.acceptance_state==='proposed'){const accept=el('button','primary small-action','Accept into My Work'),skip=el('button','secondary small-action','Skip proposal');accept.type=skip.type='button';accept.disabled=skip.disabled=busy;accept.onclick=()=>perform(()=>changeItem(item,{acceptance_state:'accepted'}));skip.onclick=()=>perform(()=>changeWithUndo(item,{dismissed:true},'Proposal skipped: '+item.text,{dismissed:false}));const link=btn('secondary small-action','Link to existing task');link.disabled=busy;link.onclick=()=>perform(async()=>{const at=stampSeconds(task.evidence_timestamp||'00:00:00'),first=detail.transcript.findIndex(s=>s.start<=at&&s.end>=at);if(first<0)throw new Error('Select the supporting transcript passage to link this action.');await suggestTask(link,{provider:'meeting',id:detail.id,revision:detail.transcript_revision,first,last:first,link_only:true,proposal_item_id:item.id,proposal_item_revision:item.revision});});const actions=el('div','action-group proposal-actions');compactAction(accept,'check',{label:true});compactAction(link,'link',{label:true});compactAction(skip,'close',{label:true});actions.append(accept,link,skip);main.append(actions);}
+ if(item?.acceptance_state==='proposed'){const accept=el('button','primary small-action','Accept task'),skip=el('button','secondary small-action','Skip proposal');accept.type=skip.type='button';accept.disabled=skip.disabled=busy;accept.onclick=()=>perform(()=>changeItem(item,{acceptance_state:'accepted'}));skip.onclick=()=>perform(()=>changeWithUndo(item,{dismissed:true},'Proposal skipped: '+item.text,{dismissed:false}));const link=btn('secondary small-action','Link to existing task');link.disabled=busy;link.onclick=()=>perform(async()=>{const at=stampSeconds(task.evidence_timestamp||'00:00:00'),first=detail.transcript.findIndex(s=>s.start<=at&&s.end>=at);if(first<0)throw new Error('Select the supporting transcript passage to link this action.');await suggestTask(link,{provider:'meeting',id:detail.id,revision:detail.transcript_revision,first,last:first,link_only:true,proposal_item_id:item.id,proposal_item_revision:item.revision});});const actions=el('div','action-group proposal-actions');compactAction(accept,'check',{label:true});compactAction(link,'link',{label:true});compactAction(skip,'close',{label:true});actions.append(accept,link,skip);main.append(actions);}
  if(item&&item.acceptance_state!=='proposed') meta.append(githubActions({kind:'item',id:item.id},(detail.github_links||[]).filter(l=>l.resource.id===item.id)));
  if(!item){const create=btn('secondary small-action','Create task in My Work…');create.disabled=busy;create.title='Review the title, owner and deadline, then create a task in My Work';create.onclick=()=>perform(()=>openManualTask(detail.id,{text:task.task||'',details:task.details||'',owner:task.owner||'',due:task.due_date||'',mention:index}));const actions=el('div','action-group task-item-actions');actions.append(compactAction(create,'taskAdd',{label:true}));main.append(actions);}
  row.append(el('span'),main); return row;
@@ -1825,7 +1825,7 @@ function dueInfo(task,today) {
  return [days<=7?'soon':'later','Due in '+days+(days===1?' day':' days')];
 }
 let itemKind='task', sourceFilter=stored('tasks-source')||'', itemsData={items:[],pending:[],meetings:{}};
-const STATUS_FILTERS={task:[['open','Open'],['overdue','Overdue'],['done','Done'],['all','All'],['snoozed','Snoozed'],['dismissed','Dismissed']],decision:[['current','In force'],['proposed','Proposed'],['accepted','Accepted'],['superseded','Replaced'],['all','All'],['snoozed','Snoozed'],['dismissed','Dismissed']]};
+const STATUS_FILTERS={task:[['open','Open'],['overdue','Overdue'],['done','Done'],['all','All'],['snoozed','Snoozed'],['dismissed','Hidden']],decision:[['current','In force'],['proposed','Proposed'],['accepted','Accepted'],['superseded','Replaced'],['all','All'],['snoozed','Snoozed'],['dismissed','Hidden']]};
 const statusFilter={task:stored('tasks-status')||'open',decision:'current'};
 const DECISION_LABELS={proposed:'Proposed',accepted:'Accepted',superseded:'Replaced'};
 // One state for a decision: what was decided, and whether a person must look at it again.
@@ -2057,7 +2057,7 @@ function itemActions(item,row,{direct=false}={}) {
  remove.onclick=()=>perform(()=>deleteItem(item));
  const snooze=el('button','quiet',item.snoozed_until?'Unsnooze':'Snooze'),dismiss=el('button','quiet',item.dismissed?'Restore to My Work':'Hide item');
  snooze.onclick=()=>perform(async()=>{if(item.snoozed_until){await changeItem(item,{snoozed_until:null});return;}const day=new Date();day.setDate(day.getDate()+1);const value=await askDate('Snooze in My Work until dd.mm.yyyy. The item status and sources stay unchanged.',AtlantaUX.iso(day));if(value!==null)await changeItem(item,{snoozed_until:value});});
- dismiss.title='Hides this item in My Work and every linked meeting. Undo is available.';dismiss.onclick=()=>perform(()=>item.dismissed?changeItem(item,{dismissed:false}):changeWithUndo(item,{dismissed:true},'Dismissed: '+item.text,{dismissed:false}));
+ dismiss.title='Hides this item in My Work and every linked meeting. Undo is available.';dismiss.onclick=()=>perform(()=>item.dismissed?changeItem(item,{dismissed:false}):changeWithUndo(item,{dismissed:true},'Hidden: '+item.text,{dismissed:false}));
  if(item.kind==='task'&&item.acceptance_state!=='proposed'){const group=el('button','quiet','Add to main task…');group.onclick=()=>perform(()=>openTaskHierarchy({childIds:[item.id]}));actions.append(group);const mail=el('button','quiet','Send by email…');mail.onclick=()=>perform(()=>openTaskEmail(item.id));actions.append(mail);}
  if(!direct&&item.kind!=='task')actions.append(edit);actions.append(snooze,dismiss,merge);if(!direct)actions.append(remove);return actions;
 }
@@ -2657,7 +2657,7 @@ async function openGitHubItem(key){
  if(readers.current(request)&&view==='tasks'&&workTab==='github'){$('github-detail').replaceChildren(head,body,actions);readerFocus($('github-detail'));}
 }
 $('github-connect').onclick=()=>perform(async()=>{const token=$('github-token').value.trim();try{await api('/api/github/connect',{token});await loadGitHub();await loadRepoReports();}finally{$('github-token').value='';}});
-$('github-disconnect').onclick=()=>perform(async()=>{if(!(await ask('Remove the GitHub token from this Mac? The token stays valid on GitHub until you revoke it there.',{ok:'Disconnect',danger:true})))return;await api('/api/github/disconnect',{});await loadGitHub();repoReport=null;repoReportId='';$('repo-report-detail').replaceChildren();});
+$('github-disconnect').onclick=()=>perform(async()=>{if(!(await ask('Disconnect GitHub on this Mac? Atlanta deletes the saved token. The token stays valid on GitHub until you revoke it there.',{ok:'Disconnect',danger:true})))return;await api('/api/github/disconnect',{});await loadGitHub();repoReport=null;repoReportId='';$('repo-report-detail').replaceChildren();});
 $('github-connection').onclick=()=>perform(loadGitHub);
 $('github-sync').onclick=()=>perform(async()=>{await api('/api/github/overview/sync',{filter:ghFilter});ghWasRunning=true;await loadGitHub();});
 $('github-cancel').onclick=()=>perform(async()=>{await api('/api/github/cancel',{});await loadGitHub();});
@@ -2695,7 +2695,7 @@ async function loadRepoReports(){
 }
 async function openRepoReport(id){const sequence=++repoLoadSequence;repoReportId=id;$('report-list').value=id;if(!id){repoReport=null;$('repo-report-detail').replaceChildren();return;}const detail=await api('/api/github/reports/detail?id='+encodeURIComponent(id));if(sequence!==repoLoadSequence||id!==repoReportId)return;repoReport=detail;renderRepoReport();syncRoute(true);}
 $('report-list').onchange=()=>perform(()=>openRepoReport($('report-list').value));
-$('report-clear-all').onclick=()=>perform(async()=>{if(await ask('Delete all local repository reports, cached diffs and AI results for every cached account? Saved work item source quotes and existing archives remain.',{ok:'Clear reports',danger:true})){await api('/api/github/reports/clear',{confirmed:true});repoReportId='';repoReport=null;$('repo-report-detail').replaceChildren();toast('Local repository reports cleared');}});
+$('report-clear-all').onclick=()=>perform(async()=>{if(await ask('Delete all local repository reports, cached diffs and AI results for every cached account? Saved work item source quotes and existing archives remain.',{ok:'Delete reports',danger:true})){await api('/api/github/reports/clear',{confirmed:true});repoReportId='';repoReport=null;$('repo-report-detail').replaceChildren();toast('Local repository reports deleted');}});
 $('report-cancel').onclick=()=>perform(async()=>{await api('/api/github/reports/cancel',{});await loadRepoReports();});
 $('repo-report-form').onsubmit=event=>{event.preventDefault();perform(async()=>{const result=await api('/api/github/reports/collect',{repository:$('report-repository').value.trim(),branch:$('report-branch').value.trim(),start:$('report-start').value,end:$('report-end').value});repoReportId=result.report_id;await loadRepoReports();});};
 async function analyzeRepoReport(){
@@ -2810,9 +2810,9 @@ function meetingMatchCard(p,ev){
   const other=el('select');other.setAttribute('aria-label','Other task');other.append(option('Other task…',''),...itemsData.items.filter(i=>i.kind==='task'&&i.acceptance_state!=='proposed'&&!i.dismissed&&!ids.includes(i.id)).map(i=>option(i.text.slice(0,90),i.id)));
   other.onchange=()=>{const t=byId[other.value];if(t)perform(()=>review('other',{task_id:t.id,task_revision:t.revision}));};actions.append(other);
   if(m.field==='tasks'&&!isNew)actions.append(actionBtn('secondary small-action','New task',()=>review('new')));
-  actions.append(actionBtn('quiet small-action','Reject',()=>review('reject')));
- }else if(p.state==='stale'){const open=btn('secondary small-action','Open meeting');open.onclick=()=>perform(()=>openMeeting(m.meeting_id));const dismiss=btn('secondary small-action','Dismiss');dismiss.onclick=()=>perform(()=>review('reject'));actions.append(el('span','hint','The notes changed after this proposal'),open,dismiss);}
- else actions.append(el('span','hint',p.state==='linked'?'Linked':p.state==='accepted'?'New task':p.state));
+  actions.append(actionBtn('quiet small-action','Skip proposal',()=>review('reject')));
+ }else if(p.state==='stale'){const open=btn('secondary small-action','Open meeting');open.onclick=()=>perform(()=>openMeeting(m.meeting_id));const skip=btn('secondary small-action','Skip proposal');skip.onclick=()=>perform(()=>review('reject'));actions.append(el('span','hint','The notes changed after this proposal'),open,skip);}
+ else actions.append(el('span','hint',p.state==='linked'?'Linked':p.state==='accepted'?'New task':p.state==='dismissed'?'Skipped':p.state));
  card.append(actions);return card;
 }
 async function graphAction(action,body){await api('/api/work/'+action,body);await refreshAfterItemChange();}
@@ -2826,19 +2826,19 @@ function renderWorkGraph(){
 }
 function renderProposals(graph,sources,evidence,today){
  proposalFiltersEl.replaceChildren();
- for(const value of ['pending','stale','snoozed','dismissed','all']){const b=el('button',proposalFilter===value?'selected':'',value[0].toUpperCase()+value.slice(1));b.onclick=()=>{proposalFilter=value;renderTasks();};proposalFiltersEl.append(b);}
+ for(const value of ['pending','stale','snoozed','dismissed','all']){const b=el('button',proposalFilter===value?'selected':'',value==='dismissed'?'Skipped':value[0].toUpperCase()+value.slice(1));b.onclick=()=>{proposalFilter=value;renderTasks();};proposalFiltersEl.append(b);}
  meetingProposalListEl.replaceChildren();proposalListEl.replaceChildren();
  const proposals=(graph.proposals||[]).filter(p=>proposalFilter==='all'||(proposalFilter==='dismissed'?p.state==='dismissed':proposalFilter==='stale'?p.state==='stale':p.state==='pending'&&(proposalFilter==='snoozed'?p.snoozed_until>today:!p.snoozed_until||p.snoozed_until<=today)));
  for(const p of proposals){
   if(itemKind==='task'&&managerView==='inbox'&&stored('task-search')&&!p.text.toLowerCase().includes(stored('task-search').toLowerCase()))continue;
   if(p.origin==='meeting_match'&&p.match){meetingProposalListEl.append(meetingMatchCard(p,evidence[p.evidence_id]));continue;}
   const card=el('div','work-proposal'),ev=evidence[p.evidence_id],source=sources[ev?.source_id];
-  const top=el('div','proposal-top');top.append(source?originChip(source.provider,sourceLabel(source),()=>openSource(source)):originChip('','Unavailable source'),el('span','hint',(['gmail_ai','repo_ai'].includes(p.origin)?'AI suggestion · ':'')+p.kind+' · '+(p.state==='stale'?'stale · the source changed':p.state)+(p.snoozed_until?' · snoozed until '+p.snoozed_until:'')));
+  const top=el('div','proposal-top');top.append(source?originChip(source.provider,sourceLabel(source),()=>openSource(source)):originChip('','Unavailable source'),el('span','hint',(['gmail_ai','repo_ai'].includes(p.origin)?'AI suggestion · ':'')+p.kind+' · '+(p.state==='stale'?'stale · the source changed':p.state==='dismissed'?'skipped':p.state)+(p.snoozed_until?' · snoozed until '+p.snoozed_until:'')));
   card.append(top,el('strong','proposal-text',p.text));
   if(p.fields&&Object.keys(p.fields).length)card.append(el('p','hint',Object.entries(p.fields).map(([name,value])=>(name==='due_date'?'Due date':name==='owner'?'Owner':'Deadline')+': '+(name==='due_date'?date(value):value)).join(' · ')));
   if(source?.remote?.authority==='github')card.append(el('p','hint','GitHub '+(source.remote.kind==='pull_request'?'PR':'issue')+' state: '+source.remote.state+' · local task status is independent'+(!source.available?' · Source unavailable':'')));
   if(ev){card.append(...evidenceQuote(ev.quote),el('p','hint',(source?source.account:'Unavailable source')+' · saved revision '+ev.source_revision.slice(0,12)));}
-  const actions=el('div','work-actions'),review=(action,extra={})=>graphAction('review',{id:p.id,revision:p.revision,action,...extra}).then(()=>toast(action==='accept'?'Accepted: '+p.text.slice(0,120):action==='link'?'Linked: '+p.text.slice(0,120):action==='dismiss'?'Proposal dismissed':action==='restore'?'Proposal restored':extra.snoozed_until?'Snoozed until '+date(extra.snoozed_until):'Snooze cleared'));
+  const actions=el('div','work-actions'),review=(action,extra={})=>graphAction('review',{id:p.id,revision:p.revision,action,...extra}).then(()=>toast(action==='accept'?'Accepted: '+p.text.slice(0,120):action==='link'?'Linked: '+p.text.slice(0,120):action==='dismiss'?'Proposal skipped: '+p.text.slice(0,120):action==='restore'?'Proposal restored':extra.snoozed_until?'Snoozed until '+date(extra.snoozed_until):'Snooze cleared'));
   const button=(label,run,kb)=>{const b=el('button','secondary small-action',label);if(kb)b.dataset.kb=kb;b.onclick=()=>perform(run);actions.append(b);return b;};
   if(p.state==='pending'){
    button('Edit & accept',()=>{const title=card.querySelector('.proposal-text');inlineEdit(title,p.text,async value=>{await review('accept',{text:value});},p.kind+' text');});
@@ -2847,7 +2847,7 @@ function renderProposals(graph,sources,evidence,today){
    button('Link',async()=>{const target=itemsData.items.find(i=>i.id===select.value);if(!target){toast('Choose an existing item');return;}await review('link',{target_id:target.id,target_revision:target.revision});});
    button(p.snoozed_until?'Unsnooze':'Snooze',async()=>{if(p.snoozed_until)return review('snooze',{snoozed_until:null});const day=new Date();day.setDate(day.getDate()+1);const value=await askDate('Snooze proposal until dd.mm.yyyy',AtlantaUX.iso(day));if(value!==null)await review('snooze',{snoozed_until:value});},'snooze');
    button('Skip proposal',()=>review('dismiss'),'dismiss');
-  }else if(p.state==='stale'){if(source)button('Open source',()=>openSource(source));button('Dismiss',()=>review('dismiss'),'dismiss');}
+  }else if(p.state==='stale'){if(source)button('Open source',()=>openSource(source));button('Skip proposal',()=>review('dismiss'),'dismiss');}
   else if(p.state==='dismissed')button('Restore',()=>review('restore'),'restore');
   if(p.result_id)actions.append(el('span','hint','Item '+p.result_id));
   card.append(actions);proposalListEl.append(card);
@@ -6648,18 +6648,18 @@ async function openMeetingReview(){
 
   if(item.dismiss_blocked_reason&&item.state!=='dismissed'){
    const notice=el('div','notice review-confirmation-context');
-   notice.append(el('p','',item.dismiss_blocked_reason==='confirmed_elsewhere'?(item.kind==='task'?'Already confirmed in another meeting. Open the task to review it. If it no longer applies, choose Cancel task.':'Already confirmed in another meeting. Review the existing item instead of dismissing it as a new proposal.'):item.kind==='task'?'This task is already accepted. If it no longer applies, open the task and choose Cancel task.':'This item is already confirmed.'));
+   notice.append(el('p','',item.dismiss_blocked_reason==='confirmed_elsewhere'?(item.kind==='task'?'Already confirmed in another meeting. Open the task to review it. If it no longer applies, choose Cancel task.':'Already confirmed in another meeting. Review the existing item instead of skipping it as a new proposal.'):item.kind==='task'?'This task is already accepted. If it no longer applies, open the task and choose Cancel task.':'This item is already confirmed.'));
    for(const confirmation of item.confirmed_in||[])notice.append(openMeetingBtn(confirmation.title,confirmation.meeting_id));
    const open=btn('secondary',item.kind==='task'?'Open task':'Open in My Work');open.onclick=()=>perform(async()=>{if(item.kind==='task')return openTaskPanel(item.id);if(!(await leaveEdits()))return;show('tasks');lastTasks='';await loadTasks();showWorkTab(item.kind);});notice.append(compactAction(open,'external'));row.append(notice);
   }
   // One group in the same order on every card: Confirm, Edit, Skip (or Restore).
   const ordered={};
-  for(const [action,label] of item.state==='dismissed'?[['restore','Restore to My Work']]:[['confirm','Confirm'],['dismiss','Skip proposal']]){
+  for(const [action,label] of item.state==='dismissed'?[['restore','Restore proposal']]:[['confirm','Confirm'],['dismiss','Skip proposal']]){
    if(item.closed||item.state==='confirmed'||action==='dismiss'&&item.can_dismiss===false)continue;
    const button=btn(action==='confirm'?'primary':'secondary',label);button.disabled=data.source_changed;
    if(action==='dismiss')button.title='Hides this '+item.kind+' in My Work and in every meeting. You can undo it.';if(action==='confirm')button.title='Saves your review on this Mac. Nothing is sent.';
    button.onclick=()=>perform(async()=>{button.disabled=true;try{const result=await api('/api/meeting-review',{meeting_id:meetingId,item_id:item.id,source:data.source,content:item.content,action});await openMeetingReview();
-    if(action==='dismiss'){const row=result.items.find(r=>r.id===item.id);if(row)undoToast('Dismissed: '+item.text,()=>perform(async()=>{await api('/api/meeting-review',{meeting_id:meetingId,item_id:item.id,source:result.source,content:row.content,action:'restore'});await openMeetingReview();toast('Undone');}));}}finally{button.disabled=false;}});ordered[action]=button;
+    if(action==='dismiss'){const row=result.items.find(r=>r.id===item.id);if(row)undoToast('Proposal skipped: '+item.text,()=>perform(async()=>{await api('/api/meeting-review',{meeting_id:meetingId,item_id:item.id,source:result.source,content:row.content,action:'restore'});await openMeetingReview();toast('Undone');}));}}finally{button.disabled=false;}});ordered[action]=button;
   }
   for(const button of [ordered.confirm,showEdit?edit:null,ordered.dismiss,ordered.restore])if(button)actions.append(button);
   actions.classList.add('card-tools');if(ordered.confirm)compactAction(ordered.confirm,'verified');if(showEdit)compactAction(edit,'edit');if(ordered.dismiss)compactAction(ordered.dismiss,'close');if(ordered.restore)compactAction(ordered.restore,'restore');head.append(actions);meta.append(routing);cardLifecycle(row,item.closed?'closed':item.state==='confirmed'?'active':'proposed');box.append(row);

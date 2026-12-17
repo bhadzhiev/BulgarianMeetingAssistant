@@ -454,8 +454,8 @@ Notes made before the task tracker still open. Their new sections are empty, and
 Generate notes again to fill the new sections.
 
 Click **✓ My Work** in the sidebar. Each task and decision appears **once**, however many
-meetings discussed it. Filter by project, owner and status. Snooze or dismiss an item without changing
-its task or decision status; use **Snoozed** or **Dismissed** to bring it back. **In force** shows only
+meetings discussed it. Filter by project, owner and status. Snooze or hide an item without changing
+its task or decision status; use **Snoozed** or **Hidden** to bring it back. **In force** shows only
 accepted decisions. **Sources** keeps earlier meeting-note wording, separate from the current item text.
 These are note snapshots, not independently verified transcript quotations.
 
@@ -475,10 +475,10 @@ the next stages. This foundation supports meeting tasks, decisions and questions
 The Gmail, Google Chat and GitHub source integrations are described below.
 
 **Suggested** stores source-backed proposals separately. **Accept** creates an item; **Link** attaches
-the quote to an existing item of the same kind without changing its text, owner or status. Dismiss,
+the quote to an existing item of the same kind without changing its text, owner or status. Skip,
 Snooze and Restore keep proposals reachable. A changed or unavailable source blocks acceptance of
 its older proposal. **All** includes reviewed and stale proposals. Reprocessing an identical revision
-does not create another proposal or reset a dismissal. Automatic extraction from Gmail or Chat is
+does not create another proposal or restore a skipped one. Automatic extraction from Gmail or Chat is
 not enabled yet.
 
 **Questions** first shows open questions the person chose to track. Answered questions are

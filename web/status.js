@@ -5,7 +5,7 @@
  'use strict';
  const GROUPS={
   storage:{saved:['Saved on this Mac','ok']},
-  review:{needs_review:['Needs review','warn'],edited:['Edited · needs confirmation','warn'],confirmed:['Confirmed','ok'],dismissed:['Dismissed','muted']},
+  review:{needs_review:['Needs review','warn'],edited:['Edited · needs confirmation','warn'],confirmed:['Confirmed','ok'],dismissed:['Skipped','muted']},
   external:{approved:['Draft · not sent','muted'],sending:['Sending…','muted'],created:['Created','ok'],linked:['Linked','ok'],unknown:['Outcome unknown','warn'],
    failed:['Not sent','danger'],offline:['Offline — will not retry without approval','warn'],cancelled:['Draft · replaced','muted'],abandoned:['Not in GitHub','muted']},
   verification:{verified:['Verified','ok'],cached:['Cached','muted'],offline:['Offline · last known state','warn'],unchecked:['Not checked','muted'],changed:['Source changed — review again','warn']},

@@ -3935,13 +3935,43 @@ class MeetingService:
             raise ValueError('Use question controls for this item')
         return item, into, field
 
+    def _valid_task(self, item):
+        """The rules of a whole task, for a change that builds it from more than one source (2026-12-17)."""
+        if item.get('start_date') and item.get('due_date') and item['start_date'] > item['due_date']:
+            raise ValueError('The start date is after the due date. Choose dates that fit together.')
+        if item.get('depends_on'):
+            try:
+                self._dependencies(item, item['depends_on'])
+            except ValueError as problem:
+                raise ValueError(str(problem) + '. Change the dependencies of these tasks first.') from problem
+        if item.get('milestone_id'):
+            owner, _ = self.projects.milestone(item['milestone_id'])
+            if not owner or owner['id'] not in self.effective_project_ids(item):
+                raise ValueError('The milestone belongs to another project. Change the milestone of one of these tasks first.')
+
+    def _follow_merge(self, item_id, into_id):
+        """The agenda of a daily and the known work of a completed project point to the task that stays."""
+        with self.projects.lock:
+            topics = [t for s in self.projects.data['series'] for t in s.get('daily_agenda') or [] if t.get('task_id') == item_id]
+            known = [p for p in self.projects.data['projects'] if item_id in (p.get('lifecycle_known') or [])]
+            for topic in topics:
+                topic['task_id'] = into_id
+            for project in known:
+                project['lifecycle_known'] = sorted({into_id if key == item_id else key for key in project['lifecycle_known']})
+            if topics or known:
+                self.projects.save()
+
     def merge_preview(self, item_id, into_id):
         """The fields that a merge would have to choose between; nothing changes."""
         with self.lock, self.items.lock:
             item, into, _ = self._merge_pair(item_id, into_id)
+            found = items.merge_conflicts(item, into)
+            for row in found:
+                if row['field'] == 'milestone_id':
+                    for side in ('source', 'target'):
+                        row[side + '_label'] = (self.projects.milestone(row[side])[1] or {}).get('name') or 'A deleted milestone'
             return dict(item_id=item_id, into_id=into_id, kind=item['kind'],
-                        source_text=item['text'], target_text=into['text'],
-                        conflicts=items.merge_conflicts(item, into))
+                        source_text=item['text'], target_text=into['text'], conflicts=found)
 
     def merge_items(self, item_id, into_id, revision=None, into_revision=None, resolution=None):
         from meeting_assistant import save_minutes
@@ -3953,10 +3983,12 @@ class MeetingService:
                     or into_revision is not None and (type(into_revision) is not int or into_revision != into.get('revision'))):
                 raise items.WorkItemConflict('These items changed. Reload the list and try again.')
             item, into, field = self._merge_pair(item_id, into_id)
-            previous = copy.deepcopy(self.items.data)
-            try:
+            linked = list(self._linked_minutes(item))
+            with self._together([directory for _, directory, _ in linked]):
                 self.items.merge(item_id, into_id, resolution)
-                for _, directory, minutes in list(self._linked_minutes(item)):
+                if into['kind'] == 'task':
+                    self._valid_task(into)
+                for _, directory, minutes in linked:
                     if any(mention.get('item_id') == into_id for mention in minutes[field]):
                         # This meeting already mentions the item that stays; the other mention is the same thing.
                         minutes[field] = [mention for mention in minutes[field] if mention.get('item_id') != item_id]
@@ -3966,9 +3998,7 @@ class MeetingService:
                                 mention['item_id'] = into_id
                     save_minutes(directory, minutes)
                 self.items.save()
-            except Exception:
-                self.items.data = previous
-                raise
+            self._follow_merge(item_id, into_id)
             self._sync_linked({into_id})
             return dict(into)
 

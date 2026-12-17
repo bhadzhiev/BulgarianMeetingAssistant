@@ -491,6 +491,11 @@ suggestions for that profile; original meetings, audio and saved task text remai
   Their quotes from that meeting are removed with it. The task says when its meeting was deleted. Suggestions that nobody accepted are removed.
 - **A task:** the task leaves the notes of its meetings. When one of these files or the database cannot be written,
   nothing changes, and a later change never writes the failed one.
+- **A merged task:** one task stays with what both of them know (2026-12-17). You choose between two different values,
+  also for the start date, the next check and the milestone. A value that only one task has is kept. The projects,
+  the people who share the tasks and the dependencies are combined, and tasks that waited for the other one now wait
+  for this one. The status, who it waits for and who accepted the result follow the state that you choose. Atlanta
+  refuses a merge with a start date after the due date, or with tasks that then wait for each other.
 - **Undo** after an edit or Mark done brings back each changed field, with the dates, the milestone, the
   dependencies and who the task waits for.
 

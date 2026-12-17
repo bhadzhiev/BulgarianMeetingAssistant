@@ -16,6 +16,7 @@ import re
 import threading
 import uuid
 
+from . import task_merge
 from .work_items import WorkItemStore, WorkItemConflict
 
 FIELD = {'task': 'tasks', 'decision': 'decisions'}
@@ -35,15 +36,13 @@ REVIEW_OF = {'accepted': 'verified', 'proposed': 'ai'}
 STOP_WORDS = {'чрез', 'дали', 'като', 'това', 'тази', 'този', 'тези', 'които', 'който', 'която', 'което', 'към', 'във', 'със',
               'при', 'след', 'преди', 'между', 'трябва', 'може', 'или', 'още', 'вече', 'все', 'нещо', 'неща', 'the', 'and', 'for', 'with'}
 # Fields a person can choose between when two duplicate items become one.
-MERGE_FIELDS = {
-    'task': ('text', 'owner', 'due_date', 'deadline', 'workflow_state', 'status', 'priority', 'details',
-             'completion_criteria', 'assignee_person_ids'),
-    'decision': ('text', 'status'),
-}
+MERGE_FIELDS = {'task': task_merge.CHOICES, 'decision': ('text', 'status')}
 
 
 def merge_conflicts(item: dict, into: dict) -> list[dict]:
     """Fields where both items hold a different non-empty value; the person chooses which one stays."""
+    if item['kind'] == 'task':
+        return task_merge.conflicts(item, into)
     conflicts = []
     for field in MERGE_FIELDS.get(item['kind'], ()):
         source, target = item.get(field), into.get(field)
@@ -481,19 +480,18 @@ class Registry:
         if not isinstance(resolution, dict) or any(field not in fields or choice not in {'source', 'target'}
                                                   for field, choice in resolution.items()):
             raise ValueError('Invalid merge choice')
+        if item['kind'] == 'task':
+            into.update(task_merge.merged(item, into, resolution))
+            for task, before in task_merge.redirect(self.items.values(), item_id, into_id):
+                self._event(task, 'changed', changes={'depends_on': [before, task['depends_on']]}, by='user', text='A task it waits for was merged into: ' + into['text'])
+            fields = ()
         source_values = {field: copy.deepcopy(item.get(field)) for field in fields}
         for field in fields:
             if into.get(field) in (None, '', []) and item.get(field) not in (None, '', []):
                 into[field] = copy.deepcopy(item.get(field))
-                if field == 'owner':
-                    into['owner_person_id'] = copy.deepcopy(item.get('owner_person_id'))
-                    into['assignee_person_ids'] = copy.deepcopy(item.get('assignee_person_ids'))
         for field, choice in resolution.items():
-            if choice == 'source':
+            if choice == 'source' and field in source_values:
                 into[field] = copy.deepcopy(source_values[field])
-                if field == 'owner':
-                    into['owner_person_id'] = copy.deepcopy(item.get('owner_person_id'))
-                    into['assignee_person_ids'] = copy.deepcopy(item.get('assignee_person_ids'))
         for link in item['links']:
             if not any(own['meeting_id'] == link['meeting_id'] for own in into['links']):
                 into['links'].append(link)

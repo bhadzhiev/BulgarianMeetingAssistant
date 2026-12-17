@@ -63,7 +63,8 @@
   return change?change[0]||change[1]:item.due_date||null;
  }
  // Dependencies (2026-12-14): the tasks that a task waits for, open and finished. A cancelled one no longer holds it.
- function dependencies(item,byId){const rows=(item.depends_on||[]).map(id=>byId.get(id)).filter(Boolean);return {open:rows.filter(isOpen),done:rows.filter(row=>!isOpen(row))};}
+ // A missing one is not finished work (2026-12-17): nobody knows, so the task is not ready.
+ function dependencies(item,byId){const ids=item.depends_on||[],rows=ids.map(id=>byId.get(id)).filter(Boolean);return {open:rows.filter(isOpen),done:rows.filter(row=>!isOpen(row)),missing:ids.length-rows.length};}
  // Today (2026-12-14): the tasks that need the person now, from the saved list only (no request, no new data).
  // Focus keeps the person's order; delegated work shows only when it needs a check; review is delivered work.
  function todayGroups(items,{self='',people=[],today='',focus=[],archived=new Set(),projects=[]}={}){
@@ -78,7 +79,7 @@
   }
   // Ready to continue: my waiting or blocked task whose every dependency is finished.
   const all=new Map(items.map(item=>[item.id,item]));
-  const ready=accepted.filter(item=>['waiting','blocked'].includes(workflow(item))&&(item.depends_on||[]).length&&inView(item,'mine',{self,people,today})&&!dependencies(item,all).open.length).sort((a,b)=>a.text.localeCompare(b.text));
+  const ready=accepted.filter(item=>['waiting','blocked'].includes(workflow(item))&&(item.depends_on||[]).length&&inView(item,'mine',{self,people,today})&&(deps=>!deps.open.length&&!deps.missing)(dependencies(item,all))).sort((a,b)=>a.text.localeCompare(b.text));
   delegated.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||a.item.text.localeCompare(b.item.text));
   return {focus:focus.map(id=>byId.get(id)).filter(Boolean).slice(0,3),delegated,
    review:accepted.filter(item=>inView(item,'review',{self,people,today,projects})).sort((a,b)=>a.text.localeCompare(b.text)),

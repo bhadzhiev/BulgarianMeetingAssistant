@@ -489,7 +489,7 @@ suggestions for that profile; original meetings, audio and saved task text remai
 
 - **A meeting:** accepted tasks and decisions stay in My Work (2026-12-17), with their history and project.
   Their quotes from that meeting are removed with it. The task says when its meeting was deleted. Suggestions that nobody accepted are removed.
-- **A task:** the task leaves the notes of its meetings. When one of these files or the database cannot be written,
+- **A task:** the task leaves the notes of its meetings. A topic of a daily agenda that points to it stays as text. When one of these files or the database cannot be written,
   nothing changes, and a later change never writes the failed one.
 - **A person:** the question before the deletion counts the open tasks and projects of the person (2026-12-17). Tasks
   keep the name as text and lose the link. In a shared task the next person becomes the owner. The task history says
@@ -508,8 +508,8 @@ A task that moves to another project leaves the milestone of the old project, al
 In the bulk bar, **No owner** takes everyone off the selected tasks. For shared tasks, **Remove the owner** lets the
 next person take over.
 
-**When a change stops in the middle** (2026-12-17): deleting a project, series, person, meeting, task or decision and
-merging change several files. Atlanta first copies these files into the hidden folder `.recovery` of the library.
+**When a change stops in the middle** (2026-12-17): deleting a project, series, milestone, person, meeting, task or
+decision, moving a meeting to another project, and merging change several files. Atlanta first copies these files into the hidden folder `.recovery` of the library.
 When a write fails, it puts everything back at once. When the Mac stops, it does so at the next start and says it.
 Until the copy is back, Atlanta saves no other change, so nothing new is lost.
 

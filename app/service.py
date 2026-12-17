@@ -179,7 +179,7 @@ class MeetingService:
         CommitJournal(self.items.store.path).recover()
         self.projects = Projects(root / 'projects.json')
         self.people = self.library.people
-        for store in (self.items, self.projects, self.people):
+        for store in (self.items.store, self.projects, self.people):
             store.before_write = self._no_unfinished_change
         from .team_reviews import TeamReviews
         self.team_reviews = TeamReviews(self.library.root)
@@ -1606,18 +1606,20 @@ class MeetingService:
 
     def set_scope(self, meeting_id, project=None, series=None):
         """Put a meeting into a project and, if it repeats, into a series. Names create new entries."""
-        with self.lock, self.projects.lock:
+        with self.lock, self.items.lock, self.projects.lock, self.people.lock:
             self.library.get(meeting_id)
-            project_id = self.projects.ensure_project(project)
-            series_id = self.projects.ensure_series(series, project_id)
-            self.projects.save()
-            meeting = self.library.get(meeting_id)
-            changes = dict(project_id=project_id, series_id=series_id)
-            # A type that the person chose stays; otherwise the meeting follows its series.
-            if meeting.get('meeting_type_source') != 'manual':
-                changes.update(self._type_changes(self._series_type(series_id), 'series'))
-            self.library.update(meeting_id, **changes)
-            self.meetings_moved({meeting_id})
+            # The new project, the meeting and the tasks that follow it change together (2026-12-17).
+            with self._as_a_whole('the move of a meeting', self._scope_files([meeting_id])):
+                project_id = self.projects.ensure_project(project)
+                series_id = self.projects.ensure_series(series, project_id)
+                self.projects.save()
+                meeting = self.library.get(meeting_id)
+                changes = dict(project_id=project_id, series_id=series_id)
+                # A type that the person chose stays; otherwise the meeting follows its series.
+                if meeting.get('meeting_type_source') != 'manual':
+                    changes.update(self._type_changes(self._series_type(series_id), 'series'))
+                self.library.update(meeting_id, **changes)
+                self.meetings_moved({meeting_id})
             return self.detail(meeting_id)
 
     def set_done(self, meeting_id, done):
@@ -1841,13 +1843,17 @@ class MeetingService:
         if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'reach', 'reopen', 'delete'}:
             raise ValueError('Invalid milestone change')
         with self.lock, self.items.lock, self.projects.lock:
-            milestone_id = self.projects.change_milestone(body.get('project_id'), body['action'], body)
             if body['action'] == 'delete':
-                for item in list(self.items.items.values()):
-                    if item.get('milestone_id') == milestone_id:
-                        self.items.update(item['id'], dict(milestone_id=None))
-                self.items.save()
-            self.projects.save()
+                with self._as_a_whole('the deletion of a milestone'):
+                    milestone_id = self.projects.change_milestone(body.get('project_id'), 'delete', body)
+                    for item in list(self.items.items.values()):
+                        if item.get('milestone_id') == milestone_id:
+                            self.items.update(item['id'], dict(milestone_id=None))
+                    self.items.save()
+                    self.projects.save()
+            else:
+                milestone_id = self.projects.change_milestone(body.get('project_id'), body['action'], body)
+                self.projects.save()
             return dict(id=milestone_id, projects=self.projects.data)
 
     def set_project_repositories(self, project_id, repositories, expected_repositories=None):
@@ -2896,6 +2902,7 @@ class MeetingService:
                 self.items.detach(meeting_id)
             changed = set(self.items.status_changed)
             self.items.save()
+            self._unlink_agenda()
             path = directory / 'minutes.json'
             self.items_synced[meeting_id] = path.stat().st_mtime_ns if path.exists() else None
             # Mentions that may be existing tasks wait in For review as proposals, unless the person makes tasks by hand.
@@ -3526,9 +3533,17 @@ class MeetingService:
             except (TypeError,ValueError):raise ValueError('Due date must use YYYY-MM-DD') from None
         from .work_items import start_date
         start=start_date(body.get('start_date'),due)
-        milestone=self._milestone_of(body.get('milestone_id'),[project_id] if project_id else [])
-        # A new task can wait for existing tasks (2026-12-14); nothing waits for it yet, so no cycle is possible.
-        depends=self._dependencies(dict(id=''),body['depends_on']) if body.get('depends_on') is not None else []
+        with self.items.lock:
+            known=next((i for i in self.items.items.values() if i.get('creation_request')==request_id or request_id in (i.get('merged_requests') or {})),None)
+        depends=body.get('depends_on')
+        if known and (depends is None or isinstance(depends,list) and all(isinstance(d,str) for d in depends)):
+            # A repeated request: its milestone or its dependencies can be gone by now. The check below compares the
+            # request with the first one, and a different one is still refused.
+            milestone,depends=body.get('milestone_id'),list(dict.fromkeys(depends or []))
+        else:
+            milestone=self._milestone_of(body.get('milestone_id'),[project_id] if project_id else [])
+            # A new task can wait for existing tasks (2026-12-14); nothing waits for it yet, so no cycle is possible.
+            depends=self._dependencies(dict(id=''),depends) if depends is not None else []
         payload=dict(text=text.strip(),owner=(owner or '').strip() or None,due_date=due,meeting_id=meeting_id,project_id=project_id)
         if start:payload['start_date']=start
         if milestone:payload['milestone_id']=milestone
@@ -3993,6 +4008,7 @@ class MeetingService:
                 self.items.forget_graph_links(item_id)
                 self.items.remove(item_id)
                 self.items.save()
+                self._unlink_agenda()
             return dict(deleted=item_id)
 
     @contextmanager
@@ -4021,6 +4037,16 @@ class MeetingService:
         self.items._reload()
         self.projects.reload()
         self.people.reload()
+
+    def no_unfinished_change(self):
+        """The same question before any action of the person, also one that writes only the files of a meeting."""
+        if self.recovery.broken:
+            with self.lock, self.items.lock, self.projects.lock, self.people.lock:
+                self._no_unfinished_change()
+
+    def _scope_files(self, meeting_ids):
+        # The move keeps its own list of open work; it must not run again after the meetings are back.
+        return [self.library.root / '.scope-batch.json', *(self.library.directory(key) / 'meeting.json' for key in meeting_ids)]
 
     def _no_unfinished_change(self):
         """Every save asks this first. While a copy waits, a new change would be lost when the copy comes back."""
@@ -4064,6 +4090,15 @@ class MeetingService:
             owner, _ = self.projects.milestone(item['milestone_id'])
             if not owner or owner['id'] not in self.effective_project_ids(item):
                 raise ValueError('The milestone belongs to another project. Change the milestone of one of these tasks first.')
+
+    def _unlink_agenda(self):
+        """A topic of a daily stays when its task is gone: the person still wants to talk about it."""
+        with self.projects.lock:
+            lost = [t for s in self.projects.data['series'] for t in s.get('daily_agenda') or [] if t.get('task_id') and t['task_id'] not in self.items.items]
+            for topic in lost:
+                topic['task_id'] = None
+            if lost:
+                self.projects.save()
 
     def _follow_merge(self, item_id, into_id):
         """The agenda of a daily and the known work of a completed project point to the task that stays."""

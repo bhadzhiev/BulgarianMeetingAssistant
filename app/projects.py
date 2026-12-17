@@ -5,6 +5,7 @@ a daily work in several projects. Its meetings keep the project they have, so th
 """
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 import re
@@ -121,7 +122,16 @@ class Projects(SafeJSON):
         return data
 
     def save(self) -> None:
-        self._write_file(self.data)
+        try:
+            self._write_file(self.data)
+        except Exception:
+            # The methods change the data in place. A change that is not saved leaves the memory too, or the next save
+            # would write it (2026-12-17). The last saved bytes are in memory, so this needs no disk.
+            try:
+                self.data = self._decode(self._original) if self._original is not None else copy.deepcopy(self._default)
+            except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                self.data = copy.deepcopy(self._default)  # a damaged file: the memory was empty from the start
+            raise
 
     def get(self, kind: str, entry_id):
         return next((entry for entry in self.data[kind] if entry['id'] == entry_id), None)

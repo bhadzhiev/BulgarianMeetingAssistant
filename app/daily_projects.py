@@ -238,6 +238,7 @@ def save(service, meeting_id, body) -> dict:
     if not isinstance(entries, list) or not 1 <= len(entries) <= 200 or any(not isinstance(e, dict) or not isinstance(e.get('id'), str) for e in entries):
         raise ValueError('Choose a project for 1 to 200 topics')
     with service.lock, service.items.lock, service.projects.lock:
+        service._no_unfinished_change()
         meeting = service.library.get(meeting_id)
         if meeting_types.of(meeting)['id'] != 'daily' or meeting_id == service.active or meeting_id in service.busy:
             raise ValueError('Choose projects in a processed daily stand-up')

@@ -416,6 +416,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError('Expected an object')
             service = self.server.service
             path = urlsplit(self.path).path
+            # Stop and pause must always work: a recording never waits for an older change.
+            if path not in ('/api/stop', '/api/pause'):
+                service.no_unfinished_change()
             if path == '/api/local-ai/models':
                 from app.local_ai import list_models, validate_base_url
                 requested = validate_base_url(body.get('base_url', service.settings['local_ai_base_url']))

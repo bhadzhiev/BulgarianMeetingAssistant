@@ -250,7 +250,13 @@ class WorkItemStore:
             atomic_json(self.export, data)
         return data, revision
 
+    # Set by the service: an unfinished change must come back before a new write (app/recovery.py). It is here, at the one
+    # door to the database, because the registry and the work graph both write through it (2026-12-17).
+    before_write = None
+
     def save(self, data, expected_revision):
+        if self.before_write:
+            self.before_write()
         with self.serialized():
             return self._save(data, expected_revision)
 

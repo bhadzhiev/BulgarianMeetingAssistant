@@ -88,8 +88,6 @@ def seen(kind: str, mention: dict) -> dict:
 
 
 class Registry:
-    before_write = None  # set by the service: an unfinished change must come back before a new write
-
     def __init__(self, path: Path):
         self.path = path
         self.lock = threading.RLock()
@@ -104,8 +102,6 @@ class Registry:
         return self.data['items']
 
     def save(self) -> None:
-        if self.before_write:
-            self.before_write()
         if self.unsaved:
             self._reload()
             raise WorkItemConflict('The last change was not saved. Reload the list and try again.')

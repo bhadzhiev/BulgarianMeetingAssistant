@@ -2000,19 +2000,22 @@ function editDeleteButtons(item,textNode){
  remove.onclick=()=>perform(()=>deleteItem(item));return [compactAction(edit,'edit'),compactAction(remove,'trash')];
 }
 function mergeValue(value){if(value==null||value==='')return 'empty';if(Array.isArray(value))return value.join(', ')||'empty';return String(value).slice(0,120)}
+// The words of the task editor for each field and value (2026-12-17), not the names in the data.
+const MERGE_LABELS={text:'Title',owner:'Owner',start_date:'Start date',due_date:'Due date',deadline:'Deadline as said',follow_up_date:'Next check',workflow_state:'State',status:'Status',priority:'Priority',milestone_id:'Milestone',details:'Description',completion_criteria:'Expected result'};
+function mergeShown(conflict,side){const value=conflict[side];if(conflict[side+'_label'])return conflict[side+'_label'];if(value&&/_date$/.test(conflict.field))return date(value);return mergeValue(conflict.field==='workflow_state'?AtlantaTasks.STATES[value]||value:value);}
 // A merge keeps the target values unless the person chooses the other value for a conflict.
 function mergeDialog(preview){
  return new Promise(resolve=>{
   const dialog=el('dialog','merge-dialog'),box=el('div','dialog-body'),title=el('h3','','Merge tasks');
   title.id='merge-dialog-title';dialog.setAttribute('aria-labelledby',title.id);
-  box.append(title,el('p','hint','Choose which value to keep for each field. Both histories are kept; a merge cannot be undone.'));
+  box.append(title,el('p','hint','Choose which value to keep for each field. Both histories are kept; a merge cannot be undone.'+(preview.kind==='task'?' The projects, the people who share the tasks and the dependencies are combined. Who it waits for follows the state.':'')));
   const picks={};
   for(const conflict of preview.conflicts){
    const row=el('label','merge-conflict'),select=el('select');
-   select.setAttribute('aria-label',conflict.field);
-   select.append(option('Keep: '+mergeValue(conflict.target),'target'),option('Use: '+mergeValue(conflict.source),'source'));
+   select.setAttribute('aria-label',MERGE_LABELS[conflict.field]||conflict.field);
+   select.append(option('Keep: '+mergeShown(conflict,'target'),'target'),option('Use: '+mergeShown(conflict,'source'),'source'));
    picks[conflict.field]=select;
-   row.append(el('span','merge-field',conflict.field.replace(/_/g,' ')),select);box.append(row);
+   row.append(el('span','merge-field',MERGE_LABELS[conflict.field]||conflict.field),select);box.append(row);
   }
   const actions=el('div','editor-actions'),cancel=btn('secondary','Cancel'),go=btn('primary','Merge');
   cancel.type=go.type='button';
@@ -2197,6 +2200,7 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
   const back=deps.open.filter(d=>d.reopened_at);
   if(back.length&&['in_progress','review'].includes(AtlantaTasks.workflow(item))){fact.classList.add('reopened');fact.append(document.createTextNode(back.length===1?'A task it needs reopened':back.length+' tasks it needs reopened'));fact.title='Reopened: '+back.map(d=>d.text).join(' · ')+'. The state of this task stays as it is.';stateFact.after(fact);}
   else if(deps.open.length){fact.append(document.createTextNode('Waits for '+deps.open.length));fact.title='Waits for: '+deps.open.map(d=>d.text).join(' · ');stateFact.after(fact);}
+  else if(deps.missing){fact.append(document.createTextNode('Waits for a missing task'));fact.title='A task it waits for no longer exists. Open the task and check its dependencies.';stateFact.after(fact);}
   else if(['waiting','blocked'].includes(AtlantaTasks.workflow(item))){fact.classList.add('ready');fact.append(document.createTextNode('Ready to continue'));fact.title='Every task it waited for is finished';stateFact.after(fact);}}
  const head=el('div','entity-top task-tile-head'),tags=el('div','task-tile-tags'),chips=el('div','entity-chips'),tools=el('div','task-tile-tools');
  if(showProject&&!nested)for(const project of projects){const chip=projectChip(project);chip.title=project.name;chip.querySelector('.project-dot').style.background='currentColor';chips.append(chip);}

@@ -3,20 +3,23 @@
 The person chooses the project of a topic. Code only suggests one, and no AI reads anything. In real notes only a fifth
 of the topic names repeat the next day, and new notes of the same recording keep about half of them. So a choice also
 keeps its moments: when the notes give a topic another name, the same moments carry the choice over.
-A line without a topic (a decision, a question) is a unit of its own.
+A line without a topic (a decision, a question) is a unit of its own. A line of a topic can have its own project, because
+one topic can hold several jobs; its other lines keep the project of the topic.
 """
 from __future__ import annotations
 
 import datetime as dt
 import re
 
-from . import meeting_types
+from . import items, meeting_types
 from .daily import FIELDS, receipt_states, review_rows
 from .live import read_json
 from .storage import atomic_json
+from .task_progress import normalized_time
 from .work_items import WorkItemConflict
 
 FILE = 'daily-projects.json'
+NEAR_SECONDS = 30
 ALL_FIELDS = (*FIELDS, 'today', 'coordination')
 
 
@@ -41,20 +44,45 @@ def units(minutes, transcript) -> list[dict]:
     return sorted(result, key=lambda u: (u['topic'] is None, u['stamps'][:1] or ['~']))
 
 
-def resolve(rows, saved, known) -> None:
-    """Put the saved choice on each unit: by its name, or by its moments when the name left the notes."""
-    saved = [c for c in saved if c.get('project_id') is None or c['project_id'] in known]
-    current, by_id = {u['id'] for u in rows}, {c['id']: c for c in saved}
+def _seconds(stamp) -> int:
+    return sum(int(part) * 60 ** n for n, part in enumerate(reversed(stamp.split(':'))))
+
+
+def _carried(stamps, orphans):
+    """The orphan choice that shares at least half of these moments, when all that share one agree on the project."""
+    shared = [c for c in orphans if set(c['stamps']) & set(stamps)]
+    covered = {s for c in shared for s in c['stamps']} & set(stamps)
+    return shared[0] if len({c['project_id'] for c in shared}) == 1 and 2 * len(covered) >= len(stamps) else None
+
+
+def resolve(rows, saved, known) -> set:
+    """Put the saved choice on each unit: by its name, or by its moments when the name left the notes. Then put it on
+    each line, where the own choice of a line comes first. Returns the IDs of the choices that moments carried over."""
+    saved = [dict(c, project_id=c.get('project_id')) for c in saved if c.get('project_id') is None or c['project_id'] in known]
+    current, by_id = {u['id'] for u in rows} | {'line:' + r['key'] for u in rows for r in u['rows']}, {c['id']: c for c in saved}
     # A choice whose topic is still in the notes speaks only for that topic: two topics can share a moment.
-    orphans = [c for c in saved if c['id'] not in current]
+    orphans, used = [c for c in saved if c['id'] not in current], set()
+    topics, lines = [c for c in orphans if c['id'].startswith('topic:')], [c for c in orphans if not c['id'].startswith('topic:')]
+    own_lines, loose = [c for c in lines if c.get('own')], [c for c in lines if not c.get('own')]
     for unit in rows:
         choice, source = by_id.get(unit['id']), 'name'
         if not choice and unit['stamps']:
-            shared = [c for c in orphans if set(c['stamps']) & set(unit['stamps'])]
-            covered = {s for c in shared for s in c['stamps']} & set(unit['stamps'])
-            if len({c['project_id'] for c in shared}) == 1 and 2 * len(covered) >= len(unit['stamps']):
-                choice, source = shared[0], 'moment'
+            first, second = (topics, loose) if unit['topic'] else (lines, topics)
+            choice, source = _carried(unit['stamps'], first) or _carried(unit['stamps'], second), 'moment'
+            if choice:
+                used.update(c['id'] for c in orphans if set(c['stamps']) & set(unit['stamps']) and c['project_id'] == choice['project_id'])
         unit.update(chosen=bool(choice), project_id=choice['project_id'] if choice else None, kept=source if choice else None)
+        for row in unit['rows']:
+            own = by_id.get('line:' + row['key']) if unit['topic'] else None
+            if not own and unit['topic'] and row['timestamp']:
+                # New notes write the line again: the same moment, and the same words or the only line there.
+                near = [r for r in unit['rows'] if r['timestamp'] == row['timestamp']]
+                own = next((c for c in own_lines if row['timestamp'] in c['stamps']
+                            and (len(near) == 1 or items.similarity(c.get('text') or '', row['text']) >= items.MATCH)), None)
+                if own:
+                    used.add(own['id'])
+            row.update(own=bool(own), chosen=bool(own or choice), project_id=own['project_id'] if own else unit['project_id'])
+    return used
 
 
 def _named(text, projects) -> set:
@@ -69,68 +97,97 @@ def _dailies(service):
 
 
 def _history(service, meeting) -> dict:
-    """The newest choice for each topic name in the other dailies."""
-    found = {}
+    """The choices for each topic name in the other dailies, the best one first for each.
+
+    The same series comes before other dailies, because another team can mean another thing by the same name. An earlier
+    daily comes before a later one. A later one still helps a person who puts old dailies in order, but it says so."""
+    when = lambda m: normalized_time(m.get('started_at') or m['created']) or ''
+    now, found = when(meeting), {}
     for row in _dailies(service):
         if row['id'] == meeting['id']:
             continue
+        outside, later = (row.get('series_id') or None) != (meeting.get('series_id') or None), when(row) > now
+        distance = abs(dt.datetime.fromisoformat(when(row)) - dt.datetime.fromisoformat(now)) if when(row) and now else dt.timedelta.max
         for choice in choices(service.library.directory(row['id'])):
             if choice['id'].startswith('topic:'):
-                found.setdefault(choice['id'], dict(project_id=choice.get('project_id'), date=row.get('started_at') or row['created']))
-    return found
+                found.setdefault(choice['id'], []).append(dict(project_id=choice.get('project_id'), date=row.get('started_at') or row['created'],
+                                                               outside=outside, later=later, rank=(outside, later, distance)))
+    return {key: sorted(rows, key=lambda r: r['rank']) for key, rows in found.items()}
+
+
+def _nearest(unit, rows):
+    """The topic line next to a line without a topic, at most NEAR_SECONDS away. Two projects at one distance give none."""
+    if unit['topic'] or not unit['stamps']:
+        return None
+    at = _seconds(unit['stamps'][0])
+    points = [(abs(_seconds(r['timestamp']) - at), r, u['topic']) for u in rows if u['topic'] for r in u['rows'] if r['timestamp']]
+    closest = min((p[0] for p in points), default=NEAR_SECONDS + 1)
+    if closest > NEAR_SECONDS:
+        return None
+    near = [(r, topic) for distance, r, topic in points if distance == closest]
+    if not all(r['chosen'] for r, _ in near) or len({r['project_id'] for r, _ in near}) != 1:
+        return None
+    return dict(project_id=near[0][0]['project_id'], topic=near[0][1], same=closest == 0)
 
 
 def suggest(service, meeting, rows, states) -> None:
     """One suggestion with its reason for a unit without a choice. Two possible projects give no suggestion."""
     projects = [p for p in service.projects.data['projects'] if not p.get('archived')]
     active, past = {p['id'] for p in projects}, _history(service, meeting)
+    usable = lambda key: key is None or key in active
     refs = service._meeting_refs()
-    chosen = [u for u in rows if u['chosen'] and u['topic']]
     for unit in rows:
         if unit['chosen']:
             continue
         tasks = {states.get(r['key'], {}).get('task_id') or r['item_id'] for r in unit['rows']} - {None}
         tasks = [service.items.items[key] for key in tasks if key in service.items.items]
         linked = {p for task in tasks if task.get('acceptance_state') == 'accepted' for p in service.effective_project_ids(task, refs)} & active
-        near = {u['project_id']: u['topic'] for u in chosen if set(u['stamps']) & set(unit['stamps'])} if not unit['topic'] else {}
-        before = past.get(unit['id'])
+        near = _nearest(unit, rows)
+        near = near if near and usable(near['project_id']) else None
+        before = [c for c in past.get(unit['id'], []) if usable(c['project_id'])]
+        mine, outside = next((c for c in before if not c['outside']), None), next((c for c in before if c['outside']), None)
         named, inside = _named(unit['topic'], projects), _named(' | '.join(r['text'] for r in unit['rows']), projects)
+        said = lambda c: 'Your choice for this topic at ' + ('a later' if c['later'] else 'an earlier') + ' daily' + (' outside this series, so check it' if c['outside'] else '')
         if len(linked) == 1:
             unit['suggestion'] = dict(project_id=linked.pop(), reason='The linked task is in this project')
-        elif len(near) == 1:
-            key, topic = next(iter(near.items()))
-            unit['suggestion'] = dict(project_id=key, reason='The same moment as ' + topic)
-        elif before and (before['project_id'] is None or before['project_id'] in active):
-            unit['suggestion'] = dict(project_id=before['project_id'], reason='Your choice for this topic at an earlier daily', date=before['date'])
+        elif near and near['same']:
+            unit['suggestion'] = dict(project_id=near['project_id'], reason='The same moment as ' + near['topic'])
+        elif mine:
+            unit['suggestion'] = dict(project_id=mine['project_id'], reason=said(mine), date=mine['date'])
         elif len(named) == 1:
             unit['suggestion'] = dict(project_id=named.pop(), reason='The topic names this project')
+        elif outside:
+            unit['suggestion'] = dict(project_id=outside['project_id'], reason=said(outside), date=outside['date'], weak=True)
         elif not named and len(inside) == 1:
             # A word inside a line is a weak sign ("network" in a line about a cloud account), so the person decides it alone.
             unit['suggestion'] = dict(project_id=inside.pop(), reason='A line mentions this name, so check it', weak=True)
+        elif near:
+            unit['suggestion'] = dict(project_id=near['project_id'], reason='Close to ' + near['topic'] + ' in the recording, so check it', weak=True)
 
 
 def _load(service, meeting_id):
     directory, minutes = service.library.directory(meeting_id), service._minutes(meeting_id)
     rows = units(minutes, read_json(directory / 'transcript.json', [])) if minutes else []
-    resolve(rows, choices(directory), {p['id'] for p in service.projects.data['projects']})
-    return directory, rows
+    used = resolve(rows, choices(directory), {p['id'] for p in service.projects.data['projects']})
+    return directory, rows, used
 
 
 def view(service, meeting, directory) -> list[dict]:
     """The units for After the daily. The lines themselves stay in the review; a unit names them by key."""
-    _, rows = _load(service, meeting['id'])
+    _, rows, _ = _load(service, meeting['id'])
     suggest(service, meeting, rows, receipt_states(service, directory, meeting['id']))
     return [dict(id=u['id'], topic=u['topic'], chosen=u['chosen'], project_id=u['project_id'], kept=u['kept'], suggestion=u.get('suggestion'),
-                 lines=[dict(key=r['key'], field=r['field'], text=r['text'], person=r['person'], timestamp=r['timestamp']) for r in u['rows']]) for u in rows]
+                 lines=[dict(id='line:' + r['key'], own=r['own'], project_id=r['project_id'], key=r['key'], field=r['field'], text=r['text'], person=r['person'], timestamp=r['timestamp']) for r in u['rows']]) for u in rows]
 
 
 def assigned(service, meeting_id) -> dict:
     """{line key: project ID} of one daily, for the lines with a chosen project."""
-    return {r['key']: u['project_id'] for u in _load(service, meeting_id)[1] if u['project_id'] for r in u['rows']}
+    return {r['key']: r['project_id'] for u in _load(service, meeting_id)[1] for r in u['rows'] if r['project_id']}
 
 
 def save(service, meeting_id, body) -> dict:
-    """Save the person's choices. A project ID, None for no project, or clear to take the choice back."""
+    """Save the person's choices for topics and for single lines. A project ID, None for no project, or clear to take the choice back
+    (a line then follows its topic again)."""
     entries = body.get('choices')
     if not isinstance(entries, list) or not 1 <= len(entries) <= 200 or any(not isinstance(e, dict) or not isinstance(e.get('id'), str) for e in entries):
         raise ValueError('Choose a project for 1 to 200 topics')
@@ -138,22 +195,31 @@ def save(service, meeting_id, body) -> dict:
         meeting = service.library.get(meeting_id)
         if meeting_types.of(meeting)['id'] != 'daily' or meeting_id == service.active or meeting_id in service.busy:
             raise ValueError('Choose projects in a processed daily stand-up')
-        directory, rows = _load(service, meeting_id)
+        directory, rows, used = _load(service, meeting_id)
         if not rows or body.get('revision') != service._notes_revision(directory):
             raise WorkItemConflict('The notes or transcript changed. Reopen the daily review.')
-        by_id, kept = {u['id']: u for u in rows}, choices(directory)
+        targets = {'line:' + r['key']: dict(id='line:' + r['key'], topic=None, text=r['text'][:500], stamps=[r['timestamp']] if r['timestamp'] else [], own=True)
+                   for u in rows if u['topic'] for r in u['rows']}
+        targets.update({u['id']: dict(id=u['id'], topic=u['topic'], stamps=u['stamps']) for u in rows})
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+        # What moments carried over gets its present name first, so a change of one topic never takes it from another.
+        kept = {c['id']: c for c in choices(directory) if c['id'] not in used}
+        for unit in rows:
+            if unit['kept'] == 'moment':
+                kept[unit['id']] = dict(targets[unit['id']], project_id=unit['project_id'], at=now)
+            for row in unit['rows']:
+                if row['own'] and 'line:' + row['key'] not in kept:
+                    kept['line:' + row['key']] = dict(targets['line:' + row['key']], project_id=row['project_id'], at=now)
         for entry in entries:
-            unit, project_id = by_id.get(entry['id']), entry.get('project_id')
-            if not unit:
+            target, project_id = targets.get(entry['id']), entry.get('project_id')
+            if not target:
                 raise WorkItemConflict('This topic changed. Reopen the daily review.')
             if project_id is not None and not service.projects.get('projects', project_id):
                 raise ValueError('This project no longer exists. Reload and try again.')
-            # The new choice replaces the one that reached this topic by its moments.
-            kept = [c for c in kept if c['id'] != unit['id'] and (c['id'] in by_id or not set(c['stamps']) & set(unit['stamps']))]
+            kept.pop(entry['id'], None)
             if not entry.get('clear'):
-                kept.append(dict(id=unit['id'], topic=unit['topic'], stamps=unit['stamps'], project_id=project_id,
-                                 at=dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')))
-        atomic_json(directory / FILE, dict(version=1, choices=kept))
+                kept[entry['id']] = dict(target, project_id=project_id, at=now)
+        atomic_json(directory / FILE, dict(version=1, choices=list(kept.values())))
         return dict(saved=len(entries))
 
 
@@ -171,11 +237,11 @@ def moments(service, project_id) -> list[dict]:
         directory = service.library.directory(meeting['id'])
         if not any(c.get('project_id') == project_id for c in choices(directory)):
             continue
-        _, rows = _load(service, meeting['id'])
+        _, rows, _ = _load(service, meeting['id'])
         states = receipt_states(service, directory, meeting['id'])
         for unit in rows:
             lines = [dict(text=r['text'], person=r['person'], timestamp=r['timestamp'], field=r['field'], task_id=states.get(r['key'], {}).get('task_id'))
-                     for r in unit['rows'] if states.get(r['key'], {}).get('state') != 'skipped'] if unit['project_id'] == project_id else []
+                     for r in unit['rows'] if r['project_id'] == project_id and states.get(r['key'], {}).get('state') != 'skipped']
             if lines:
                 events.append(dict(id='daily:' + meeting['id'] + ':' + unit['id'], kind='daily', at=meeting.get('started_at') or meeting['created'],
                                    text=unit['topic'] or 'Without a topic', meeting_id=meeting['id'], meeting_title=meeting['title'], lines=lines))

@@ -1313,7 +1313,7 @@ function openReview() {
    if(change.kind==='source'){
     // The same words with another moment or quote: show the old and the new proof.
     main.append(el('p','',changeText(field,change.current)));
-    const proof=item=>[item.evidence_timestamp,item.quote&&'„'+item.quote+'“'].filter(Boolean).join(' · ')||'no source';
+    const proof=item=>[...(field==='discussion'?item.points.map(point=>point.evidence_timestamp).filter(Boolean):[item.evidence_timestamp,...(item.evidence_timestamps||[])]),item.quote&&'„'+item.quote+'“'].filter(Boolean).join(' · ')||'no source';
     main.append(el('del','',proof(change.current)),el('ins','',proof(change.proposed)));
    } else {
     if(change.current) main.append(el(['removed','changed','replace'].includes(change.kind)?'del':'p','',changeText(field,change.current)));
@@ -1527,10 +1527,10 @@ function changesSection(busy=false){
  if(saved.stale)section.append(el('p','notice warning','The notes changed after this comparison, or there is a newer earlier meeting. Choose Compare again to include the changes.'));
  const list=el('ul','change-list');
  for(const row of saved.changes){const li=el('li'),[label,tone]=CHANGE_KINDS[row.kind],facts=el('div','note-meta');facts.append(statusBadge({tone,label}));if(row.previous?.timestamp)facts.append(previous(row.previous));if(row.current.timestamp)facts.append(stampButton(row.current.timestamp));
-  li.append(el('p','note-text',row.text));if(row.previous)li.append(el('p','hint','Before: '+row.previous.text));li.append(el('p','hint','Now: '+row.current.text),facts);list.append(li);}
+  li.append(el('p','note-text',row.text));const said=line=>[line.person||line.owner,line.topic].filter(Boolean).join(' · ');if(row.previous)li.append(el('p','hint','Before: '+[said(row.previous),row.previous.text].filter(Boolean).join(' · ')));li.append(el('p','hint','Now: '+[said(row.current),row.current.text].filter(Boolean).join(' · ')),facts);list.append(li);}
  section.append(saved.changes.length?list:emptyNote('The AI found no changes between these notes.'));
  if(saved.unmatched.length){const box=el('details','changes-unmatched'),open=el('ul','change-list');box.append(el('summary','',AtlantaUX.count(saved.unmatched.length,'earlier open point')+' without a match'),el('p','hint','The comparison found nothing about these in the new notes. This does not mean that they are done or forgotten.'),open);
-  for(const row of saved.unmatched){const li=el('li');li.append(el('p','note-text',[row.text,row.owner].filter(Boolean).join(' · ')));if(row.timestamp)li.append(previous(row));open.append(li);}section.append(box);}
+  for(const row of saved.unmatched){const li=el('li');li.append(el('p','note-text',[row.text,row.person||row.owner,row.topic].filter(Boolean).join(' · ')));if(row.timestamp)li.append(previous(row));open.append(li);}section.append(box);}
  return section;
 }
 async function runMeetingChanges(){
@@ -1706,7 +1706,7 @@ function renderBackups(data) {
   const restore=el('button','secondary','Restore'); restore.type='button'; restore.disabled=!archive.verified;
   restore.onclick=()=>perform(async()=>{const damaged=Object.keys(state.storage_errors||{});const recovery=damaged.length?'\n\nRecover these metadata files: '+damaged.join(', ')+'. The original bytes are preserved in separate .corrupt-*.json files.':'';if(!(await ask('Restore this archive?\n\nMissing meetings are added. Existing meetings and settings stay as they are.'+recovery,{ok:'Restore'})))return;
    restore.disabled=true;$('backup-status').textContent='Restoring and checking…';
-   try{const result=await api('/api/backups/restore',{name:archive.name});renderBackups(result);$('backup-status').textContent=AtlantaUX.count(result.restored.length,'meeting')+' restored · '+result.skipped.length+' already in the library'+(result.recovered_metadata?.length?' · Metadata recovered: '+result.recovered_metadata.join(', '):'');state=await api('/api/state');renderState();}
+   try{const result=await api('/api/backups/restore',{name:archive.name});renderBackups(result);$('backup-status').textContent=AtlantaUX.count(result.restored.length,'meeting')+' restored · '+result.skipped.length+' already in the library'+(result.recovered_metadata?.length?' · Metadata recovered: '+result.recovered_metadata.join(', '):'')+(result.unlinked_milestones?' · '+AtlantaUX.count(result.unlinked_milestones,'task')+' without a milestone, because the archive does not have it':'');state=await api('/api/state');renderState();}
    finally{restore.disabled=false;}});
   actions.append(reveal,restore); row.append(main,actions); list.append(row);
  }
@@ -3573,7 +3573,7 @@ function renderDailyAfter(meeting,busy){
  const units=daily.projects||[],projectOf=new Map(units.flatMap(unit=>unit.lines.filter(line=>line.project_id).map(line=>[line.key,projectList().find(p=>p.id===line.project_id)])));
  if(units.length){
   const picker=el('div','segmented');segmentedChoice(picker,[['person','By person'],['project','By project']],dailyView,value=>{dailyView=value;renderDailyAfter(meeting,busy);});box.append(picker);
-  if(dailyView==='project'){box.append(dailyByProject(units,labels,busy,async choices=>{await api('/api/daily/'+meeting.id+'/projects',{revision:daily.revision,choices});await reload();}));return;}
+  if(dailyView==='project'){box.append(dailyByProject(units,labels,busy,async choices=>{await api('/api/daily/'+meeting.id+'/projects',{revision:daily.revision,projects_revision:daily.projects_revision,choices});await reload();}));return;}
  }
  const draw=row=>{
   const card=el('article','daily-review-row'),actions=el('div','action-group'),project=projectOf.get(row.key);
@@ -3694,7 +3694,7 @@ function renderWeekly(){
  const nav=el('div','action-group weekly-nav');
  nav.append(actionBtn('secondary small-action','← Previous week',()=>openWeekly(shiftWeek(-7))),el('strong','weekly-range',date(data.start)+' – '+date(data.end)));
  if(data.week<data.this_week)nav.append(actionBtn('secondary small-action','Next week →',()=>openWeekly(shiftWeek(7))),actionBtn('quiet small-action','This week',()=>openWeekly('')));
- body.append(nav,el('p','hint','Atlanta finds these facts in your tasks, meetings and milestones. No AI reads them. Past due, blocked, review and next week list the tasks open now, with their dates compared to '+date(data.as_of)+'.'));
+ body.append(nav,el('p','hint','Atlanta finds these facts in your tasks, meetings and milestones. No AI reads them. Past due, blocked, review and next week list the tasks open now, with their dates compared to '+date(data.as_of)+'. Work created after that day is not here.'));
  // Priorities: what the person writes. Saved locally with a revision, so a second window cannot overwrite them.
  const form=el('form','weekly-priorities'),inputs=[0,1,2].map(i=>{const input=el('input');input.maxLength=200;input.placeholder='Priority '+(i+1);input.setAttribute('aria-label','Priority '+(i+1));input.value=data.review.priorities[i]||'';return input;});
  const note=el('textarea');note.rows=3;note.maxLength=4000;note.placeholder='A note for the week (optional)';note.setAttribute('aria-label','Weekly note');note.value=data.review.note||'';

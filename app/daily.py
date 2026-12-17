@@ -328,8 +328,8 @@ def after(service, meeting, directory):
                 rows.append(dict(key=key, field='updates', text=help['text'], task_id=help.get('task_id'), help=help,
                                  state='changed', timestamp=None, source_changed=True))
         context = review_rows(meeting['minutes'], meeting['transcript'], ('today', 'coordination'))
-        from .daily_projects import view
-        return dict(result, status='ready', revision=service._notes_revision(directory), rows=rows, context=context, projects=view(service, meeting, directory),
+        from .daily_projects import revision as projects_revision, view
+        return dict(result, status='ready', revision=service._notes_revision(directory), rows=rows, context=context, projects=view(service, meeting, directory), projects_revision=projects_revision(directory),
                     tasks=sorted(tasks, key=lambda item: (not item['same_project'], item['text'].casefold())))
 
 

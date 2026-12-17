@@ -34,7 +34,8 @@ SYSTEM = """Сравняваш бележките от две работни с�
 и техническите термини точно.
 
 Всеки ред има идентификатор: P… е от предишната среща, C… е от текущата. Свържи редове само когато говорят за една и
-съща конкретна работа, въпрос или решение. Общ проект, човек или тема не са достатъчни. При съмнение не ги свързвай.
+съща конкретна работа, въпрос или решение. Общ проект, човек или тема не са достатъчни. Еднакви думи при различен човек или
+различна тема обикновено са различна работа. При съмнение не ги свързвай.
 
 kind:
 - resolved: въпрос, пречка или задача от предишната среща вече е решена или завършена според текущата.
@@ -57,10 +58,18 @@ def rows_of(minutes, kind, prefix) -> list[dict]:
     for field in dict.fromkeys((*FIELDS, *meeting_types.sections(kind))):
         for entry in minutes.get(field) or []:
             text = _text(entry.get('task' if field == 'tasks' else 'text')) if isinstance(entry, dict) else ''
-            if not text or (field, text.casefold()) in seen:
+            if not text:
                 continue
-            seen.add((field, text.casefold()))
-            rows.append(dict(id=f'{prefix}{len(rows) + 1}', field=field, text=text, owner=_text(entry.get('owner'), 100) or None,
+            owner = _text(entry.get('owner'), 100) or None
+            person, topic = _text(entry.get('person'), 160) or None, _text(entry.get('topic'), 160) or None
+            # Two people often say the same words about different work (2026-12-17). Only the same words of the same person
+            # on the same topic are one statement; without a person, the moment tells them apart.
+            who = person or owner
+            same = (field, text.casefold(), (who or '').casefold(), (topic or '').casefold(), None if who else entry.get('evidence_timestamp'))
+            if same in seen:
+                continue
+            seen.add(same)
+            rows.append(dict(id=f'{prefix}{len(rows) + 1}', field=field, text=text, owner=owner, person=person, topic=topic,
                              due=_text(entry.get('due_date') or entry.get('deadline'), 100) or None,
                              timestamp=entry.get('evidence_timestamp')))
     return rows
@@ -141,7 +150,8 @@ def schema(notes) -> dict:
 
 
 def _line(row):
-    facts = [f'отговорник: {row["owner"]}' if row['owner'] else '', f'срок: {row["due"]}' if row['due'] else '']
+    facts = [f'човек: {row["person"]}' if row['person'] else '', f'тема: {row["topic"]}' if row['topic'] else '',
+             f'отговорник: {row["owner"]}' if row['owner'] else '', f'срок: {row["due"]}' if row['due'] else '']
     return ' | '.join([row['id'], row['field'], row['text'], *filter(None, facts)])
 
 

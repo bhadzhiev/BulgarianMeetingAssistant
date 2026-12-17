@@ -112,7 +112,8 @@ def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner
     """The facts of the week that starts on start (a Monday). owner_name(item) gives the owner's name or ''.
 
     State facts (past due, blocked, review, next week) read the tasks open now: the histories do not keep every state,
-    so a past week compares today's open tasks with its last day. Milestones are as of today.
+    so a past week compares today's open tasks with its last day. A task or a milestone made after that day stays out.
+    Milestones are as of today.
     """
     end = (dt.date.fromisoformat(start) + dt.timedelta(days=6)).isoformat()
     as_of = min(end, today)
@@ -120,7 +121,9 @@ def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner
     next_end = (dt.date.fromisoformat(as_of) + dt.timedelta(days=7)).isoformat()
     within = lambda day: bool(day) and start <= day <= end
     tasks = [i for i in items if i.get('kind') == 'task' and i.get('acceptance_state') != 'proposed' and not i.get('dismissed')]
-    open_tasks = [t for t in tasks if t.get('status') == 'open' and t.get('workflow_state') not in ('done', 'cancelled')]
+    # Work that did not exist yet cannot be open in a past week (2026-12-17).
+    existed = lambda day: not day or day <= as_of
+    open_tasks = [t for t in tasks if existed(_created_day(t)) and t.get('status') == 'open' and t.get('workflow_state') not in ('done', 'cancelled')]
 
     def row(item, detail='', day=None):
         return dict(id=item['id'], text=item['text'], owner=owner_name(item) or '', date=day, detail=detail)
@@ -158,7 +161,7 @@ def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner
     unstarted = ordered([row(t, 'Planned start', t['start_date']) for t in todo if t['start_date'] < as_of])
     starting = ordered([row(t, 'Starts', t['start_date']) for t in todo if after <= t['start_date'] <= next_end])
     risky = [dict(id=m['id'], text=m['name'], owner=m.get('project_name', ''), date=m.get('target_date'), detail=' · '.join(m['reasons']))
-             for m in milestones if m.get('state') in ('late', 'at_risk')]
+             for m in milestones if m.get('state') in ('late', 'at_risk') and existed(_day(m.get('created')))]
     held = [dict(id=m['id'], text=m.get('title') or 'Meeting', owner='', date=_day(m.get('started_at') or m.get('created')), detail='')
             for m in meetings if within(_day(m.get('started_at') or m.get('created')))]
     sections = dict(done=done, new=new, decisions=decisions, moved=ordered(moved), newly_blocked=ordered(newly_blocked),

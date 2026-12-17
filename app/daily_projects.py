@@ -14,6 +14,7 @@ import re
 from . import items, meeting_types
 from .daily import FIELDS, receipt_states, review_rows
 from .live import read_json
+from .prompts import digest
 from .storage import atomic_json
 from .task_progress import normalized_time
 from .work_items import WorkItemConflict
@@ -185,6 +186,11 @@ def assigned(service, meeting_id) -> dict:
     return {r['key']: r['project_id'] for u in _load(service, meeting_id)[1] for r in u['rows'] if r['project_id']}
 
 
+def revision(directory) -> str:
+    """The saved choices of a daily. A page that read older choices must not write over newer ones."""
+    return digest(choices(directory))
+
+
 def save(service, meeting_id, body) -> dict:
     """Save the person's choices for topics and for single lines. A project ID, None for no project, or clear to take the choice back
     (a line then follows its topic again)."""
@@ -198,6 +204,8 @@ def save(service, meeting_id, body) -> dict:
         directory, rows, used = _load(service, meeting_id)
         if not rows or body.get('revision') != service._notes_revision(directory):
             raise WorkItemConflict('The notes or transcript changed. Reopen the daily review.')
+        if body.get('projects_revision') != revision(directory):
+            raise WorkItemConflict('The projects of this daily changed in another window. Reopen the daily review.')
         targets = {'line:' + r['key']: dict(id='line:' + r['key'], topic=None, text=r['text'][:500], stamps=[r['timestamp']] if r['timestamp'] else [], own=True)
                    for u in rows if u['topic'] for r in u['rows']}
         targets.update({u['id']: dict(id=u['id'], topic=u['topic'], stamps=u['stamps']) for u in rows})

@@ -96,6 +96,8 @@ class Projects(SafeJSON):
                 if kind=='projects' and 'other_names' in entry:_other_names(entry['other_names'])
                 if kind=='projects' and 'lifecycle_known' in entry and not (isinstance(entry['lifecycle_known'],list) and all(isinstance(k,str) for k in entry['lifecycle_known'])):
                     raise ValueError('Invalid project lifecycle')
+                if kind=='projects' and 'lifecycle_reopened' in entry and not (isinstance(entry['lifecycle_reopened'],dict) and all(type(n) is int and n>=0 for n in entry['lifecycle_reopened'].values())):
+                    raise ValueError('Invalid project lifecycle')
                 if kind=='projects' and 'goal' in entry:
                     try:_goal(entry['goal'])
                     except ValueError:raise ValueError('Invalid project goal')
@@ -307,8 +309,10 @@ class Projects(SafeJSON):
         IDs and not times: a task made from an older meeting has the date of that meeting."""
         if entry.get('lifecycle') == 'completed':
             entry['lifecycle_known'] = sorted(known)
+            entry['lifecycle_reopened'] = dict(known)
         else:
             entry.pop('lifecycle_known', None)
+            entry.pop('lifecycle_reopened', None)
 
     def keep_completed(self, project_id, known) -> None:
         self.guard_write()
@@ -317,7 +321,7 @@ class Projects(SafeJSON):
             raise ValueError('This project is not completed. Reload and try again.')
         self._work_seen(entry, known)
 
-    def set_lifecycle(self, project_id: str, value, day: str, known=()) -> None:
+    def set_lifecycle(self, project_id: str, value, day: str, known: dict = {}) -> None:
         """Planning, active, on hold, completed or cancelled. The day records when the stage began."""
         self.guard_write()
         entry = self.get('projects', project_id)
@@ -416,6 +420,8 @@ class Projects(SafeJSON):
                         added['lifecycle_at'] = entry['lifecycle_at']
                     if 'lifecycle_known' in entry:
                         added['lifecycle_known'] = list(entry['lifecycle_known'])
+                    if 'lifecycle_reopened' in entry:
+                        added['lifecycle_reopened'] = dict(entry['lifecycle_reopened'])
                 if kind == 'projects' and entry.get('other_names'):
                     added['other_names'] = _other_names(entry['other_names'])
                 if kind == 'projects' and isinstance(entry.get('repositories'), list):

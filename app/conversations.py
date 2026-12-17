@@ -169,7 +169,7 @@ class Conversations:
         s=self.service;entries=body.get('meetings');project=body.get('project_id');series=body.get('series_id')
         if not isinstance(entries,list) or not 1<=len(entries)<=200 or any(not isinstance(e,dict) or not isinstance(e.get('id'),str) for e in entries):raise ValueError('Select 1 to 200 meetings')
         if len({e['id'] for e in entries})!=len(entries):raise ValueError('Select each meeting once')
-        with s.lock,s.projects.lock,s.library.lock:
+        with s.lock,s.items.lock,s.projects.lock,s.library.lock:
             if project is not None:self._projects([project])
             if series is not None:s.projects.ensure_series({'id':series},project)
             changes=[]
@@ -179,6 +179,7 @@ class Conversations:
                 if entry.get('revision')!=scope_revision(m):raise WorkItemConflict('A meeting moved since selection. Refresh before applying.')
                 changes.append(dict(id=m['id'],project_id=project,series_id=series if series else (m.get('series_id') if project and project==m.get('project_id') or s.projects.is_team_series(m.get('series_id')) else None)))
             s.library.assign_scopes(changes)
+            s.meetings_moved({c['id'] for c in changes})
             return dict(updated=len(changes))
 
     def attach(self, body):

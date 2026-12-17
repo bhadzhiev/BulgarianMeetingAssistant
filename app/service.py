@@ -1610,6 +1610,7 @@ class MeetingService:
             if meeting.get('meeting_type_source') != 'manual':
                 changes.update(self._type_changes(self._series_type(series_id), 'series'))
             self.library.update(meeting_id, **changes)
+            self.meetings_moved({meeting_id})
             return self.detail(meeting_id)
 
     def set_done(self, meeting_id, done):
@@ -1755,10 +1756,28 @@ class MeetingService:
         for meeting in self.library.list():
             forget(self.library.directory(meeting['id']), project_id)
 
-    def _open_task_ids(self, project_id):
-        from .project_overview import open_tasks
+    def _foreign_milestone(self, item) -> bool:
+        """True when the task is no longer in the project of its milestone (2026-12-17)."""
+        if not item.get('milestone_id'):
+            return False
+        owner, _ = self.projects.milestone(item['milestone_id'])
+        return not owner or owner['id'] not in self.effective_project_ids(item)
+
+    def meetings_moved(self, meeting_ids):
+        """A task without a project of its own follows its meeting, so it can leave the project of its milestone."""
         with self.items.lock:
-            return [i['id'] for i in open_tasks(self.item_list(light=True)['items']) if project_id in i['effective_project_ids']]
+            left = [i for i in self.items.items.values() if 'project_ids' not in i and any(l['meeting_id'] in meeting_ids for l in i['links']) and self._foreign_milestone(i)]
+            for item in left:
+                self.items._event(item, 'changed', changes={'milestone_id': [item['milestone_id'], None]}, by='user', text='Its meeting moved to another project')
+                item['milestone_id'] = None
+            if left:
+                self.items.save()
+
+    def _open_task_ids(self, project_id):
+        """The open tasks of a project, each with how often it was reopened."""
+        from .project_overview import open_tasks, times_reopened
+        with self.items.lock:
+            return {i['id']: times_reopened(self.items.items[i['id']]) for i in open_tasks(self.item_list(light=True)['items']) if project_id in i['effective_project_ids'] and i['id'] in self.items.items}
 
     def _milestone_of(self, value, project_ids):
         """A milestone ID for a new task: an open milestone of one of its projects, or None (2026-12-14)."""
@@ -2058,10 +2077,52 @@ class MeetingService:
             return reviews.discard(body.get('id'), body.get('revision'))
         raise ValueError('Unknown review action')
 
+    def person_impact(self, person_id) -> dict:
+        """What points to a person, counted before the person is deleted. Finished work counts on its own."""
+        with self.lock, self.items.lock:
+            tasks = [i for i in self.items.items.values() if i['kind'] == 'task']
+            live = [i for i in tasks if i.get('status') == 'open' and i.get('workflow_state') not in ('done', 'cancelled') and not i.get('dismissed')]
+            owned = [i for i in live if i.get('owner_person_id') == person_id]
+            return dict(owned=len(owned), passed_on=sum(len(i.get('assignee_person_ids') or []) > 1 for i in owned),
+                        shared=sum(person_id in (i.get('assignee_person_ids') or [])[1:] for i in live), waiting=sum(i.get('waiting_on_person_id') == person_id for i in live),
+                        projects=sum(p.get('owner_person_id') == person_id for p in self.projects.data['projects']))
+
+    def _leave_person(self, person):
+        """No task points to a person after the deletion (2026-12-17). The name stays as text, and the history says why.
+
+        Someone who shared the task becomes its owner, as when the person removes the owner of a shared task."""
+        key, changed = person['id'], []
+        for item in self.items.items.values():
+            if item['kind'] != 'task':
+                continue
+            changes = {f: None for f in ('requester_person_id', 'assigned_by_person_id', 'follower_person_id', 'reviewed_by_person_id') if item.get(f) == key}
+            if item.get('waiting_on_person_id') == key:
+                changes.update(waiting_on_person_id=None, waiting_on=person['name'])
+            ids = item.get('assignee_person_ids') or []
+            if key in ids or item.get('owner_person_id') == key:
+                others = [i for i in ids if i != key]
+                changes['assignee_person_ids'] = others
+                if item.get('owner_person_id') == key:
+                    changes['owner_person_id'] = others[0] if others else None
+                    following = self.people.get(others[0]) if others else None
+                    changes['owner'] = following['name'] if following else item.get('owner') or person['name']
+            if changes:
+                before = {f: item.get(f) for f in changes}
+                item.update(changes)
+                self.items._event(item, 'changed', changes={f: [before[f], v] for f, v in changes.items() if before[f] != v}, by='user', text=person['name'] + ' was deleted from People')
+                changed.append(item['id'])
+        if changed:
+            self.items.save()
+            self._sync_linked(set(changed))
+
     def delete_person(self, person_id, revision):
         if isinstance(person_id, str) and re.fullmatch(r'[a-f0-9]{12}', person_id) and self.team_reviews.list(person_id):
             raise ValueError('This person has 1:1 reviews. Delete them in Team → Reviews first, or keep the person.')
-        self.people.delete(person_id, revision)
+        with self.lock, self.items.lock, self.people.lock:
+            person = self.people.get(person_id)
+            if person and person['revision'] == revision:
+                self._leave_person(person)
+            self.people.delete(person_id, revision)
         # A deleted person no longer owns a project; the project keeps its other details.
         with self.projects.lock:
             owned = [p for p in self.projects.data['projects'] if p.get('owner_person_id') == person_id]
@@ -3293,7 +3354,16 @@ class MeetingService:
                     previous = item.get('project_ids')
                     if ids is None: item.pop('project_ids', None)
                     else: item['project_ids'] = sorted(set(ids))
-                    item['history'].append(dict(at=items.now(), event='projects_changed', by='user', meeting_id=None, changes={'project_ids': [previous, ids]}))
+                    moved = {'project_ids': [previous, ids]}
+                    if self._foreign_milestone(item):
+                        moved['milestone_id'] = [item['milestone_id'], None]
+                        item['milestone_id'] = None
+                    # Undo gives the milestone back with its project.
+                    back = body.get('milestone_id')
+                    if isinstance(back, str) and not self._foreign_milestone({**item, 'milestone_id': back}):
+                        moved['milestone_id'] = [item.get('milestone_id'), back]
+                        item['milestone_id'] = back
+                    item['history'].append(dict(at=items.now(), event='projects_changed', by='user', meeting_id=None, changes=moved))
                     graph._activity(data, 'item_projects_changed', item_id=item['id'], project_ids=ids)
                     return item
                 return graph._write(assign)
@@ -3694,6 +3764,11 @@ class MeetingService:
             state=clean.get('workflow_state',item.get('workflow_state') or 'todo')
             if state not in ('waiting','blocked') and (item.get('waiting_on') or item.get('waiting_on_person_id') or clean.get('waiting_on') or clean.get('waiting_on_person_id')):
                 clean['waiting_on']=clean['waiting_on_person_id']=None
+        # A task that moves to another project leaves the milestone of the old one, on every path (2026-12-17).
+        if item['kind']=='task' and 'project_ids' in clean and 'milestone_id' not in clean:
+            after={**item,'project_ids':clean['project_ids']}
+            if clean['project_ids'] is None:after.pop('project_ids')
+            if self._foreign_milestone(after):clean['milestone_id']=None
         # The start date (2026-12-15) is when the work begins; it cannot come after the due date.
         if item['kind']=='task' and ('start_date' in clean or 'due_date' in clean):
             start,due=clean.get('start_date',item.get('start_date')),clean.get('due_date',item.get('due_date'))
@@ -3802,7 +3877,9 @@ class MeetingService:
             review = [dict(id=value, effective_project_ids=self.effective_project_ids(self.items.items[value], meetings))
                       for value in ids if (self.items.items.get(value) or {}).get('kind') == 'task'
                       and self.items.items[value].get('workflow_state') == 'review']
-            return dict(parents=[value for value in ids if unfinished(self.items.items, value)], review=review)
+            # A subtask that is completed in the same selection does not stay open.
+            left = {task['id'] for value in ids for task in unfinished(self.items.items, value)} - set(ids)
+            return dict(parents=[value for value in ids if unfinished(self.items.items, value)], unfinished=len(left), review=review)
 
     def vocabulary_suggestions(self, old, new):
         """Terms that a text correction teaches, which the vocabulary and the known names do not have yet."""
@@ -3823,7 +3900,9 @@ class MeetingService:
         """One explicit selection, one revision-checked commit; never writes externally."""
         selected=body.get('items');changes=body.get('changes');operation=body.get('request_id')
         if not isinstance(selected,list) or not 1<=len(selected)<=100:raise ValueError('Select 1–100 tasks')
-        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','project_ids','start_date','due_date','follow_up_date','update_note','reviewed_by_person_id'}:raise ValueError('Choose owner, state, project or dates')
+        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','project_ids','start_date','due_date','follow_up_date','update_note','reviewed_by_person_id','assignee_person_ids'}:raise ValueError('Choose owner, state, project or dates')
+        # The list is here only to take everybody off the tasks; people are added one task at a time.
+        if changes.get('assignee_person_ids',[])!=[]:raise ValueError('Choose one owner')
         if 'reviewed_by_person_id' in changes and changes.get('workflow_state')!='done':raise ValueError('Accept results only when you mark them done')
         # Move to project (2026-12-15): one active project, or none. The milestone of another project leaves the task.
         if 'project_ids' in changes:
@@ -3855,9 +3934,6 @@ class MeetingService:
                 if changes.get('workflow_state') == 'done' and unfinished(self.items.items, item['id']) and body.get('confirm_subtasks') is not True:
                     raise ValueError('A main task has unfinished subtasks. Reload and confirm completion explicitly.')
                 clean=self._clean_item_changes(item,changes)
-                if 'project_ids' in clean and item.get('milestone_id'):
-                    owner,_=self.projects.milestone(item['milestone_id'])
-                    if not owner or owner['id'] not in clean['project_ids']:clean['milestone_id']=None
                 validated.append((item['id'],clean))
             previous=copy.deepcopy(self.items.data)
             try:
@@ -3957,7 +4033,11 @@ class MeetingService:
             for topic in topics:
                 topic['task_id'] = into_id
             for project in known:
+                from .project_overview import times_reopened
                 project['lifecycle_known'] = sorted({into_id if key == item_id else key for key in project['lifecycle_known']})
+                if 'lifecycle_reopened' in project:
+                    project['lifecycle_reopened'].pop(item_id, None)
+                    project['lifecycle_reopened'][into_id] = times_reopened(self.items.items[into_id])
             if topics or known:
                 self.projects.save()
 

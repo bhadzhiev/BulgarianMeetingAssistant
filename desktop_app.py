@@ -301,6 +301,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200,self.server.service.task_drafts.status(parse_qs(url.query).get('id',[''])[0]))
         if url.path == '/api/items':
             return self.respond(200, self.server.service.item_list(light=parse_qs(url.query).get('light', [''])[0] == '1'))
+        if url.path == '/api/people/impact':
+            return self.respond(200, self.server.service.person_impact(parse_qs(url.query).get('id', [''])[0]))
         if url.path == '/api/items/open-subtasks':
             ids = [value for value in parse_qs(url.query).get('ids', [''])[0].split(',') if value]
             return self.respond(200, self.server.service.open_subtask_parents(ids))

@@ -13,6 +13,7 @@ from . import ai_usage, meeting_types
 from .jobs import JobCancelled
 from .live import read_json
 from .prompts import digest
+from .statements import identity
 from .storage import atomic_json
 from .team_analysis import AnalysisJob
 
@@ -62,15 +63,14 @@ def rows_of(minutes, kind, prefix) -> list[dict]:
                 continue
             owner = _text(entry.get('owner'), 100) or None
             person, topic = _text(entry.get('person'), 160) or None, _text(entry.get('topic'), 160) or None
-            # Two people often say the same words about different work (2026-12-17). Only the same words of the same person
-            # on the same topic are one statement; without a person, the moment tells them apart.
-            who = person or owner
-            same = (field, text.casefold(), (who or '').casefold(), (topic or '').casefold(), None if who else entry.get('evidence_timestamp'))
+            due = _text(entry.get('due_date') or entry.get('deadline'), 100) or None
+            # Two people often say the same words about different work, and a second deadline is a change (2026-12-17).
+            same = field, identity(text, person or owner, topic, due, entry.get('evidence_timestamp'))
             if same in seen:
                 continue
             seen.add(same)
             rows.append(dict(id=f'{prefix}{len(rows) + 1}', field=field, text=text, owner=owner, person=person, topic=topic,
-                             due=_text(entry.get('due_date') or entry.get('deadline'), 100) or None,
+                             due=due,
                              timestamp=entry.get('evidence_timestamp')))
     return rows
 

@@ -541,7 +541,8 @@ Group meetings into **projects** (for example "DevOps" or "Client X") and recurr
 people work in several projects. On a saved meeting, click **＋ Add to a project**
 under the title; choose an existing project and series or type a new name. A new recording can start in
 a project and series from the **A new meeting** form. The sidebar filter shows the meetings of one project.
-Manage names in **Settings → Projects**; deleting a project or series never deletes meetings.
+Manage names in **Settings → Projects**; deleting a project or series never deletes meetings. The tasks, saved conversations
+and daily topics of a deleted project stay without it, its milestones are deleted, and the task history keeps the change.
 
 **☰ Prepare me** (or **Prepare the next meeting ›** on a meeting) shows, for a series or a whole project:
 

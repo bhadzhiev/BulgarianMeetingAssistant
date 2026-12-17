@@ -7,6 +7,7 @@ import uuid
 from . import items, meeting_types
 from .live import read_json
 from .prompts import digest
+from .statements import identity
 from .storage import atomic_json
 from .task_progress import normalized_time
 from .work_items import WorkItemConflict
@@ -193,15 +194,22 @@ def review_rows(minutes, transcript, fields=FIELDS):
             segment = by_stamp.get(row['timestamp'])
             row['quote'] = segment['text'] if segment else None
             key = digest(row)
-            if key not in rows:
-                person = entry.get('person') or row['owner']
-                if not person and 'person' not in entry and field in {'updates', 'blockers', 'today'}:
-                    person = next((name for name in names
-                                   if re.match(re.escape(name) + r'(?:[\s:·,]|$)', text, re.IGNORECASE)), None)
-                # Grouping metadata can be revised without invalidating existing review receipts.
-                rows[key] = dict(row, key=key, index=index, item_id=entry.get('item_id'),
-                                 person=person, topic=entry.get('topic'))
-    return list(rows.values())
+            person = entry.get('person') or row['owner']
+            if not person and 'person' not in entry and field in {'updates', 'blockers', 'today'}:
+                person = next((name for name in names
+                               if re.match(re.escape(name) + r'(?:[\s:·,]|$)', text, re.IGNORECASE)), None)
+            same = identity(text, person, entry.get('topic'))
+            if key in rows:
+                if rows[key][0] == same:
+                    continue
+                # The same words of another person or about another topic are other work (2026-12-17). The first line keeps
+                # the old key, so saved reviews stay; the next ones get a key with their person and topic.
+                key = digest(dict(row, person=person, topic=entry.get('topic')))
+                if key in rows:
+                    continue
+            # Grouping metadata can be revised without invalidating existing review receipts.
+            rows[key] = same, dict(row, key=key, index=index, item_id=entry.get('item_id'), person=person, topic=entry.get('topic'))
+    return [row for _, row in rows.values()]
 
 
 REVIEWED, HELP = {'confirmed', 'skipped'}, {'promise', 'helped'}

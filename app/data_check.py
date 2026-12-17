@@ -37,6 +37,27 @@ def _stamps(value):
             yield from _stamps(inner)
 
 
+def _segment(row) -> bool:
+    number = lambda value: isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(row, dict) and number(row.get('start')) and number(row.get('end')) and isinstance(row.get('text'), str)
+
+
+def _circle(items) -> list[dict]:
+    """The tasks that wait for themselves through other tasks."""
+    waits = {i['id']: [k for k in i.get('depends_on') or []] for i in items}
+    def reaches(start):
+        stack, seen = list(waits[start]), set()
+        while stack:
+            key = stack.pop()
+            if key == start:
+                return True
+            if key not in seen:
+                seen.add(key)
+                stack.extend(waits.get(key, []))
+        return False
+    return [i for i in items if waits[i['id']] and reaches(i['id'])]
+
+
 def _items(items, data, known, projects, people, meetings, add):
     milestones = {m['id']: p['id'] for p in projects.values() for m in p.get('milestones') or []}
     for item in items:
@@ -69,6 +90,8 @@ def _items(items, data, known, projects, people, meetings, add):
                 here('evidence', 'A saved source quote is missing')
         if item['kind'] == 'task' and (item.get('status') == 'done') != (item.get('workflow_state') == 'done'):
             here('state', 'Its status is ' + str(item.get('status')) + ', but its state is ' + str(item.get('workflow_state')))
+    for item in _circle(items):
+        add('task', item['text'], 'It waits for itself through other tasks', item_id=item['id'])
     for edge in data.get('relationships', {}).values():
         if edge.get('from_id') not in known or edge.get('to_id') not in known:
             add('task', 'A link between two items', 'One of the two items no longer exists')
@@ -93,9 +116,15 @@ def _meeting(service, meeting, projects, series, add):
             saved[name] = None
             here('file', 'The ' + label + ' cannot be read')
     rows, notes = saved['transcript.json'], saved['minutes.json']
-    if isinstance(rows, list) and rows and notes:
+    good = [r for r in rows if _segment(r)] if isinstance(rows, list) else []
+    if rows is not None and (not isinstance(rows, list) or len(good) < len(rows)):
+        here('file', 'The transcript has damaged parts' + (': ' + str(len(rows) - len(good)) if isinstance(rows, list) else ''))
+    if notes is not None and not isinstance(notes, dict):
+        here('file', 'The notes are damaged')
+        notes = None
+    if good and notes:
         # A correction can move a moment a little; one after the end of the recording leads nowhere.
-        end = max((r.get('end') or 0 for r in rows if isinstance(r, dict)), default=0)
+        end = max(r['end'] for r in good)
         lost = sum(not STAMP.fullmatch(s) or _seconds(s) > end + 1 for s in _stamps(notes))
         if lost:
             here('evidence', str(lost) + (' moment in the notes is' if lost == 1 else ' moments in the notes are') + ' after the end of the transcript')
@@ -131,5 +160,8 @@ def check(service) -> dict:
                 _meeting(service, meeting, projects, series, add)
             except FileNotFoundError:
                 continue  # deleted during the check
+            except Exception as problem:
+                # One damaged meeting never hides the result of the others.
+                add('file', meeting.get('title') or 'Meeting', 'This meeting cannot be checked: ' + type(problem).__name__, meeting_id=meeting['id'])
     groups = [found[kind] for kind in TITLES if kind in found]
     return dict(groups=groups, problems=sum(g['count'] for g in groups), checked=dict(items=len(items), meetings=len(meetings), projects=len(projects)))

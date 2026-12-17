@@ -88,7 +88,7 @@ class ImportTests(unittest.TestCase):
     def test_the_file_import_sends_the_file_date(self):
         app=(PROJECT/'web'/'app.js').read_text()
         self.assertIn("await importTranscript(await file.text(),file.name,file.lastModified||null);",app)
-        self.assertIn("api('/api/import',{text,filename,modified})",app)
+        self.assertIn("api('/api/import',{text,filename,modified,scope:importScope()})",app)
         self.assertIn("body.get('modified')",(PROJECT/'desktop_app.py').read_text())
     def test_rename_updates_markdown_heading(self):
         d=self.service.import_transcript('[00:00:00] Иван: здравей\n','среща.md')

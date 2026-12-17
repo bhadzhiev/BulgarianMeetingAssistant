@@ -81,6 +81,9 @@ A cable can help maintain a stable connection. The app does not run on the iPhon
 
 In **Import audio or a transcript**, choose an audio file (.m4a, .mp3, .wav, .aac, .ogg, .opus,
 .flac, .webm, .mp4, .mov, .caf, .aiff, .amr, .3gp; up to 4 GB) and click **Import file**.
+Choose the **Meeting type**, **Project** and **Series** above the file first (2026-12-17): the first notes then have
+the right format. A dropped file starts at once with these choices. Import from **New meeting** keeps the choices of
+that form. **Import this daily…** in Before the daily selects the Daily stand-up type and the series for you.
 The app converts it with ffmpeg into the same 16 kHz mono `recording.wav` that a recording makes,
 then processes it with the current settings. The meeting date comes from the recording time in
 the file (iPhone Voice Memos write it), else from the file's modification time.

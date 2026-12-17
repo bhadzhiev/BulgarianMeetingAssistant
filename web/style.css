@@ -2575,3 +2575,7 @@ main:focus{outline:none}
 .daily-loose>summary{cursor:pointer;color:var(--muted);padding:6px 0}
 .timeline-daily{min-width:0;flex:1}
 .project-new-work{display:block;flex-basis:100%}
+
+/* The type, project and series of an import (2026-12-17). */
+.import-scope{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px}
+@media(max-width:720px){.import-scope{grid-template-columns:1fr}}

@@ -109,6 +109,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Daily stand-ups group saved notes by participant for the review and use a series agenda (up to three topics). Only
   an explicit review applies a source-backed update to a selected open task across projects. Team's Needs me view
   reads daily reviews, open agreements and due task checks without sending new AI requests.
+- A task is always in the project of its milestone, on every path that moves it (`_foreign_milestone`, 2026-12-17). A deleted project or
+  person leaves every task first: names stay as text, links go, and the history keeps the change.
 - Task dependencies: `depends_on` lists the tasks a task waits for; the save refuses a cycle and a deleted task leaves
   the lists. Atlanta never changes a state because a dependency finished or reopened; a started task whose dependency
   reopened (`reopened_at`) shows a fact on its card.

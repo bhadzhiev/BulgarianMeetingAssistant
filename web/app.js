@@ -258,7 +258,12 @@ $('person-form').onsubmit=event=>{event.preventDefault();return perform(async()=
   state.people=result.people;state.speakers=result.speakers||state.speakers;renderPeople();syncSpeakers();$('person-dialog').close();toast('Saved '+result.person.name);
   if(link&&!personEditing&&detail?.id===link.meeting){if(link.generic||!personFor(link.name)){if(await link.apply(result.person.name))toast(link.name+' is '+result.person.name+' in this meeting');}else renderDetail();}}
  catch(e){showError($('person-error'),e.message);}});};
-$('person-delete').onclick=()=>perform(async()=>{if(!personEditing||!(await ask('Delete '+personEditing.name+'? Meetings, tasks and speaker names stay as they are.',{ok:'Delete',danger:true})))return;
+// What points to the person, before the question (2026-12-17). The names stay as text; only the links go.
+function personImpactText(name,impact){
+ const many=(n,one)=>AtlantaUX.count(n,one),lines=[impact.owned&&many(impact.owned,'open task')+' owned'+(impact.passed_on?' ('+impact.passed_on+' shared: the next person becomes the owner)':''),impact.shared&&many(impact.shared,'open task')+' shared with others',impact.waiting&&many(impact.waiting,'open task')+' waiting on '+name,impact.projects&&many(impact.projects,'project')+' owned'].filter(Boolean);
+ return 'Delete '+name+'?\n\nMeetings and speaker names stay. Tasks stay too, with the name as text and without the link to the person.'+(lines.length?'\n\n'+lines.map(line=>'• '+line).join('\n'):'');
+}
+$('person-delete').onclick=()=>perform(async()=>{if(!personEditing)return;const impact=await api('/api/people/impact?id='+personEditing.id);if(!(await ask(personImpactText(personEditing.name,impact),{ok:'Delete',danger:true})))return;
  const result=await api('/api/people/delete',{id:personEditing.id,revision:personEditing.revision});state.people=result.people;state.speakers=result.speakers||state.speakers;renderPeople();syncSpeakers();$('person-dialog').close();});
 
 async function readApiResponse(response){
@@ -285,7 +290,8 @@ async function api(path,body) {
    // Only the parents that still have an open subtask matter; the whole item list would be megabytes for one count.
    // The same answer names the tasks that wait for acceptance, read from the store (2026-12-16), not from the page.
    const ids=[...new Set(body.items?.map(t=>t.id)||[daily?body.task_id:path.split('/').at(-1)])],check=await api('/api/items/open-subtasks?ids='+ids.join(',')),open=body.confirm_subtasks?[]:check.parents||[];
-   if(open.length){if(!(await ask(open.length+' unfinished subtasks will stay open. Mark the main task done anyway?',{ok:'Mark main task done',cancel:'Keep editing'})))throw Object.assign(new Error('Main task completion cancelled'),{cancelled:true});body={...body,confirm_subtasks:true};}
+   const left=check.unfinished??open.length;
+   if(open.length){if(left&&!(await ask(AtlantaUX.count(left,'unfinished subtask')+' will stay open. Mark the main '+(open.length===1?'task':'tasks')+' done anyway?',{ok:open.length===1?'Mark main task done':'Mark main tasks done',cancel:'Keep editing'})))throw Object.assign(new Error('Main task completion cancelled'),{cancelled:true});body={...body,confirm_subtasks:true};}
    // Review acceptance on every path (2026-12-16): the card, the editor, the bulk bar and a daily ask the same question.
    if(body.changes?.workflow_state==='done')body=await acceptReview(body,check.review||[]);
   }
@@ -3024,7 +3030,10 @@ function renderBulkTasks(){
  const action=el('select');action.setAttribute('aria-label','Bulk field');action.append(option('Change state','workflow_state'),option('Change owner','owner_person_id'),option('Move to project','project_ids'),option('Set start date','start_date'),option('Set due date','due_date'),option('Set next follow-up','follow_up_date'),option('Waiting → next check','waiting'),option('Add progress note','update_note'));
  const input=el('span'),apply=el('button','secondary','Apply to '+AtlantaUX.count(count,'selected task')),note=el('span','hint','Only the selected tasks on this list. Saved locally; nothing is sent.');apply.type='button';let value;
  function editor(){input.replaceChildren();if(action.value==='workflow_state'){value=el('select');value.append(...Object.entries(AtlantaTasks.STATES).map(([key,label])=>option(label,key)));}
- else if(action.value==='owner_person_id'){value=el('select');value.append(option('No owner',''),...personOptions());}
+ else if(action.value==='owner_person_id'){value=el('select');
+  // No owner takes everybody off (2026-12-17). Only a shared task can pass to the next person, so that choice needs one.
+  const shared=(itemsData?.items||[]).filter(t=>taskSelection.has(t.id)&&(t.assignee_person_ids||[]).length>1).length;
+  value.append(option(shared?'No owner · remove everyone':'No owner',''));if(shared)value.append(option('Remove the owner · the next person takes over ('+shared+' shared)','__next__'));value.append(...personOptions());}
  // Move to project (2026-12-15): active projects only; "No project" clears the choice. The server drops a milestone of another project.
  else if(action.value==='project_ids'){value=el('select');fillProjects(value,'','No project',[],{activeOnly:true});}
  else if(action.value==='update_note'){value=el('input');value.type='text';value.maxLength=5000;value.placeholder='What changed?';}
@@ -3038,7 +3047,7 @@ function renderBulkTasks(){
   if(bulkSaving||!validDates(box))return;
   bulkSaving=true;apply.disabled=true;try{
   if(['waiting','update_note'].includes(action.value)&&!value.value.trim())throw new Error(action.value==='waiting'?'Choose the date of the next check':'Write the progress note');
-  const changes=action.value==='waiting'?{workflow_state:'waiting',follow_up_date:value.value}:action.value==='update_note'?{update_note:value.value.trim()}:action.value==='project_ids'?{project_ids:value.value?[value.value]:[]}:{[action.value]:value.value||null};if(action.value==='owner_person_id'&&!value.value)changes.owner=null;
+  const changes=action.value==='waiting'?{workflow_state:'waiting',follow_up_date:value.value}:action.value==='update_note'?{update_note:value.value.trim()}:action.value==='project_ids'?{project_ids:value.value?[value.value]:[]}:{[action.value]:value.value||null};if(action.value==='owner_person_id'){if(!value.value){delete changes.owner_person_id;Object.assign(changes,{assignee_person_ids:[],owner:null});}else if(value.value==='__next__')Object.assign(changes,{owner_person_id:null,owner:null});}
   const body={items:[...taskSelection.values()],changes,request_id:bulkPending?.request_id||crypto.randomUUID().replaceAll('-','')};
   if(bulkPending&&JSON.stringify({...body,request_id:''})!==JSON.stringify({...bulkPending,request_id:''}))throw new Error('Previous result uncertain. Retry the same action, or clear the selection and check the list.');
   const summary=action.selectedOptions[0].textContent+': '+(value.tagName==='SELECT'?value.selectedOptions[0]?.textContent:action.value==='update_note'?'“'+value.value.trim()+'”':value.value?date(value.value):'Clear date');
@@ -6505,7 +6514,7 @@ function reviewRouting(item){
  project.onchange=()=>perform(async()=>{
   const previous=item.project_ids,label=project.selectedOptions[0].textContent;let saved;project.disabled=true;
   try{saved=await api('/api/work/project',{id:item.id,revision:item.revision,project_ids:project.value==='inherit'?null:[project.value]});}finally{await openMeetingReview();}
-  undoToast('Project: '+label,()=>perform(async()=>{try{await api('/api/work/project',{id:saved.id,revision:saved.revision,project_ids:previous});toast('Undone');}finally{await openMeetingReview();}}));});
+  undoToast('Project: '+label,()=>perform(async()=>{try{await api('/api/work/project',{id:saved.id,revision:saved.revision,project_ids:previous,milestone_id:saved.history?.at(-1)?.changes?.milestone_id?.[0]||null});toast('Undone');}finally{await openMeetingReview();}}));});
  const projectLabel=el('label','review-route','Project');projectLabel.append(project);box.append(projectLabel);
  if(item.kind!=='task')return box;
  const destination=el('select');destination.setAttribute('aria-label','Destination');

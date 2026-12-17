@@ -119,11 +119,12 @@ class HTTPTests(unittest.TestCase):
         parent,child,other=task('Main task'),task('Subtask'),task('Unrelated')
         assign(self.service,dict(items=[dict(id=child['id'],revision=child['revision'])],parent_id=parent['id'],parent_revision=parent['revision'],request_id=uuid.uuid4().hex))
         status,body,_=self.request('/api/items/open-subtasks?ids=%s,%s,%s,%s'%(parent['id'],other['id'],parent['id'],child['id']))
-        self.assertEqual(status,200);self.assertEqual(json.loads(body),dict(parents=[parent['id']],review=[]))
+        self.assertEqual(status,200);self.assertEqual(json.loads(body),dict(parents=[parent['id']],unfinished=0,review=[]))  # the subtask is completed in the same selection
+        self.assertEqual(json.loads(self.request('/api/items/open-subtasks?ids='+parent['id'])[1])['unfinished'],1)
         # A finished subtask no longer holds its main task open.
         self.service.update_item(child['id'],child['text'],dict(status='done'))
-        self.assertEqual(json.loads(self.request('/api/items/open-subtasks?ids='+parent['id'])[1]),dict(parents=[],review=[]))
-        self.assertEqual(json.loads(self.request('/api/items/open-subtasks')[1]),dict(parents=[],review=[]))
+        self.assertEqual(json.loads(self.request('/api/items/open-subtasks?ids='+parent['id'])[1]),dict(parents=[],unfinished=0,review=[]))
+        self.assertEqual(json.loads(self.request('/api/items/open-subtasks')[1]),dict(parents=[],unfinished=0,review=[]))
         # The tasks that wait for acceptance come from the store with their projects (2026-12-16).
         current=self.service.items.items[other['id']]
         self.service.update_item(other['id'],current['text'],dict(workflow_state='review',project_ids=[project]),current['revision'])

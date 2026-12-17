@@ -25,6 +25,15 @@ def open_tasks(tasks: list[dict]) -> list[dict]:
     return [t for t in tasks if _open(t)]
 
 
+def times_reopened(task: dict) -> int:
+    """How often a task left Done."""
+    count = 0
+    for event in task.get('history', []):
+        change = (event.get('changes') or {}).get('workflow_state') or (event.get('changes') or {}).get('status')
+        count += isinstance(change, list) and len(change) > 1 and change[0] == 'done' and change[1] != 'done'
+    return count
+
+
 def work_after_completion(project: dict, tasks: list[dict], reopened) -> list[dict]:
     """Open tasks that were not open when the person completed the project, or last kept it completed.
 
@@ -34,7 +43,10 @@ def work_after_completion(project: dict, tasks: list[dict], reopened) -> list[di
     if project.get('lifecycle') != 'completed' or 'lifecycle_known' not in project:
         return []
     known = set(project['lifecycle_known'])
-    return sorted((dict(id=t['id'], text=t['text'], reason='Reopened' if reopened(t) else 'New') for t in open_tasks(tasks) if t['id'] not in known),
+    # A task that was open then, was finished and came back is later work too (2026-12-17).
+    before = project.get('lifecycle_reopened')
+    again = lambda t: before is not None and times_reopened(t) > before.get(t['id'], 0)
+    return sorted((dict(id=t['id'], text=t['text'], reason='Reopened' if reopened(t) else 'New') for t in open_tasks(tasks) if t['id'] not in known or again(t)),
                   key=lambda row: row['text'].casefold())
 
 

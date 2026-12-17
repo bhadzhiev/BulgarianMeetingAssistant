@@ -14,7 +14,7 @@ and milestones that are not reached. Nothing closes by itself; open work stays o
 move it.
 
 A **Completed** project with later work offers **Make project active** (2026-12-17): an open task that was not open when you
-completed it, so it is new or reopened. **Keep Completed** hides the offer until there is later work. Atlanta never
+completed it, or one that was finished and reopened after that. **Keep Completed** hides the offer until there is later work. Atlanta never
 changes the stage by itself.
 
 **On hold** pauses the work (2026-12-16). **Team → Workload** counts its tasks only in their own column, and Today keeps
@@ -491,6 +491,9 @@ suggestions for that profile; original meetings, audio and saved task text remai
   Their quotes from that meeting are removed with it. The task says when its meeting was deleted. Suggestions that nobody accepted are removed.
 - **A task:** the task leaves the notes of its meetings. When one of these files or the database cannot be written,
   nothing changes, and a later change never writes the failed one.
+- **A person:** the question before the deletion counts the open tasks and projects of the person (2026-12-17). Tasks
+  keep the name as text and lose the link. In a shared task the next person becomes the owner. The task history says
+  that the person was deleted.
 - **A merged task:** one task stays with what both of them know (2026-12-17). You choose between two different values,
   also for the start date, the next check and the milestone. A value that only one task has is kept. The projects,
   the people who share the tasks and the dependencies are combined, and tasks that waited for the other one now wait
@@ -498,6 +501,10 @@ suggestions for that profile; original meetings, audio and saved task text remai
   refuses a merge with a start date after the due date, or with tasks that then wait for each other.
 - **Undo** after an edit or Mark done brings back each changed field, with the dates, the milestone, the
   dependencies and who the task waits for.
+
+A task that moves to another project leaves the milestone of the old project, also when only its meeting moves.
+In the bulk bar, **No owner** takes everyone off the selected tasks. For shared tasks, **Remove the owner** lets the
+next person take over.
 
 ## Data check and version
 

@@ -80,9 +80,9 @@ class StorageTests(unittest.TestCase):
     def test_export_failure_after_commit_recovers_from_database(self):
         registry, key = self.seed()
         registry.update(key, dict(status='done'))
+        # The database has the change, so the save succeeded; only the export waits (2026-12-17).
         with patch('app.work_items.atomic_json', side_effect=OSError('synthetic disk failure')):
-            with self.assertRaises(OSError):
-                registry.save()
+            registry.save()
         recovered = items.Registry(self.path)
         self.assertEqual(recovered.items[key]['status'], 'done')
         self.assertEqual(json.loads(self.path.read_text())['items'][key]['status'], 'done')
@@ -247,9 +247,9 @@ class FoundationTests(unittest.TestCase):
         old = self.service.tasks()[0]
         registry = self.service.items
         registry.update(old['id'], dict(status='done'))
+        # The database has the change, so the save succeeded; only the export waits (2026-12-17).
         with patch('app.work_items.atomic_json', side_effect=OSError('synthetic disk failure')):
-            with self.assertRaises(OSError):
-                registry.save()
+            registry.save()
         with backup.snapshot(self.service.library.root, guard=self.service._snapshot_guard) as (frozen, _):
             exported = json.loads((frozen / 'items.json').read_text())
             self.assertEqual(exported['items'][old['id']]['status'], 'done')

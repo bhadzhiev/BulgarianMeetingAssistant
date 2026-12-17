@@ -1868,7 +1868,7 @@ function itemSources(item){
 }
 function sourceLabel(source){return source.remote?.authority==='github_code'?source.remote.repository+' · code':source.remote?.authority==='github'?source.remote.repository+' #'+source.remote.number:'';}
 function itemProviders(item){return new Set([...(item.created_by==='user'?['manual']:[]),...(item.links.length?['meeting']:[]),...itemSources(item).map(s=>s.provider)]);}
-function sourceChips(item,meetings,{withMeetings=true}={}){const box=withMeetings?meetingChips(item,meetings):el('div','item-meetings');for(const source of itemSources(item))box.append(originChip(source.provider,sourceLabel(source),()=>openSource(source)));return box;}
+function sourceChips(item,meetings,{withMeetings=true}={}){const box=withMeetings?meetingChips(item,meetings):el('div','item-meetings');for(const source of itemSources(item))box.append(originChip(source.provider,sourceLabel(source),()=>openSource(source)));if(item.source_deleted&&!item.links?.length)box.append(el('span','hint','Its meeting was deleted on '+date(item.source_deleted)));return box;}
 function historyBlock(item,meetings) {
  const box=el('details','item-history'), list=el('ol');
  // A light list row has no history (2026-12-14): the block reads the full item when the person opens it.
@@ -1908,13 +1908,15 @@ async function acceptReview(body,review){
  if(others.length&&!(await ask(others.length===1?reviewerNames(others[0])+(reviewersOf(others[0]).length>1?' own the projects and accept':' owns the project and accepts')+' this result. Mark it done anyway?':others.length+' results are accepted by other project owners. Mark them done anyway?',{ok:'Mark done'})))throw Object.assign(new Error('Review acceptance cancelled'),{cancelled:true});
  return managerSelf?{...body,changes:{...body.changes,reviewed_by_person_id:managerSelf}}:body;
 }
+// The fields that a change of state can clear by itself: who or what the task waits for (2026-12-17).
+function waitingUndo(item){return item.waiting_on||item.waiting_on_person_id?{waiting_on:item.waiting_on||null,waiting_on_person_id:item.waiting_on_person_id||null}:{};}
 // Done is a labelled action with Undo, never an unlabelled checkbox.
 function doneButton(item,busy=false){
  const finished=item.status==='done',previous=AtlantaTasks.workflow(item),button=el('button','secondary small-action task-done',finished?'Reopen':'Mark done');
  button.type='button';button.disabled=busy;
  button.onclick=()=>perform(async()=>{if(finished)return changeWithUndo(item,{workflow_state:'todo'},'Reopened: '+item.text,{workflow_state:'done'});
   const changes={workflow_state:'done'};
-  return changeWithUndo(item,changes,'Marked done: '+item.text,{workflow_state:previous==='done'?'todo':previous});});
+  return changeWithUndo(item,changes,'Marked done: '+item.text,{workflow_state:previous==='done'?'todo':previous,...waitingUndo(item)});});
  return button;
 }
 async function changeItem(item,changes,finishEdit=false) {if(!validDates($('tasks')))return; await api('/api/items/'+item.id,{text:item.text,revision:item.revision,changes});if(finishEdit)setItemEditing(false);await refreshAfterItemChange(); }
@@ -4144,7 +4146,7 @@ $('save-trackers').onclick=()=>perform(saveTrackers);
 $('delete-meeting').onclick=()=>perform(async()=>{
  const id=selected, title=detail.title;
  const hasEvent=!!detail.calendar_sync?.event_id;
- const answer=await ask('Delete "'+title+'"?\n\nThe recording, transcript, notes and all other files of this meeting are removed from this Mac. You cannot undo this.'+(hasEvent?'\n\nThe meeting also has a Google Calendar event.':''),
+ const answer=await ask('Delete "'+title+'"?\n\nThe recording, transcript, notes and all other files of this meeting are removed from this Mac. You cannot undo this.\n\nAccepted tasks and decisions stay in My Work, without their quotes from this meeting. Suggestions that you did not accept are removed.'+(hasEvent?'\n\nThe meeting also has a Google Calendar event.':''),
   hasEvent?{ok:'Delete meeting and event',extra:'Delete meeting, keep event',danger:true}:{ok:'Delete meeting',danger:true});
  if(!answer) return;
  const calendar_event=answer===true&&hasEvent;
@@ -5837,9 +5839,13 @@ function renderTaskProgress(box,progress,item,{alive,dirty,editing,setWorkflow,o
 function taskEditUndo(item,changes){
  const undo={};
  for(const key of ['text','details','completion_criteria'])if(key in changes&&changes[key]!==(item[key]||(key==='text'?item.text:'')))undo[key]=item[key]||'';
- for(const key of ['due_date','follow_up_date'])if(key in changes)undo[key]=item[key]||null;
+ for(const key of ['start_date','due_date','follow_up_date'])if(key in changes)undo[key]=item[key]||null;
+ if('depends_on' in changes)undo.depends_on=item.depends_on||[];
+ // Another project can take the milestone away, so both come back together.
+ if('milestone_id' in changes||'project_ids' in changes&&item.milestone_id)undo.milestone_id=item.milestone_id||null;
+ if('waiting_on' in changes||'waiting_on_person_id' in changes)Object.assign(undo,{waiting_on:item.waiting_on||null,waiting_on_person_id:item.waiting_on_person_id||null});
  if('priority' in changes)undo.priority=item.priority||'normal';
- if('workflow_state' in changes)undo.workflow_state=AtlantaTasks.workflow(item);
+ if('workflow_state' in changes)Object.assign(undo,{workflow_state:AtlantaTasks.workflow(item)},waitingUndo(item));
  const owner=item.owner_person_id?{owner_person_id:item.owner_person_id}:item.owner?{owner_person_id:null,owner:item.owner}:{owner_person_id:null,owner:null};
  if('assignee_person_ids' in changes){undo.assignee_person_ids=item.assignee_person_ids||[];if(!undo.assignee_person_ids.length)Object.assign(undo,owner);}
  else if('owner_person_id' in changes)Object.assign(undo,owner);

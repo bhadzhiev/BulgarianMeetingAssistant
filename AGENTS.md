@@ -100,7 +100,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   (`keep_confirmed` reviews in `meeting_review.py`).
 - **Local-only networking:** the server binds localhost, checks origins, uses a random session
   credential. Do not add network listeners or telemetry.
-- Items keep stable IDs across edits; histories and evidence quotes are append-only.
+- Items keep stable IDs across edits; histories and evidence quotes are append-only. Accepted tasks and decisions outlive their meeting
+  (2026-12-17), and `Registry.save` takes a failed change back from the memory, so a later save never writes it.
 - A series belongs to one project or to the team (`project_id` is null, 2026-12-16). A meeting in a team series keeps its own
   project, because tasks without a project take the project of their meeting.
 - The project of a daily topic is the person's choice (`daily-projects.json` of the meeting, 2026-12-17). It keeps the moments of the topic,

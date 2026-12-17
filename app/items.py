@@ -94,6 +94,7 @@ class Registry:
         self.lock = threading.RLock()
         self.store = WorkItemStore(path.with_name('work-items.sqlite3'), path)
         self.data, self.revision = self.store.load()
+        self.unsaved = False  # a failed save that could not be taken back yet
         self.status_changed = set()  # items whose status a sync changed; other meetings must follow
         self.meeting_date = None  # meeting_id -> ISO time of the meeting, set by the service
 
@@ -102,11 +103,24 @@ class Registry:
         return self.data['items']
 
     def save(self) -> None:
+        if self.unsaved:
+            self._reload()
+            raise WorkItemConflict('The last change was not saved. Reload the list and try again.')
         try:
             self.revision = self.store.save(self.data, self.revision)
-        except WorkItemConflict:
-            self.data, self.revision = self.store.load(repair_export=False)
+        except Exception:
+            # A failed change leaves the memory too (2026-12-17): the next save must not write it by accident.
+            self._reload()
             raise
+
+    def _reload(self) -> None:
+        """The saved items again. When the disk cannot answer now, the next save tries this first."""
+        try:
+            self.data, self.revision = self.store.load(repair_export=False)
+            self.unsaved = False
+        except Exception as problem:
+            self.unsaved = True
+            print(f'The saved items cannot be read: {problem}', flush=True)
 
     def _event(self, item, event, meeting_id=None, changes=None, by='ai', **extra):
         item['history'].append(dict(at=now(), event=event, meeting_id=meeting_id, changes=changes or {}, by=by, **extra))
@@ -332,11 +346,22 @@ class Registry:
                                                 for link in item['links']):
                 continue
             item['links'] = [link for link in item['links'] if link['meeting_id'] != meeting_id]
-            if item['links'] or item.get('created_by') == 'user' or self.has_graph_links(item['id']):
+            # minutes is None: the meeting itself is gone. Work that the person accepted outlives its source (2026-12-17).
+            if item['links'] or item.get('created_by') == 'user' or self.has_graph_links(item['id']) or minutes is None and self.accepted(item):
                 self._event(item, 'removed', meeting_id, by='user')
+                if minutes is None and not item['links']:
+                    item['source_deleted'] = now()
             else:
                 self.remove(item['id'])
         return changed
+
+    @staticmethod
+    def accepted(item) -> bool:
+        """A commitment or a decision that stands: accepted, not hidden. A replaced decision is part of its history."""
+        if item.get('dismissed'):
+            return False
+        return (item['kind'] == 'task' and item.get('acceptance_state') == 'accepted'
+                or item['kind'] == 'decision' and item.get('status') in ('accepted', 'superseded'))
 
     def has_graph_links(self, item_id):
         return bool(self.items[item_id].get('source_evidence') or any(item_id in (edge['from_id'], edge['to_id'])
@@ -413,9 +438,13 @@ class Registry:
     def prune(self, meeting_ids: set[str]) -> None:
         """Drop links to meetings that the library does not have, and items that are left with none."""
         for item in list(self.items.values()):
+            had = bool(item['links'])
             item['links'] = [link for link in item['links'] if link['meeting_id'] in meeting_ids]
             if not item['links'] and item.get('created_by') != 'user' and item.get('managed_by') != 'work_graph' and not self.has_graph_links(item['id']):
-                self.remove(item['id'])
+                if not self.accepted(item):
+                    self.remove(item['id'])
+                elif had:
+                    item['source_deleted'] = now()
 
     def newer(self, item_id: str) -> set[str]:
         """The decisions that replace this one, directly or through a chain of replacements."""

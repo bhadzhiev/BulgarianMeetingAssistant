@@ -17,4 +17,7 @@ assert.match(fs.readFileSync('app/items.py','utf8'),/merged_from=merged_from/);
  const T=c.AtlantaTasks,me='aaaaaaaaaaaa',task=(id,deps)=>({id,kind:'task',text:id,workflow_state:'blocked',owner_person_id:me,depends_on:deps}),ready=items=>T.todayGroups(items,{self:me,people:[{id:me,name:'Me'}],today:'2026-12-17'}).ready.map(i=>i.id),done={id:'d',kind:'task',text:'d',workflow_state:'done',status:'done'};
  assert.deepEqual(ready([task('a',['d']),task('b',['gone']),task('c',['d','gone']),done]),['a']);assert.match(app,/'Waits for a missing task'/);
 }
+// People who cannot share a task with a named owner leave it only after a yes (2026-12-17).
+assert.match(app,/go\.disabled=!!names\.length&&!tick\.checked/);assert.match(app,/if\(leaves\(\)\.length\)resolution\.people='leave'/);assert.match(app,/preview\.conflicts\.length\|\|preview\.leaves\?\.target\?\.length/);
+assert.match(app,/Atlanta stopped during '\+state\.recovered_operation/);
 console.log('Merge PASS: conflicting fields are chosen, and the source values stay in history.');

@@ -23,6 +23,7 @@ from .capture import Recorder, audio_created, convert_audio, devices, ffmpeg_pat
 from .storage import Library, atomic_json
 from .transcripts import segment_at, stamp_seconds, time_stamp
 from .meeting_review import review_state
+from . import task_merge
 from . import voices
 from .jobs import Job, JobCancelled
 from . import processing
@@ -39,6 +40,7 @@ from . import meeting_types
 from . import search
 from .events import Watcher
 from .projects import Projects
+from .recovery import Recovery
 from .meeting_templates import Templates
 from .conversations import Conversations
 from .people import People
@@ -77,6 +79,9 @@ class MeetingService:
         self.project = project
         self.models_dir = project / 'models'
         self.backup_dir = backup_dir or Path.home() / 'Documents' / 'Meeting Assistant Backups'
+        # First of all: an operation that stopped in the middle comes back before any file is read.
+        self.recovery = Recovery(root)
+        self.recovered_operation = self.recovery.start()
         self.library = Library(root)
         self.library.recover()
         self.settings_path = root / 'settings.json'
@@ -174,6 +179,8 @@ class MeetingService:
         CommitJournal(self.items.store.path).recover()
         self.projects = Projects(root / 'projects.json')
         self.people = self.library.people
+        for store in (self.items, self.projects, self.people):
+            store.before_write = self._no_unfinished_change
         from .team_reviews import TeamReviews
         self.team_reviews = TeamReviews(self.library.root)
         self.github_links = GitHubLinks(root / 'github-links.json')
@@ -446,7 +453,7 @@ class MeetingService:
             # The settings a meeting was recorded with stay in its own file; the list only needs what a row shows.
             meetings = [{**{key: value for key, value in m.items() if key != 'settings'}, 'has_audio': self._has_audio(m['id'])} for m in self.library.list()]
             return dict(meetings=meetings, active=active, google=self.google.status(),
-                capture_setup=self.capture_setup.public(), storage_errors=self.metadata_errors(), settings_error=self.settings_error, desktop_mode=self.desktop_mode, diarization=diarization.availability(), parakeet=parakeet.availability(), parakeet_sherpa=parakeet_sherpa.availability(),
+                capture_setup=self.capture_setup.public(), storage_errors=self.metadata_errors(), settings_error=self.settings_error, recovered_operation=self.recovered_operation, desktop_mode=self.desktop_mode, diarization=diarization.availability(), parakeet=parakeet.availability(), parakeet_sherpa=parakeet_sherpa.availability(),
                 speakers=self.library.speakers(), people_migration=self.library.people_migration, voices=dict(self.voice_job), people=self.people.list(), meeting_types=meeting_types.public(self.templates.list()), trackers=self.library.trackers(), task_summary=self.task_summary(), projects=self.projects.data,
                 settings=self.settings, elevenlabs_api_key_configured=bool(self.elevenlabs_api_key), elevenlabs_key_error=self.elevenlabs_key_error, openrouter_api_key_configured=bool(self.openrouter_api_key), openrouter_key_error=self.openrouter_key_error, api_key_configured=bool(self.api_key), **self.local_ai_key_status(), devices=inputs, readiness=self.readiness(),
                 device_error=device_error, preview_level=self.preview_level,
@@ -1719,16 +1726,24 @@ class MeetingService:
             elif action == 'rename':
                 self.projects.rename(kind, entry_id, name)
             else:
+                return self._delete_scope(kind, entry_id)
+            self.projects.save()
+            return dict(projects=self.projects.data)
+
+    def _delete_scope(self, kind, entry_id):
+        with self.lock, self.items.lock, self.projects.lock:
+            meetings = self.library.list()
+            with self._as_a_whole('the deletion of a ' + ('project' if kind == 'projects' else 'series'), [self.library.directory(m['id']) / name for m in meetings for name in ('meeting.json', 'daily-projects.json')]):
                 if kind == 'projects':
                     self._leave_project(entry_id)
                 removed = self.projects.delete(kind, entry_id)
-                for meeting in self.library.list():
+                for meeting in meetings:
                     if kind == 'projects' and meeting.get('project_id') == entry_id:
                         # A daily of the team stays in its series when a project goes away.
                         self.library.update(meeting['id'], project_id=None, series_id=meeting['series_id'] if self.projects.is_team_series(meeting.get('series_id')) else None)
                     elif meeting.get('series_id') in removed:
                         self.library.update(meeting['id'], series_id=None)
-            self.projects.save()
+                self.projects.save()
             return dict(projects=self.projects.data)
 
     def _leave_project(self, project_id):
@@ -2113,23 +2128,24 @@ class MeetingService:
                 changed.append(item['id'])
         if changed:
             self.items.save()
-            self._sync_linked(set(changed))
+        return set(changed)
 
     def delete_person(self, person_id, revision):
         if isinstance(person_id, str) and re.fullmatch(r'[a-f0-9]{12}', person_id) and self.team_reviews.list(person_id):
             raise ValueError('This person has 1:1 reviews. Delete them in Team → Reviews first, or keep the person.')
-        with self.lock, self.items.lock, self.people.lock:
-            person = self.people.get(person_id)
-            if person and person['revision'] == revision:
-                self._leave_person(person)
-            self.people.delete(person_id, revision)
-        # A deleted person no longer owns a project; the project keeps its other details.
-        with self.projects.lock:
-            owned = [p for p in self.projects.data['projects'] if p.get('owner_person_id') == person_id]
-            for project in owned:
-                self.projects.set_details(project['id'], None, project.get('start_date'), project.get('target_date'))
-            if owned:
-                self.projects.save()
+        with self.lock, self.items.lock, self.projects.lock, self.people.lock:
+            with self._as_a_whole('the deletion of a person'):
+                person, changed = self.people.get(person_id), set()
+                if person and person['revision'] == revision:
+                    changed = self._leave_person(person)
+                self.people.delete(person_id, revision)
+                # A deleted person no longer owns a project; the project keeps its other details.
+                owned = [p for p in self.projects.data['projects'] if p.get('owner_person_id') == person_id]
+                for project in owned:
+                    self.projects.set_details(project['id'], None, project.get('start_date'), project.get('target_date'))
+                if owned:
+                    self.projects.save()
+            self._sync_linked(changed)
         return dict(people=self.people.list(), speakers=self.library.speakers(), projects=self.projects.data)
 
     def github_user(self, login):
@@ -3063,7 +3079,7 @@ class MeetingService:
                 and isinstance(p.get('match'), dict) and isinstance(p.get('match', {}).get('own_item'), str)}
 
     # The store's own bookkeeping: idempotency of a creation, who owns a field, the schema version. No screen reads them.
-    LIST_HIDDEN_FIELDS = ('creation_payload', 'creation_request', 'field_authority', 'task_model_version')
+    LIST_HIDDEN_FIELDS = ('creation_payload', 'creation_request', 'merged_requests', 'field_authority', 'task_model_version')
 
     @staticmethod
     def _last_update(item):
@@ -3530,6 +3546,11 @@ class MeetingService:
         with self.lock,self.items.lock,self.items.store.serialized():
             self.items.data,self.items.revision=self.items.store.load()
             existing=next((i for i in self.items.items.values() if i.get('creation_request')==request_id),None)
+            merged=next((i for i in self.items.items.values() if request_id in (i.get('merged_requests') or {})),None) if not existing else None
+            if merged:
+                # The task of this request was merged: a repeated request gets the task that stayed.
+                if merged['merged_requests'][request_id]!=payload:raise items.WorkItemConflict('This creation request was already used for another task.')
+                return dict(merged)
             if existing:
                 if existing.get('creation_payload')!=payload:raise items.WorkItemConflict('This request already created a different task. Reload the task list.')
                 return copy.deepcopy(existing)
@@ -3965,7 +3986,7 @@ class MeetingService:
                 raise items.WorkItemConflict('This item changed. Reload the list and try again.')
             field = items.FIELD.get(item['kind'])
             linked = list(self._linked_minutes(item)) if field is not None else []
-            with self._together([directory for _, directory, _ in linked]):
+            with self._as_a_whole('the deletion of a task or decision', self._notes_files(linked)):
                 for _, directory, minutes in linked:
                     minutes[field] = [mention for mention in minutes[field] if mention.get('item_id') != item_id]
                     save_minutes(directory, minutes)
@@ -3975,23 +3996,42 @@ class MeetingService:
             return dict(deleted=item_id)
 
     @contextmanager
-    def _together(self, directories):
-        """The items and the notes of these meetings change together, or not at all (2026-12-17)."""
-        paths = [directory / name for directory in directories for name in ('minutes.json', 'minutes.md')]
-        saved = {path: path.read_bytes() if path.exists() else None for path in paths}
+    def _as_a_whole(self, name, files=(), meeting=None):
+        """The tasks, the projects, the people and these files change together, or not at all (app/recovery.py)."""
+        root = self.library.root
+        self._no_unfinished_change()
+        self.recovery.begin(name, [root / 'items.json', self.projects.path, self.people.path, *files], self.items.store.path, meeting)
         try:
             yield
+            self.recovery.finish()
         except Exception:
-            for path, content in saved.items():
-                try:
-                    if content is None:
-                        path.unlink(missing_ok=True)
-                    elif not path.exists() or path.read_bytes() != content:
-                        path.write_bytes(content)
-                except OSError as problem:
-                    print(f'{path.name} was not restored: {problem}', flush=True)
-            self.items._reload()
+            try:
+                self.recovery.restore()
+            except Exception as problem:
+                self.recovery.broken = True
+                print(f'A failed change could not be taken back yet: {problem}', flush=True)
+            self._read_again()
             raise
+
+    @staticmethod
+    def _notes_files(linked):
+        return [directory / name for _, directory, _ in linked for name in ('minutes.json', 'minutes.md')]
+
+    def _read_again(self):
+        self.items._reload()
+        self.projects.reload()
+        self.people.reload()
+
+    def _no_unfinished_change(self):
+        """Every save asks this first. While a copy waits, a new change would be lost when the copy comes back."""
+        if not self.recovery.broken:
+            return
+        try:
+            self.recovery.restore()
+        except Exception as problem:
+            raise ValueError('The last change was not finished and could not be taken back yet. Check the free space on this Mac, then try again.') from problem
+        self._read_again()
+        raise items.WorkItemConflict('The last change was not finished, so Atlanta took it back. Reload and try again.')
 
     def _merge_pair(self, item_id, into_id):
         item, into = self.items.items.get(item_id), self.items.items.get(into_id)
@@ -4050,8 +4090,18 @@ class MeetingService:
                 if row['field'] == 'milestone_id':
                     for side in ('source', 'target'):
                         row[side + '_label'] = (self.projects.milestone(row[side])[1] or {}).get('name') or 'A deleted milestone'
-            return dict(item_id=item_id, into_id=into_id, kind=item['kind'],
-                        source_text=item['text'], target_text=into['text'], conflicts=found)
+                if row['field'] == 'waiting_on':
+                    for side in ('source', 'target'):
+                        row[side + '_label'] = (self.people.get(row[side]) or {}).get('name') or row[side]
+            result = dict(item_id=item_id, into_id=into_id, kind=item['kind'],
+                          source_text=item['text'], target_text=into['text'], conflicts=found)
+            if item['kind'] == 'task':
+                # Who leaves the task with each owner: a name that is not in People cannot share a task.
+                result['leaves'] = {side: self._names(task_merge.leaving(item, into, dict(owner=side))) for side in ('source', 'target')}
+            return result
+
+    def _names(self, person_ids):
+        return [(self.people.get(key) or {}).get('name') or 'A deleted person' for key in person_ids]
 
     def merge_items(self, item_id, into_id, revision=None, into_revision=None, resolution=None):
         from meeting_assistant import save_minutes
@@ -4064,8 +4114,12 @@ class MeetingService:
                 raise items.WorkItemConflict('These items changed. Reload the list and try again.')
             item, into, field = self._merge_pair(item_id, into_id)
             linked = list(self._linked_minutes(item))
-            with self._together([directory for _, directory, _ in linked]):
-                self.items.merge(item_id, into_id, resolution)
+            with self._as_a_whole('a merge', self._notes_files(linked)):
+                if item['kind'] == 'task' and isinstance(resolution or {}, dict):
+                    leaving = task_merge.leaving(item, into, resolution or {})
+                    if leaving and (resolution or {}).get('people') != 'leave':
+                        raise ValueError(', '.join(self._names(leaving)) + ' would leave this task, because its owner is not in People. Confirm this, or choose the other owner.')
+                self.items.merge(item_id, into_id, {k: v for k, v in (resolution or {}).items() if k != 'people'} if isinstance(resolution or {}, dict) else resolution)
                 if into['kind'] == 'task':
                     self._valid_task(into)
                 for _, directory, minutes in linked:
@@ -4078,7 +4132,7 @@ class MeetingService:
                                 mention['item_id'] = into_id
                     save_minutes(directory, minutes)
                 self.items.save()
-            self._follow_merge(item_id, into_id)
+                self._follow_merge(item_id, into_id)
             self._sync_linked({into_id})
             return dict(into)
 
@@ -4199,8 +4253,8 @@ class MeetingService:
                     # An item without a project of its own has the project of its meetings. One that stays keeps that project.
                     before = {item['id']: self.effective_project_ids(item) for item in self.items.items.values()
                               if 'project_ids' not in item and any(link['meeting_id'] == meeting_id for link in item['links'])}
-                self.library.delete(meeting_id)
-                with self.items.lock:
+                with self.items.lock, self._as_a_whole('the deletion of a meeting', meeting=meeting_id):
+                    self.library.delete(meeting_id, self.recovery.meeting)
                     self.items.sync(meeting_id, None)
                     for item_id, project_ids in before.items():
                         item = self.items.items.get(item_id)

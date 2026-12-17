@@ -111,6 +111,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   reads daily reviews, open agreements and due task checks without sending new AI requests.
 - A task is always in the project of its milestone, on every path that moves it (`_foreign_milestone`, 2026-12-17). A deleted project or
   person leaves every task first: names stay as text, links go, and the history keeps the change.
+- A change in several stores goes through `_as_a_whole` (`app/recovery.py`, 2026-12-17): name every file that it can write before the first
+  write. `tests/test_recovery.py` fails each write once, also with a crash and a restart.
 - Task dependencies: `depends_on` lists the tasks a task waits for; the save refuses a cycle and a deleted task leaves
   the lists. Atlanta never changes a state because a dependency finished or reopened; a started task whose dependency
   reopened (`reopened_at`) shows a fact on its card.

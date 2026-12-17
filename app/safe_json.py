@@ -12,8 +12,10 @@ from .storage import atomic_json
 
 
 class SafeJSON:
+    before_write = None  # set by the service: an unfinished change must come back before a new write
+
     def _load_file(self, path, label, default, validator):
-        self.path=Path(path);self.label=label;self.error=None;self._validator=validator
+        self.path=Path(path);self.label=label;self.error=None;self._validator=validator;self._default=copy.deepcopy(default)
         try:
             self._original=self.path.read_bytes()
             return self._decode(self._original)
@@ -30,7 +32,12 @@ class SafeJSON:
         if len(raw)>8_000_000:raise ValueError('Metadata file exceeds the local limit')
         return self._validator(json.loads(raw))
 
+    def reload(self):
+        """The saved file again, after a failed change was taken back."""
+        setattr(self,self._data_attribute,self._load_file(self.path,self.label,self._default,self._validator))
+
     def guard_write(self):
+        if self.before_write:self.before_write()
         if self.error:raise ValueError(self.error)
         try:
             try:current=self.path.read_bytes()

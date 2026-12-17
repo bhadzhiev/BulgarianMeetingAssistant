@@ -88,6 +88,8 @@ def _items(items, data, known, projects, people, meetings, add):
         for key in item.get('source_evidence') or []:
             if key not in data.get('source_evidence', {}):
                 here('evidence', 'A saved source quote is missing')
+        if item['kind'] == 'task' and item.get('start_date') and item.get('due_date') and item['start_date'] > item['due_date']:
+            here('state', 'Its start date is after its due date')
         if item['kind'] == 'task' and (item.get('status') == 'done') != (item.get('workflow_state') == 'done'):
             here('state', 'Its status is ' + str(item.get('status')) + ', but its state is ' + str(item.get('workflow_state')))
     for item in _circle(items):
@@ -149,6 +151,12 @@ def check(service) -> dict:
         items, meetings = service.item_list()['items'], service.library.list()
         running = {service.active, *service.busy}
         _items(items, service.items.data, set(service.items.items), projects, people, {m['id'] for m in meetings}, add)
+        for row in service.projects.data['series']:
+            for topic in row.get('daily_agenda') or []:
+                if topic.get('task_id') and topic['task_id'] not in service.items.items:
+                    add('task', topic['text'], 'This topic of the daily agenda points to a task that no longer exists')
+        if service.recovery.pending:
+            add('file', 'An unfinished change', 'The last change was not finished. Restart Atlanta to take it back')
         for project in projects.values():
             if project.get('owner_person_id') and project['owner_person_id'] not in people:
                 add('person', project['name'], 'The project owner is no longer in People')

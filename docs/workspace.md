@@ -497,7 +497,9 @@ suggestions for that profile; original meetings, audio and saved task text remai
 - **A merged task:** one task stays with what both of them know (2026-12-17). You choose between two different values,
   also for the start date, the next check and the milestone. A value that only one task has is kept. The projects,
   the people who share the tasks and the dependencies are combined, and tasks that waited for the other one now wait
-  for this one. The status, who it waits for and who accepted the result follow the state that you choose. Atlanta
+  for this one. The status, who it waits for and who accepted the result follow the state that you choose.
+  When both tasks wait for somebody else, you choose who stays. An owner who is only a name cannot share a task, so
+  Atlanta names the people who then leave it and asks you to confirm. Atlanta
   refuses a merge with a start date after the due date, or with tasks that then wait for each other.
 - **Undo** after an edit or Mark done brings back each changed field, with the dates, the milestone, the
   dependencies and who the task waits for.
@@ -505,6 +507,11 @@ suggestions for that profile; original meetings, audio and saved task text remai
 A task that moves to another project leaves the milestone of the old project, also when only its meeting moves.
 In the bulk bar, **No owner** takes everyone off the selected tasks. For shared tasks, **Remove the owner** lets the
 next person take over.
+
+**When a change stops in the middle** (2026-12-17): deleting a project, series, person, meeting, task or decision and
+merging change several files. Atlanta first copies these files into the hidden folder `.recovery` of the library.
+When a write fails, it puts everything back at once. When the Mac stops, it does so at the next start and says it.
+Until the copy is back, Atlanta saves no other change, so nothing new is lost.
 
 ## Data check and version
 

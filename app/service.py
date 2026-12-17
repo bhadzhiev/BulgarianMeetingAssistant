@@ -1689,7 +1689,7 @@ class MeetingService:
         """Update project and series metadata or remove a project or series."""
         if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore', 'lifecycle', 'lifecycle_keep', 'names', 'team'} or action in {'type', 'team'} and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore', 'lifecycle', 'lifecycle_keep', 'names'} and kind != 'projects':
             raise ValueError('Invalid change')
-        with self.lock, self.projects.lock:
+        with self.lock, self.items.lock, self.projects.lock:
             if action == 'type':
                 # Only new meetings use the new default; saved meetings keep their type.
                 self.projects.set_series_type(entry_id, self._meeting_type(name)[0])
@@ -1718,6 +1718,8 @@ class MeetingService:
             elif action == 'rename':
                 self.projects.rename(kind, entry_id, name)
             else:
+                if kind == 'projects':
+                    self._leave_project(entry_id)
                 removed = self.projects.delete(kind, entry_id)
                 for meeting in self.library.list():
                     if kind == 'projects' and meeting.get('project_id') == entry_id:
@@ -1727,6 +1729,31 @@ class MeetingService:
                         self.library.update(meeting['id'], series_id=None)
             self.projects.save()
             return dict(projects=self.projects.data)
+
+    def _leave_project(self, project_id):
+        """Nothing may point to a project after its deletion (2026-12-17): the items, the saved conversations and the topics
+        of the dailies leave it first. Other projects of an item stay, and its history keeps the change."""
+        self.projects.guard_write()
+        project = self.projects.get('projects', project_id)
+        if not project:
+            return
+        milestones = {m['id'] for m in project.get('milestones') or []}
+        for item in list(self.items.items.values()):
+            changes = {}
+            if project_id in (item.get('project_ids') or []):
+                # An empty list means no project: the item does not fall back to the project of its meeting.
+                changes['project_ids'] = [key for key in item['project_ids'] if key != project_id]
+            if item.get('milestone_id') in milestones:
+                changes['milestone_id'] = None
+            if changes:
+                self.items.update(item['id'], changes)
+        for row in self.items.data.get('conversation_links', {}).values():
+            if project_id in (row.get('project_ids') or []):
+                row.update(project_ids=[key for key in row['project_ids'] if key != project_id], revision=row['revision'] + 1)
+        self.items.save()
+        from .daily_projects import forget
+        for meeting in self.library.list():
+            forget(self.library.directory(meeting['id']), project_id)
 
     def _open_task_ids(self, project_id):
         from .project_overview import open_tasks

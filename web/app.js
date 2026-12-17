@@ -714,6 +714,8 @@ function renderState() {
  // The meetings changed: the job registry gives the new state of their processing.
  if(typeof refreshJobs==='function')refreshJobs();
  const metadataErrors=Object.values(state.storage_errors||{});$('metadata-warning').hidden=!metadataErrors.length&&!state.settings_error;$('metadata-warning-text').textContent=[state.settings_error,...metadataErrors].filter(Boolean).join('\n');
+ // Once after a start (2026-12-17): Atlanta stopped in the middle of a change and took it back.
+ if(state.recovered_operation&&!renderState.told){renderState.told=true;toast('Atlanta stopped during '+state.recovered_operation+'. Your data is as it was before. You can do it again.');}
  // A settings error leads to Settings; a store error leads to Backup.
  $('metadata-recover').textContent=metadataErrors.length?'Open Backup settings':'Open Settings';
  syncSpeakers();
@@ -2007,14 +2009,14 @@ function editDeleteButtons(item,textNode){
 }
 function mergeValue(value){if(value==null||value==='')return 'empty';if(Array.isArray(value))return value.join(', ')||'empty';return String(value).slice(0,120)}
 // The words of the task editor for each field and value (2026-12-17), not the names in the data.
-const MERGE_LABELS={text:'Title',owner:'Owner',start_date:'Start date',due_date:'Due date',deadline:'Deadline as said',follow_up_date:'Next check',workflow_state:'State',status:'Status',priority:'Priority',milestone_id:'Milestone',details:'Description',completion_criteria:'Expected result'};
+const MERGE_LABELS={text:'Title',owner:'Owner',start_date:'Start date',due_date:'Due date',deadline:'Deadline as said',follow_up_date:'Next check',workflow_state:'State',waiting_on:'Waiting on',status:'Status',priority:'Priority',milestone_id:'Milestone',details:'Description',completion_criteria:'Expected result'};
 function mergeShown(conflict,side){const value=conflict[side];if(conflict[side+'_label'])return conflict[side+'_label'];if(value&&/_date$/.test(conflict.field))return date(value);return mergeValue(conflict.field==='workflow_state'?AtlantaTasks.STATES[value]||value:value);}
 // A merge keeps the target values unless the person chooses the other value for a conflict.
 function mergeDialog(preview){
  return new Promise(resolve=>{
   const dialog=el('dialog','merge-dialog'),box=el('div','dialog-body'),title=el('h3','','Merge tasks');
   title.id='merge-dialog-title';dialog.setAttribute('aria-labelledby',title.id);
-  box.append(title,el('p','hint','Choose which value to keep for each field. Both histories are kept; a merge cannot be undone.'+(preview.kind==='task'?' The projects, the people who share the tasks and the dependencies are combined. Who it waits for follows the state.':'')));
+  box.append(title,el('p','hint','Choose which value to keep for each field. Both histories are kept; a merge cannot be undone.'+(preview.kind==='task'?' The projects, the people who share the tasks and the dependencies are combined. Who it waits for follows the state, unless both tasks wait.':'')));
   const picks={};
   for(const conflict of preview.conflicts){
    const row=el('label','merge-conflict'),select=el('select');
@@ -2024,11 +2026,15 @@ function mergeDialog(preview){
    row.append(el('span','merge-field',MERGE_LABELS[conflict.field]||conflict.field),select);box.append(row);
   }
   const actions=el('div','editor-actions'),cancel=btn('secondary','Cancel'),go=btn('primary','Merge');
+  // An owner who is only a name cannot share a task (2026-12-17): the person sees who leaves, and agrees to it.
+  const agree=el('label','checkbox merge-leaves'),tick=el('input'),who=el('span','');tick.type='checkbox';agree.append(tick,who);
+  const leaves=()=>(preview.leaves||{})[picks.owner?.value||'target']||[],sync=()=>{const names=leaves();agree.hidden=!names.length;who.textContent=' '+names.join(', ')+(names.length===1?' leaves':' leave')+' this task, because the chosen owner is not in People';go.disabled=!!names.length&&!tick.checked;};
+  tick.onchange=sync;picks.owner?.addEventListener('change',()=>{tick.checked=false;sync();});box.append(agree);sync();
   cancel.type=go.type='button';
   let done=false;
   const finish=value=>{if(done)return;done=true;dialog.close();resolve(value);};
   cancel.onclick=()=>finish(null);
-  go.onclick=()=>{const resolution={};for(const [field,select] of Object.entries(picks))resolution[field]=select.value;finish(resolution);};
+  go.onclick=()=>{const resolution={};for(const [field,select] of Object.entries(picks))resolution[field]=select.value;if(leaves().length)resolution.people='leave';finish(resolution);};
   dialog.onclose=()=>{if(!done){done=true;resolve(null);}dialog.remove();};
   actions.append(cancel,go);box.append(actions);dialog.append(box);document.body.append(dialog);dialog.showModal();
  });
@@ -2044,7 +2050,7 @@ function itemActions(item,row,{direct=false}={}) {
   go.onclick=()=>{if(!select.value)return;perform(async()=>{const target=itemsData.items.find(other=>other.id===select.value);
    const preview=await api('/api/items/'+item.id+'/merge-preview',{into:select.value});
    let resolution=null;
-   if(preview.conflicts.length){resolution=await mergeDialog(preview);if(!resolution)return;}
+   if(preview.conflicts.length||preview.leaves?.target?.length){resolution=await mergeDialog(preview);if(!resolution)return;}
    else if(!(await ask('Merge "'+item.text+'" into "'+(select.selectedOptions[0]?.textContent||'the chosen item')+'"? Both histories are kept. A merge cannot be undone.',{ok:'Merge',danger:true})))return;
    await api('/api/items/'+item.id+'/merge',{into:select.value,revision:item.revision,into_revision:target?.revision,resolution});setItemEditing(false);await refreshAfterItemChange();toast('Merged · both histories are kept');});};
   cancel.onclick=()=>{setItemEditing(false);bar.remove();actions.hidden=false;lastTasks='';perform(loadTasks);};bar.append(select,cancel,go);main.append(bar);actions.hidden=true;};

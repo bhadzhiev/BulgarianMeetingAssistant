@@ -127,16 +127,18 @@ class Library:
                 refresh_markdown(self.directory(meeting_id))
             return meeting
 
-    def delete(self, meeting_id: str) -> None:
+    def delete(self, meeting_id: str, keep: Path | None = None) -> None:
+        """Remove a meeting. keep: move its folder there instead, until the whole deletion is finished."""
         with self.lock:
             self._finish_scope_batch()
             directory = self.directory(meeting_id)
             # Renaming first removes the meeting from the library atomically.
-            trash = self.root / ('.deleted-' + meeting_id)
+            trash = keep or self.root / ('.deleted-' + meeting_id)
             os.replace(directory, trash)
             cached=self.metadata_cache.pop(meeting_id,None)
             if cached:self.metadata_cache_bytes-=cached[2]
-        shutil.rmtree(trash, ignore_errors=True)
+        if not keep:
+            shutil.rmtree(trash, ignore_errors=True)
 
     def _migrate_speakers(self):
         """Keep the original legacy bytes, but never read them as a live registry again."""

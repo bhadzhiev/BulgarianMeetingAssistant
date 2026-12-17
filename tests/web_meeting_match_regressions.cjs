@@ -4,7 +4,7 @@ const card=app.slice(app.indexOf('function meetingMatchCard('),app.indexOf('asyn
 // One main action for each type; link is evidence only.
 assert.match(app,/const MATCH_PRIMARY=\{existing_mention:\['link','Link to this task'\],existing_update:\['update','Add the update'\],proposed_change:\['change','Apply the checked changes'\],new_task:\['new','Create task'\],uncertain:\['link','Link to the chosen task'\]\};/);
 // The secondary actions: Link only (when the main one adds more), Other task…, New task (for a task), Reject.
-for(const label of ["'Link only'","'Other task…'","'New task'","'Reject'"])assert.ok(card.includes(label),label);
+for(const label of ["'Link only'","'Other task…'","'New task'","'Skip proposal'"])assert.ok(card.includes(label),label);
 assert.match(card,/if\(m\.field==='tasks'&&!isNew\)actions\.append\(actionBtn\('secondary small-action','New task'/);
 // What was said, the evidence, the suggested task with its facts, and why.
 assert.match(card,/el\('p','hint','Said in the meeting'\)/);assert.match(card,/\.\.\.evidenceQuote\(ev\.quote\)/);assert.match(card,/'Why: '\+m\.reason/);

@@ -249,7 +249,7 @@ review the task and fields before **Accept** or **Link**.
 A successful run creates proposals only. Accept applies proposed owner/date fields to a new open
 task. Link adds evidence to the existing item and preserves its human text, owner, dates and status.
 Proposals, the replay checkpoint and consumed consent commit together. **Show saved analysis**
-reuses the exact message/settings result, including earlier Dismiss/Accept/Link states, without
+reuses the exact message/settings result, including earlier Skip/Accept/Link states, without
 another AI request. A changed message or settings requires a new preview.
 
 **Cancel email AI analysis**, recording/processing, account/settings changes and source revocation

@@ -2,7 +2,7 @@
 
 Meetings remain the source of notes. A proposed action is not yet an accepted commitment.
 
-- Open **My Work → Tasks → Inbox** to review proposed meeting actions and source suggestions together: two queues, *From meetings* and *From connected sources*. Edit and accept, accept, link to an existing task, or skip. A meeting match that already has a proposed task shows one decision card, not a duplicate task and proposal. **New task** accepts the task; **Reject** hides it in Dismissed instead of leaving another proposal.
+- Open **My Work → Tasks → Inbox** to review proposed meeting actions and source suggestions together: two queues, *From meetings* and *From connected sources*. Edit and accept, accept, link to an existing task, or skip. A meeting match that already has a proposed task shows one decision card, not a duplicate task and proposal. **New task** accepts the task; **Skip proposal** moves it to Skipped instead of leaving another proposal.
 - Use **New task** for work received outside an imported source. Manual tasks are accepted locally; no AI or external message is sent.
 - Open a task title anywhere to edit the same task card: title, description, expected result, owner, state, project, dates and progress updates. Since 2026-11-12 the card does not show Received from, Assigned by, Followed by or the evidence of an update; their saved values stay unchanged.
 - Set **This is me** to an existing People profile. When a People profile has the email of the connected Google account, My Work and Team's Needs me ask "Are you …?" once. **Yes, this is me** sets it; **Not me** hides the question for that person on this Mac. **My tasks** uses a confirmed owner identity, a manually assigned matching name/alias, or a place in the task's assignees (shared tasks). The **Assigned by me** view and the **Received from** / **Followed by** filters were removed on 2026-11-12, because nobody sets these roles. These roles do not mean the recipient has accepted externally.
@@ -42,7 +42,7 @@ valid effort (**low**). Another local server keeps its own default.
 waits in an open dialog. The page shows no busy state while the dialog is open. The dialog
 shows its own progress.
 
-**Create or link** can add the saved evidence to an existing accepted task while preserving its wording, owner, projects and state. Meeting proposals can use **Link to existing task**; the old proposal remains as dismissed history and only the target counts as active work. Source, evidence, task fields, routing and the retry receipt commit together. Every create request carries an operation ID: repeating the same capture returns the same ID; changing an uncertain request is refused.
+**Create or link** can add the saved evidence to an existing accepted task while preserving its wording, owner, projects and state. Meeting proposals can use **Link to existing task**; the old proposal remains as skipped history and only the target counts as active work. Source, evidence, task fields, routing and the retry receipt commit together. Every create request carries an operation ID: repeating the same capture returns the same ID; changing an uncertain request is refused.
 
 The first notes produced for the meeting being viewed open **Tasks & decisions**, provided the user has no unsaved edits and is still on Transcript. Explicitly selected other tabs are preserved.
 
@@ -179,7 +179,7 @@ not a subtask, and a task can wait for tasks of other projects.
 
 ### Tasks versus suggestions in meeting notes
 
-Meeting notes label accepted linked tasks **Task in My Work**, pending registry proposals **Task proposal · Waiting for acceptance in Inbox**, and uncreated note lines **Suggestion from notes · Not in My Work**. Only created tasks show a workflow state. Suggested owners and deadlines are labelled as suggestions. **Create task in My Work…** remains a visible text action and opens the existing review editor; **Accept into My Work** accepts a pending proposal. Section and owner counts distinguish tasks from suggestions. These labels do not create or accept tasks automatically.
+Meeting notes label accepted linked tasks **Task in My Work**, pending registry proposals **Task proposal · Waiting for acceptance in Inbox**, and uncreated note lines **Suggestion from notes · Not in My Work**. Only created tasks show a workflow state. Suggested owners and deadlines are labelled as suggestions. **Create task in My Work…** remains a visible text action and opens the existing review editor; **Accept task** accepts a pending proposal. Section and owner counts distinguish tasks from suggestions. These labels do not create or accept tasks automatically.
 
 ### Share a meeting with participants
 

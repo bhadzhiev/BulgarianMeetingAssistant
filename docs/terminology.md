@@ -64,13 +64,20 @@ These four are different things. Do not use one word for another.
 | --- | --- | --- |
 | **Save …** | Save the named object, for example Save notes, Save draft, Save changes. Other unsaved edits on the page stay. | Apply (for a save) |
 | **Cancel** / **Close** | Cancel discards edits; Close closes an editor without edits. | Dismiss |
+| **Accept task** | Puts a proposed task into My Work. | Accept into My Work |
+| **Skip proposal** | Closes a proposal without a task. It stays under Skipped in the Inbox, and **Restore proposal** brings it back. The code and the API call this state `dismissed`. | Dismiss, Reject |
+| **Hide item** | Takes an accepted item out of the lists. It stays under Hidden, and **Restore to My Work** brings it back. | Dismiss, Skip |
+| **Dismiss** | Takes a finished background job out of its list. | Skip |
 | **Keep editing** / **Discard** | The two answers when you leave unsaved edits. | OK / No |
 | **Delete** | Removes the object from this Mac. It cannot be undone. Name the object and the result. | Remove, Clear |
 | **Remove** | Takes a row out of a list that you then save. | Delete |
+| **Forget key** | Deletes a saved API key from this Mac. The service keeps the key. | Remove, Clear |
+| **Disconnect** | Ends a connection on this Mac and deletes its saved sign-in. | Remove |
 | **Leave the team** | Ends a membership period. The history stays. | Delete person |
 | **Reset filters** | Resets the filters and the task view. The search stays. | Clear all |
 | **Clear all** | Resets the search, the filters and the views. "This is me" stays. | Reset |
-| **Archive library** / **Restore from archive** | Make a checked archive; add the missing records from it. Existing records stay. | Backup / Import |
+| **Archive library** / **Restore from archive** | Make a checked archive; add the missing records from it. Existing records stay. | Backup / Import (as the action) |
+| **Backup** | The Settings page that has the archives. An archived project is a different thing. | Archive (as the page name) |
 
 ## Privacy terms
 

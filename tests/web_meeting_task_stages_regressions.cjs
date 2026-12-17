@@ -21,7 +21,7 @@ function render(task,busy=false){c.task=task;c.busy=busy;const row=vm.runInConte
  ({row,nodes}=render({item_id:'proposal',task:'Proposal'}));assert.equal(row.attrs['data-task-stage'],'suggestion','hidden proposals stay uncreated note suggestions when AI task proposals are off');
  vm.runInContext('state.settings.meeting_task_ai=true',c);
  ({row,nodes}=render({item_id:'proposal',task:'Proposal'}));assert.equal(row.attrs['data-task-stage'],'proposal');assert(nodes.some(n=>n.text==='Waiting for acceptance in Inbox'));assert(!nodes.some(n=>n.cls==='meeting-task-state'));
- const accept=nodes.find(n=>n.text==='Accept into My Work');assert(accept.labelVisible);await accept.onclick();assert.equal(changed[0][1].acceptance_state,'accepted');
+ const accept=nodes.find(n=>n.text==='Accept task');assert(accept.labelVisible);await accept.onclick();assert.equal(changed[0][1].acceptance_state,'accepted');
  assert(render({task:'Possible duplicate',link:true}).nodes.some(n=>n.text==='Possible task match'));
  console.log('Meeting task stages PASS: saved task, pending proposal, uncreated suggestion, labelled actions and no premature state changes.');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -244,7 +244,7 @@ class WorkGraph:
                 raise WorkItemConflict('This proposal changed. Reload the For review list.')
             if proposal['state'] == 'stale':
                 if action != 'dismiss':
-                    raise WorkItemConflict('The source changed after this proposal. Open the current source, or dismiss it.')
+                    raise WorkItemConflict('The source changed after this proposal. Open the current source, or skip the proposal.')
             elif proposal['state'] not in {'pending', 'dismissed'}:
                 raise WorkItemConflict('This proposal is no longer available for review.')
             evidence = data['source_evidence'][proposal['evidence_id']]

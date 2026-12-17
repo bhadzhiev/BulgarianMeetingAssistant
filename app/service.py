@@ -4069,7 +4069,7 @@ class MeetingService:
         if self.items.replaces(item_id, into_id):
             raise ValueError('One of these decisions replaces the other. They cannot be merged.')
         if self.items.has_graph_links(item_id):
-            raise ValueError('Dismiss this source-linked item to preserve its history')
+            raise ValueError('Use Hide item on this source-linked item to keep its history')
         if self.items.has_graph_links(into_id):
             raise ValueError('Use proposal Link for source-linked items')
         field = items.FIELD.get(item['kind'])

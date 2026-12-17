@@ -26,7 +26,7 @@ async function render(item,audit=null){
  assert.ok(free.button('Skip proposal'));assert.equal(free.button('Open task'),undefined);
  // Dismiss is saved at once and offers Undo, which restores the item in this meeting.
  await free.button('Skip proposal').onclick();await new Promise(setImmediate);
- assert.equal(free.requests.at(-2).body.action,'dismiss');assert.equal(free.undos.length,1);assert.match(free.undos[0][0],/^Dismissed: Shared task/);
+ assert.equal(free.requests.at(-2).body.action,'dismiss');assert.equal(free.undos.length,1);assert.match(free.undos[0][0],/^Proposal skipped: Shared task/);
  await free.undos[0][1]();await new Promise(setImmediate);
  assert.ok(free.requests.some(r=>r.body?.action==='restore'&&r.body.item_id==='task'&&r.body.content==='c'));
 

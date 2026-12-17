@@ -375,7 +375,7 @@ class Registry:
 
     def remove(self, item_id: str) -> None:
         if self.has_graph_links(item_id):
-            raise ValueError('This item has work graph links. Dismiss it to keep its source history.')
+            raise ValueError('This item has work graph links. Use Hide item to keep its source history.')
         item = self.items.pop(item_id)
         for task in self.items.values():
             if task.get('parent_task_id') == item_id:

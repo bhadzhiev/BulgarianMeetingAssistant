@@ -72,7 +72,7 @@ Review/edit the draft, then **Create task** creates an open local task. Cancel c
 linked to a meeting without editing that meeting's transcript or notes.
 
 Reports stay in `repo-reports.json`, are included in Archive/Restore, and are capped at 24.
-Existing reports are not overwritten by restore. Delete one report or use **Clear all local
+Existing reports are not overwritten by restore. Delete one report or use **Delete all local
 repository reports** under About GitHub; the latter works after disconnecting too. Promoted
 WorkItem evidence snapshots and previous archives remain. No automatic retention purge runs.
 

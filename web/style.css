@@ -2579,3 +2579,70 @@ main:focus{outline:none}
 /* The type, project and series of an import (2026-12-17). */
 .import-scope{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px}
 @media(max-width:720px){.import-scope{grid-template-columns:1fr}}
+
+/* Work first (2026-12-17): the filters, the focus and the bulk tools of My Work take room only when they are used. */
+.work-list-tools{display:flex;align-items:center;gap:8px;margin-left:auto}
+.work-list-tools>span:empty{display:none}
+/* The views and the tools share a row, so the status row below never breaks in a middle window. */
+#items-panel .work-filter-row>#status-filter{order:3;flex:1 1 100%}
+@media(max-width:1100px){.work-tabs-row{flex-wrap:wrap}.work-tools{flex:1 1 100%}.work-tools>input[type=search]{flex:1 1 auto;width:auto}#items-panel .manager-controls .manager-view-button{padding-inline:8px}.work-list-tools{gap:6px}}
+#task-filters-toggle.selected{border-color:var(--line-strong);background:var(--surface-2)}
+#manager-all-filters:not([open]){display:none}
+.task-filter-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.task-filter-chips[hidden]{display:none}
+.filter-chip{padding:3px 10px;font-size:.85rem;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:999px}
+.task-focus-toggle .icon{width:14px;height:14px}
+.task-focus{margin-block:0 10px}
+#items-panel .work-filter-row{padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+#items-panel #status-filter::before{content:none}
+#items-panel .work-filter-row>.manager-controls:not([hidden])+#status-filter{padding-left:0;border-left:0}
+#items-panel #status-filter button{padding-inline:9px}
+#items-panel #task-bulk-bar:not([hidden]){border-top:0;padding-top:0}
+/* Projects: cards first. */
+.project-browser-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.project-browser-tools>input[type=search]{width:240px;max-width:100%;margin:0 0 0 auto}
+#workspace-cards{margin:14px 0;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))}
+/* A button with an icon centers its content; a card reads from the left. */
+.project-card.project-card{align-items:stretch!important;justify-content:flex-start!important;text-align:left}
+.project-card-head{flex-wrap:wrap;justify-content:flex-start!important}
+.project-card-why{color:var(--warn-ink);font-size:.9rem}
+.project-card-next{font-size:.9rem}
+.project-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.project-top h2{margin:0}
+.project-stage{margin:6px 0;align-items:center}.project-stage label{display:flex;align-items:center;gap:8px}.project-stage select{margin:0;width:auto}
+.project-settings{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.project-settings>summary{cursor:pointer}
+.project-archive{margin-top:12px}
+/* Team workload: seven columns fit the smallest window. */
+.workload-table th,.workload-table td{padding-inline:6px}
+.workload-table th{overflow-wrap:break-word;min-width:0}
+.workload-person{white-space:normal;text-align:left;padding-inline:0}
+.workload-count.none{color:var(--muted)}
+#team-workload-panel{overflow-x:auto}
+.attention-quiet{margin:4px 0 0}
+#team-attention-panel>select{width:auto;max-width:320px}
+.today-top{display:flex;flex-wrap:wrap;gap:8px}.today-weekly{margin-bottom:0}
+/* Task editor: what holds the task, then the update. In one column the owner, the state and the dates follow the title. */
+.task-now{margin:4px 0 0;padding:8px 12px;border-left:3px solid var(--line-strong);background:var(--field);border-radius:0 8px 8px 0}
+.task-now.blocked{border-left-color:var(--action-danger)}.task-now.waiting{border-left-color:var(--state-waiting)}.task-now.review{border-left-color:var(--state-done)}
+.task-now p{margin:2px 0 0;font-size:.92rem;color:var(--text-2)}
+@media(max-width:900px){
+ #task-panel .task-panel-layout{display:flex;flex-direction:column}
+ #task-panel .task-panel-main{display:contents}
+ #task-panel .task-panel-main>label:first-child,#task-panel .task-now{order:0}
+ #task-panel .task-panel-side{order:1;padding-top:10px;margin-top:10px}
+ #task-panel .task-panel-main>:not(label:first-child):not(.task-now){order:2}
+ #task-panel .task-panel-side .task-core{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px}
+}
+/* Daily pages: one line for a topic and a tighter card for a person. */
+.daily-person{padding-block:14px}
+.daily-person h3{margin:.4rem 0 0}
+.daily-person .daily-rows{margin-block:.2rem}
+.daily-topic{padding:8px 0}
+#daily-panel .daily-topic .card-heading{align-items:center;justify-content:flex-start;margin:0}
+.daily-topic .card-heading>*{flex:0 0 auto}
+.daily-topic .card-heading>strong{flex:0 1 auto;margin-right:6px!important}
+.daily-topic .daily-rows{margin-block:0}.daily-topic .daily-row{border-top:0;padding-block:2px}
+.daily-topic .card-heading>select{margin-left:auto}
+#daily-panel .daily-topic .card-heading>:is(.daily-topic-people,.daily-topic-reason){margin:0}
+.daily-topic-reason{margin:0}
+.daily-topic-lines>summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:var(--muted);font-size:.85rem;padding:4px 0}

@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // The Overview of a project shows its milestones; Unassigned and All projects do not.
-assert.match(app,/if\(current&&current\.id!=='__none__'\)box\.append\(\.\.\.\[projectSetup\(current,data\),projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),projectDetails\(current\),riskBlock\(current\),milestoneBlock\(current\)\);/);
+assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 const block=slice('function milestoneBlock(','async function loadWorkspace(');
 // Open milestones first, then by target date; every row shows the state from code and its reasons.
 assert.match(block,/sort\(\(a,b\)=>Number\(a\.reached\)-Number\(b\.reached\)\|\|\(a\.target_date\|\|'9999'\)\.localeCompare\(b\.target_date\|\|'9999'\)/);

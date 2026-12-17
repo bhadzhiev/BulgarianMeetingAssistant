@@ -3,7 +3,7 @@ const app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.cs
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // Task editor tabs (2026-11-20): Details, Subtasks and History & activity group the parts the editor already had.
 const panel=slice('async function openTaskPanel(','\n}\n');
-assert.match(panel,/taskTabs\(\[\['details','Details',\[describe,label\('Expected result',criterion\),progress,sourcesSection\]\],\.\.\.\(hierarchy\?\.childNodes\.length\?\[\['subtasks','Subtasks',\[hierarchy\]\]\]:\[\]\),\['history','History & activity',\[historySection\]\]\]\)/,'a proposed task has no Subtasks tab');
+assert.match(panel,/taskTabs\(\[\['details','Details',\[\.\.\.\(active\?\[progress\]:\[\]\),describe,label\('Expected result',criterion\),\.\.\.\(active\?\[\]:\[progress\]\),sourcesSection\]\],\.\.\.\(hierarchy\?\.childNodes\.length\?\[\['subtasks','Subtasks',\[hierarchy\]\]\]:\[\]\),\['history','History & activity',\[historySection\]\]\]\)/,'a proposed task has no Subtasks tab');
 assert.match(panel,/tabs\.count\('subtasks',children\.filter\(t=>AtlantaTasks\.workflow\(t\)==='done'\)\.length\+'\/'\+children\.length\)/,'Subtasks shows done of all');
 assert.match(panel,/tabs\.count\('history',String\(timeline\.querySelectorAll\('\.task-timeline-event'\)\.length\|\|''\)\)/,'History shows the number of saved events');
 assert.match(panel,/const wrong=tabs\.panels\.find\(panel=>panel\.querySelector\(':invalid,\[aria-invalid=true\]'\)\);if\(wrong\)tabs\.show\(wrong\.dataset\.tab\);/,'an error opens its tab');

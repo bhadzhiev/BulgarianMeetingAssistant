@@ -21,7 +21,7 @@ function actionBtn(className, label, fn, title) { return btn(className, label, (
 function openMeetingBtn(title, id, className='quiet') { return btn(className, title, () => perform(() => openMeeting(id)), 'Open the meeting'); }
 function emptyNote(text) { return el('p', 'hint empty-note', text); }
 // Inline SVG icons on a 24px grid in the nav-icon style: 2px stroke, currentColor, no fill.
-const ICON_PATHS={video:'M3 7h12v10H3zM15 10l6-3v10l-6-3',quote:'M4 5h6v7H6v3l-3 3M14 5h6v7h-4v3l-3 3',branch:'M8 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0M20 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0M6 8v8M18 11c0 4-6 3-12 5',link:'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-3 3M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l3-3',copy:'M8 8h13v13H8zM16 8V3H3v13h5',plus:'M12 4v16M4 12h16',transcript:'M4 5h16M4 10h10M4 15h16M4 20h10',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7',taskAdd:'M4 4h11v5M4 4v16h11v-5M7 9h4M7 13h3M18 10v10M13 15h10',update:'M4 4h16v12H9l-5 4V4zM8 8h8M8 12h5',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-2a8 8 0 0 1 16 0v2',circle:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',progress:'M12 3a9 9 0 1 0 9 9M12 3v9h9',blocked:'M6 3h12l3 3v12l-3 3H6l-3-3V6zM12 7v6M12 16v1',verified:'M12 2l8 4v6c0 5-8 10-8 10S4 17 4 12V6l8-4zM8 12l3 3 5-6',warning:'M12 3l10 18H2L12 3zM12 9v5M12 17v1',notes:'M5 3h14v18H5zM8 7h8M8 11h8M8 15h5',close:'M6 6l12 12M18 6L6 18',calendar:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',mail:'M4 6h16v12H4zM4 7l8 6 8-6',prev:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',jump:'M5 12h14m0 0-5-5m5 5-5 5',external:'M7 17 17 7M9 7h8v8',download:'M12 4v11m0 0-4-4m4 4 4-4M5 20h14',restore:'M4 10h9a5 5 0 0 1 0 10h-3M4 10l4-4M4 10l4 4',edit:'M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1',flag:'M5 21V3h13l-3 4 3 4H5',sparkle:'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',star:'M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.7l5.4-.8z',check:'M5 13l4 4 10-10',mic:'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',screen:'M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 20h6M12 16v4'};
+const ICON_PATHS={star:'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',video:'M3 7h12v10H3zM15 10l6-3v10l-6-3',quote:'M4 5h6v7H6v3l-3 3M14 5h6v7h-4v3l-3 3',branch:'M8 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0M20 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0M6 8v8M18 11c0 4-6 3-12 5',link:'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-3 3M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l3-3',copy:'M8 8h13v13H8zM16 8V3H3v13h5',plus:'M12 4v16M4 12h16',transcript:'M4 5h16M4 10h10M4 15h16M4 20h10',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7',taskAdd:'M4 4h11v5M4 4v16h11v-5M7 9h4M7 13h3M18 10v10M13 15h10',update:'M4 4h16v12H9l-5 4V4zM8 8h8M8 12h5',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2',person:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-2a8 8 0 0 1 16 0v2',circle:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',progress:'M12 3a9 9 0 1 0 9 9M12 3v9h9',blocked:'M6 3h12l3 3v12l-3 3H6l-3-3V6zM12 7v6M12 16v1',verified:'M12 2l8 4v6c0 5-8 10-8 10S4 17 4 12V6l8-4zM8 12l3 3 5-6',warning:'M12 3l10 18H2L12 3zM12 9v5M12 17v1',notes:'M5 3h14v18H5zM8 7h8M8 11h8M8 15h5',close:'M6 6l12 12M18 6L6 18',calendar:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',mail:'M4 6h16v12H4zM4 7l8 6 8-6',prev:'M15 5l-7 7 7 7',next:'M9 5l7 7-7 7',jump:'M5 12h14m0 0-5-5m5 5-5 5',external:'M7 17 17 7M9 7h8v8',download:'M12 4v11m0 0-4-4m4 4 4-4M5 20h14',restore:'M4 10h9a5 5 0 0 1 0 10h-3M4 10l4-4M4 10l4 4',edit:'M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z',gear:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1',flag:'M5 21V3h13l-3 4 3 4H5',sparkle:'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',star:'M12 4l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.7l5.4-.8z',check:'M5 13l4 4 10-10',mic:'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',screen:'M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 20h6M12 16v4'};
 function icon(name){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.classList.add('icon');svg.setAttribute('data-icon',name);const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',ICON_PATHS[name]||ICON_PATHS.sparkle);svg.append(path);return svg;}
 // Status marks never look like controls; compact actions always keep their accessible name.
 function compactAction(button,name,{label=false}={}){
@@ -2200,6 +2200,8 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
  const priority=item.priority||'normal',priorityLabel=({critical:'Critical',high:'High',normal:'Normal',low:'Low'})[priority]||'Normal';
  const priorityBadge=el('span','task-fact task-priority '+priority,priorityLabel);priorityBadge.prepend(el('span','sr-only','Priority: '),icon('flag'));
  meta.append(stateFact,priorityBadge,ownerFact);
+ // Normal says nothing, so only another priority takes a place (2026-12-17).
+ priorityBadge.hidden=priority==='normal';
  // A task that starts later says when (2026-12-15); it is planned work, not late work.
  if(item.start_date&&item.start_date>today&&AtlantaTasks.isOpen(item)&&!['in_progress','review'].includes(item.workflow_state)){const fact=el('span','task-fact task-start','Starts '+date(item.start_date));fact.prepend(icon('calendar'));stateFact.after(fact);}
  // Waiting on (2026-12-15): who or what a waiting or blocked task waits for, next to its state.
@@ -2939,8 +2941,9 @@ function selfPrompt(after){
  box.append(el('span','','Are you '+person.name+'? My tasks and Results to check use your profile.'),yes,no);return box;
 }
 let managerView=['inbox','mine','delegated','followup','review','all'].includes(stored('manager-view'))?stored('manager-view'):'all',managerSelf=stored('manager-self')||'';
+let taskFocusPicking=false;
 function renderTaskFocus(today,archived){
- const box=$('task-focus');box.replaceChildren();
+ const box=$('task-focus');box.replaceChildren();$('task-focus-slot').replaceChildren();
  box.hidden=itemKind!=='task'||managerView==='inbox';
  if(box.hidden)return;
  const active=itemsData.items.filter(i=>i.kind==='task'&&i.acceptance_state!=='proposed'&&!i.dismissed&&AtlantaTasks.isOpen(i)&&(!i.snoozed_until||i.snoozed_until<=today)&&AtlantaTasks.inActiveProjects(i,archived));
@@ -2949,15 +2952,18 @@ function renderTaskFocus(today,archived){
  const pinned=saved.filter(id=>byId.has(id)).slice(0,3);
  if(saved.join(',')!==pinned.join(','))store('task-focus-ids',pinned.join(','));
  const suggestions=AtlantaTasks.focusSuggestions(active.filter(i=>!pinned.includes(i.id)),today);
- const title=el('h2','','Focus · '+pinned.length+' / 3');
- box.append(title);
+ // Focus takes no room until it holds a task (2026-12-17): then one line for each task. The button opens the choice.
+ const slot=$('task-focus-slot'),choose=btn('secondary small-action task-focus-toggle','Focus '+pinned.length+'/3',()=>{taskFocusPicking=!taskFocusPicking;renderTaskFocus(today,archived);});choose.prepend(icon('star'));
+ choose.setAttribute('aria-expanded',String(taskFocusPicking));choose.setAttribute('aria-controls','task-focus');choose.title='Up to three tasks for today';slot.replaceChildren(...(pinned.length<3&&active.length>pinned.length?[choose]:[]));
+ box.hidden=!pinned.length&&!taskFocusPicking;if(box.hidden)return;
+ if(pinned.length)box.append(el('h2','','Focus · '+pinned.length+' / 3'));
  for(const id of pinned){
   const item=byId.get(id),row=el('div','task-focus-row');
   const remove=btn('quiet small-action','Remove from focus',()=>{store('task-focus-ids',pinned.filter(key=>key!==id).join(','));renderTaskFocus(today,archived);});
   remove.setAttribute('aria-label','Remove '+item.text+' from focus');
   row.append(actionBtn('quiet task-focus-title',item.text,()=>openTaskPanel(id)),remove);box.append(row);
  }
- if(pinned.length===3)return;
+ if(pinned.length===3||!taskFocusPicking)return;
  const select=el('select');select.setAttribute('aria-label','Task to add to focus');select.append(option('Choose a task…',''));
  const recommended=new Set(suggestions.map(i=>i.id));
  for(const [label,tasks] of [['Overdue or due in the next 7 days',suggestions],['Other open tasks',active.filter(i=>!pinned.includes(i.id)&&!recommended.has(i.id))]]){
@@ -2965,7 +2971,7 @@ function renderTaskFocus(today,archived){
   const group=el('optgroup');group.label=label;group.append(...tasks.map(i=>option(i.text,i.id)));select.append(group);
  }
  if(select.options.length===1){if(!pinned.length)box.hidden=true;return;}
- const add=btn('secondary small-action','Add to focus',()=>{if(!select.value)return;store('task-focus-ids',[...pinned,select.value].join(','));renderTaskFocus(today,archived);});
+ const add=btn('secondary small-action','Add to focus',()=>{if(!select.value)return;store('task-focus-ids',[...pinned,select.value].join(','));taskFocusPicking=false;renderTaskFocus(today,archived);});
  add.disabled=true;select.onchange=()=>{add.disabled=!select.value;};
  const controls=el('div','task-focus-row');controls.append(select,add);box.append(controls);
 }
@@ -2987,6 +2993,15 @@ function renderManagerControls(){
   const field=el('select'),box=el('label','filter-field');field.setAttribute('aria-label','Task state filter');field.append(option('All',''),...Object.entries(AtlantaTasks.STATES).map(([key,label])=>option(label,key)));field.value=taskWorkflow;field.onchange=()=>{taskWorkflow=field.value;store('tasks-workflow',taskWorkflow);if(taskWorkflow){statusFilter.task=taskWorkflow==='done'?'done':taskWorkflow==='cancelled'?'all':'open';store('tasks-status',statusFilter.task);}renderTasks();};box.append(el('span','','State:'),field);filters.append(box);
  }
 }
+
+// The less used filters open on request (2026-12-17). An active one always shows as a chip that removes it.
+let taskFiltersOpen=stored('task-filters-open')==='1';
+function renderFilterChips(hidden,active){
+ const toggle=$('task-filters-toggle'),chips=$('task-filter-chips'),panel=$('manager-all-filters');toggle.hidden=hidden;panel.open=taskFiltersOpen&&!hidden;
+ toggle.textContent='Filters'+(active.length?' · '+active.length:'');toggle.setAttribute('aria-expanded',String(panel.open));toggle.classList.toggle('selected',panel.open);
+ chips.replaceChildren(...active.map(([,label,clear])=>{const chip=btn('quiet filter-chip',label+' ×',()=>{clear();renderTasks();});chip.setAttribute('aria-label','Remove the filter '+label);return chip;}));chips.hidden=hidden||!active.length;
+}
+$('task-filters-toggle').onclick=()=>{taskFiltersOpen=!taskFiltersOpen;store('task-filters-open',taskFiltersOpen?'1':'');$('manager-all-filters').open=taskFiltersOpen;const toggle=$('task-filters-toggle');toggle.setAttribute('aria-expanded',String(taskFiltersOpen));toggle.classList.toggle('selected',taskFiltersOpen);};
 
 async function sendBulkTasks(body){
  if(bulkSaving)return;bulkSaving=true;
@@ -3021,16 +3036,16 @@ function moveQuestion(impact,name){
  return {text:lines.join('\n'),ok:name?'Move '+count(n,'task'):'Remove project'};
 }
 function renderBulkTasks(){
- const box=$('task-bulk-bar');box.replaceChildren();box.hidden=itemKind!=='task'||managerView==='inbox'||(!taskVisibleRows.length&&!taskSelection.size&&!bulkPending);if(box.hidden)return;
+ const box=$('task-bulk-bar'),slot=$('task-select-slot');box.replaceChildren();slot.replaceChildren();box.hidden=itemKind!=='task'||managerView==='inbox'||(!taskVisibleRows.length&&!taskSelection.size&&!bulkPending);if(box.hidden)return;
+ // The bulk tools appear with the selection (2026-12-17); until then one button stands beside the filters.
  if(!taskSelection.size&&!bulkPending){
-  const start=btn('secondary small-action',taskSelecting?'Done selecting':'Select tasks');start.setAttribute('aria-pressed',String(taskSelecting));start.onclick=()=>{taskSelecting=!taskSelecting;renderTasks();};box.append(start);
-  const late=taskSelecting?0:overdueRows().length;if(late)box.append(btn('secondary small-action overdue-select','Select overdue · '+late,selectOverdue,'Select the overdue tasks on this list and move their due date'));
-  // Next to Select tasks: how many tasks show, and the fixed order (overdue first, then by due date) on the right.
-  if(!taskSelecting){if(taskVisibleRows.length){const line=el('div','task-list-summary');line.append(el('span','',''),el('span','task-list-sort',''));line.firstChild.append('Showing ',el('strong','',AtlantaUX.count(taskVisibleRows.length,'task')));line.lastChild.append('Sorted by: ',el('strong','',stored('task-sort')==='start'?'Start date':'Due date (overdue first)'));box.append(line);}return;}
+  const start=btn('secondary small-action',taskSelecting?'Done selecting':'Select');start.setAttribute('aria-pressed',String(taskSelecting));start.title='Select tasks to change several at once';start.onclick=()=>{taskSelecting=!taskSelecting;renderTasks();};slot.append(start);
+  if(!taskSelecting){box.hidden=true;return;}
+  const late=overdueRows().length;if(late)box.append(btn('secondary small-action overdue-select','Select overdue · '+late,selectOverdue,'Select the overdue tasks on this list and move their due date'));
  }
  const count=bulkPending?.items.length||taskSelection.size,choose=el('button','secondary small-action','Select shown tasks'),clear=el('button','secondary small-action','Clear selection');choose.type=clear.type='button';
  choose.onclick=()=>{for(const item of taskVisibleRows.filter(i=>i.acceptance_state!=='proposed'&&!i.dismissed).slice(0,100))taskSelection.set(item.id,{id:item.id,revision:item.revision});renderTasks();};clear.onclick=()=>{taskSelection.clear();bulkPending=null;overdueTriage=false;renderTasks();};
- box.append(choose);const late=overdueRows().length;if(late&&!bulkPending)box.append(btn('secondary small-action overdue-select','Select overdue · '+late,selectOverdue));
+ box.append(choose);const late=taskSelection.size?overdueRows().length:0;if(late&&!bulkPending)box.append(btn('secondary small-action overdue-select','Select overdue · '+late,selectOverdue));
  box.append(el('strong','',count+' selected'));if(!count)return;box.append(clear);
  if(bulkPending){choose.disabled=true;const retry=actionBtn('secondary','Retry the same update',()=>sendBulkTasks(bulkPending));box.append(el('p','notice','The previous result is uncertain. Retry the exact approved update, or clear the selection and inspect the list.'),retry);return;}
  const action=el('select');action.setAttribute('aria-label','Bulk field');action.append(option('Change state','workflow_state'),option('Change owner','owner_person_id'),option('Move to project','project_ids'),option('Set start date','start_date'),option('Set due date','due_date'),option('Set next follow-up','follow_up_date'),option('Waiting → next check','waiting'),option('Add progress note','update_note'));
@@ -3137,6 +3152,7 @@ function renderTasks() {
  if(sourceFilter&&!inbox)rows=rows.filter(item=>itemProviders(item).has(sourceFilter));
  if(itemKind==='task'&&!inbox)rows=rows.filter(item=>!taskWorkflow||AtlantaTasks.workflow(item)===taskWorkflow);
  const activeFilters=[sourceFilter&&SOURCES[sourceFilter]?.[0],project.value&&project.selectedOptions[0]?.textContent,$('task-owner').value&&'Owner: '+$('task-owner').selectedOptions[0]?.textContent,itemKind==='task'&&taskWorkflow&&AtlantaTasks.STATES[taskWorkflow],filter!==(itemKind==='task'?'open':'current')&&filter].filter(Boolean);$('manager-filter-summary').textContent='Filters'+(activeFilters.length?' · '+activeFilters.join(' · '):'');
+ renderFilterChips(noKindItems||inbox,[[sourceFilter,'Source: '+(SOURCES[sourceFilter]?.[0]||'Manual'),()=>{sourceFilter='';store('tasks-source','');}],[itemKind==='task'&&taskWorkflow,'State: '+AtlantaTasks.STATES[taskWorkflow],()=>{taskWorkflow='';store('tasks-workflow','');}],[project.value,'Project: '+project.selectedOptions[0]?.textContent,()=>{project.value='';store('tasks-project','');}],[itemKind==='task'&&$('task-owner').value,'Owner: '+$('task-owner').selectedOptions[0]?.textContent,()=>{$('task-owner').value='';store('tasks-owner','');}]].filter(([on])=>on));
  taskVisibleRows=itemKind==='task'&&!inbox?rows:[];taskSelection=AtlantaTasks.visibleSelection(taskSelection,taskVisibleRows);renderBulkTasks();
  if(itemKind==='task'&&!inbox&&!noWork){const active=rows.filter(t=>!t.dismissed&&t.acceptance_state!=='proposed'&&!['done','cancelled'].includes(AtlantaTasks.workflow(t))&&(!t.snoozed_until||t.snoozed_until<=today));const overdue=active.filter(t=>t.due_date&&t.due_date<today).length;taskSummary(rows.length+' shown · '+active.length+' open · '+overdue+' overdue');
   // Overdue work stands out in the header as its own red mark.
@@ -3409,7 +3425,7 @@ async function openPrepare(projectId,seriesId,kind) {
 async function loadPrepare() {
  const request=readers.start('prepare');syncRoute(true);
  fillProjects($('prepare-project'),prepareScope.project,isTeamSeries(prepareScope.series)?'All projects':'Choose a project'); fillSeries($('prepare-series'),prepareScope.project,prepareScope.series,prepareScope.project?'All meetings of the project':'Choose a series');
- $('prepare-empty').hidden=!!projectList().length||!!teamSeries().length; $('prepare-content').hidden=true;$('daily-before').hidden=true;
+ $('prepare-scope-card').hidden=false;$('prepare-empty').hidden=!!projectList().length||!!teamSeries().length; $('prepare-content').hidden=true;$('daily-before').hidden=true;
  $('prepare-title').textContent=prepareScope.type==='daily'?'Before the daily':'Prepare me';
  if(!prepareScope.project&&!prepareScope.series){$('prepare-summary').textContent='Choose a project or a series.';if(prepareScope.type==='daily'){$('daily-before').hidden=false;renderDailyBefore({project_id:null});}return;}
  const query=prepareScope.series?{series:prepareScope.series}:{project:prepareScope.project};if(prepareScope.type)query.type=prepareScope.type;
@@ -3504,8 +3520,10 @@ function renderDailyBefore(data){
  head.append(el('h2','','Daily agenda · '+daily.topics.length+' / 3'));
  const addTopic=actionBtn('secondary small-action','Add a topic…',()=>add());addTopic.disabled=daily.topics.length>=3;
  const start=actionBtn('primary','Start next daily',()=>{$('prepare-next-meeting').click();});
+ // The series is known (2026-12-17), so its three fields wait behind one button.
+ const scope=$('prepare-scope-card'),pickSeries=btn('quiet small-action','Change series…',()=>{scope.hidden=!scope.hidden;pickSeries.setAttribute('aria-expanded',String(!scope.hidden));if(!scope.hidden)$('prepare-series').focus();});scope.hidden=true;pickSeries.setAttribute('aria-expanded','false');pickSeries.setAttribute('aria-controls','prepare-scope-card');
  const bring=actionBtn('secondary','Import this daily…',()=>openImport({project:data.project_id||'',series:data.series_id,type:'daily'}));
- head.append(addTopic,bring,start);card.append(head);
+ head.append(pickSeries,addTopic,bring,start);card.append(head);
  if(daily.topics.length)card.append(dailyTopicRows(daily.topics,id=>change('remove',{id})));
  if(daily.latest_meeting)card.append(actionBtn('quiet small-action','Review the last daily',()=>openDailyReview(daily.latest_meeting.id)));
  const own=seriesById(data.series_id);
@@ -3530,7 +3548,7 @@ function renderDailyBefore(data){
   group.append(list);box.append(group);
  }
 }
-let dailyView='person',dailyLooseOpen=false;
+let dailyView='person',dailyLooseOpen=false;const dailyTopicsOpen=new Set();
 // The topics of a daily by project. The person chooses; code suggests with a reason, and nothing is saved before a click.
 function dailyByProject(units,labels,busy,save){
  const box=el('div','daily-projects'),projects=projectList(),name=id=>id?projects.find(p=>p.id===id)?.name||'Unknown project':'No project';
@@ -3548,22 +3566,27 @@ function dailyByProject(units,labels,busy,save){
   pick.setAttribute('aria-label','Project of '+title);pick.append(option('Choose a project…','__open__'),option('No project',''),...choicesFor(unit.project_id));
   pick.value=unit.chosen?unit.project_id||'':'__open__';pick.disabled=busy;
   pick.onchange=()=>perform(()=>save([pick.value==='__open__'?{id:unit.id,clear:true}:{id:unit.id,project_id:pick.value||null}]));
-  head.append(el('strong','',unit.topic||labels[unit.lines[0].field]||'Line'),pick);row.append(head);
+  const people=[...new Set(lines.map(line=>line.person).filter(Boolean))];
+  head.append(el('strong','',unit.topic||labels[unit.lines[0].field]||'Line'));if(unit.topic&&lines.length>1&&people.length)head.append(el('span','hint daily-topic-people',people.join(', ')));
   if(unit.kept==='moment')row.append(el('p','hint','The notes changed the name of this topic. Your choice came with its moment in the recording.'));
-  if(!unit.chosen&&unit.suggestion){const use=actionBtn('secondary small-action','Use '+name(unit.suggestion.project_id),()=>save([{id:unit.id,project_id:unit.suggestion.project_id}])),line=el('div','action-group');use.disabled=busy;line.append(use,el('span','hint',unit.suggestion.reason+(unit.suggestion.date?' · '+date(unit.suggestion.date):'')));row.append(line);}
+  if(!unit.chosen&&unit.suggestion){const use=actionBtn('secondary small-action','Use '+name(unit.suggestion.project_id),()=>save([{id:unit.id,project_id:unit.suggestion.project_id}]));use.disabled=busy;head.append(use,el('span','hint daily-topic-reason',unit.suggestion.reason+(unit.suggestion.date?' · '+date(unit.suggestion.date):'')));}
+  head.append(pick);row.prepend(head);
   const list=el('ul','daily-rows');
   for(const item of lines){
    // One topic can hold several jobs: a line can go to another project, and the others stay.
    const other=unit.topic&&unit.lines.length>1?btn('quiet small-action','Other project…'):null;if(other){other.disabled=busy;other.onclick=()=>{const pick=ownPick(unit,item);other.replaceWith(pick);pick.focus();};}
    list.append(lineRow(unit,item,other));}
-  row.append(list);return row;
+  // A topic is one line (2026-12-17); its statements open on request. A line without a topic is its own text.
+  if(unit.topic&&lines.length>1){const said=el('details','daily-topic-lines');said.append(el('summary','',lines[0].text+' · and '+AtlantaUX.count(lines.length-1,'more line')),list);said.open=dailyTopicsOpen.has(unit.id);said.ontoggle=()=>{said.open?dailyTopicsOpen.add(unit.id):dailyTopicsOpen.delete(unit.id);};row.append(said);}else row.append(list);
+  return row;
  };
  const lineCard=({unit,line})=>{const row=el('article','daily-topic'),list=el('ul','daily-rows');row.append(el('strong','',unit.topic),el('p','hint','One line of this topic has its own project.'));list.append(lineRow(unit,line,ownPick(unit,line)));row.append(list);return row;};
  const alone=units.flatMap(unit=>unit.lines.filter(line=>apart(unit,line)).map(line=>({unit,line}))),whole=unit=>unit.lines.some(line=>!apart(unit,line));
  const section=(title,rows,lines=[])=>{if(!rows.length&&!lines.length)return;const part=el('section','note-section');part.append(el('h3','',title+' · '+(rows.length+lines.length)),...rows.map(card),...lines.map(lineCard));box.append(part);};
  box.append(el('p','hint','Choose the project of a topic once. Its lines then show in the timeline of the project, and Atlanta suggests the project at the next daily. No AI reads them, and no task changes.'));
- if(offered.length>1){const all=actionBtn('primary small-action','Use all '+offered.length+' suggestions',()=>save(offered.map(unit=>({id:unit.id,project_id:unit.suggestion.project_id}))));all.disabled=busy;box.append(all);}
  section('Not chosen yet',open.filter(unit=>unit.topic&&whole(unit)));
+ // After the list (2026-12-17): the person reads the suggestions first.
+ if(offered.length>1){const all=actionBtn('primary small-action','Use all '+offered.length+' suggestions',()=>save(offered.map(unit=>({id:unit.id,project_id:unit.suggestion.project_id}))));all.disabled=busy;box.append(all);}
  const loose=open.filter(unit=>!unit.topic);if(loose.length){const more=el('details','daily-loose');more.open=dailyLooseOpen;more.ontoggle=()=>{dailyLooseOpen=more.open;};const ready=loose.filter(unit=>unit.suggestion);more.append(el('summary','','Lines without a topic · '+loose.length+(ready.length?' · '+ready.length+' with a suggestion':'')));
   // Most of these come from the nearest topic, so the person reads them here and can take them together.
   if(ready.length>1){const all=actionBtn('secondary small-action','Use the '+ready.length+' suggestions below',()=>save(ready.map(unit=>({id:unit.id,project_id:unit.suggestion.project_id}))));all.disabled=busy;more.append(all);}
@@ -3699,7 +3722,7 @@ function attentionLine(row){
  main.append(el('span','',row.text),el('p','hint',meta));line.append(main);
  if(row.review_id)line.append(actionBtn('secondary small-action','Open agreement',()=>openTeamReview(row.review_id)));
  else if(row.meeting_id)line.append(actionBtn('secondary small-action','Review daily',()=>openDailyReview(row.meeting_id)));
- else if(row.task_id)line.append(actionBtn('secondary small-action','Open task',()=>openTaskPanel(row.task_id)));
+ else if(row.task_id)line.append(actionBtn('secondary small-action',row.action||'Open task',()=>openTaskPanel(row.task_id)));
  return line;
 }
 // Weekly review (2026-12-15): the facts of one week by code, and up to three priorities with a note that the person
@@ -3778,8 +3801,8 @@ function upcomingLine(event,today){
  return line;
 }
 function renderToday(attention,upcoming={}){
- const body=$('today-body');body.replaceChildren();
- body.append(actionBtn('secondary small-action today-weekly','Weekly review →',()=>openWeekly('')));
+ const body=$('today-body'),top=el('div','action-group today-top');body.replaceChildren();
+ top.append(actionBtn('secondary small-action today-weekly','Weekly review →',()=>openWeekly('')));body.append(top);
  const today=AtlantaUX.iso(new Date()),archived=new Set((state.projects?.projects||[]).filter(p=>p.archived).map(p=>p.id));
  const groups=AtlantaTasks.todayGroups(itemsData.items||[],{self:managerSelf,people:state.people||[],projects:state.projects?.projects||[],today,focus:stored('task-focus-ids').split(',').filter(Boolean),archived});
  // Checks and delegated work need the person's profile, as in Needs me.
@@ -3796,7 +3819,7 @@ function renderToday(attention,upcoming={}){
   body.append(section);
  }
  const sections=[
-  ['Focus',groups.focus.map(item=>task(item,AtlantaTasks.STATES[AtlantaTasks.workflow(item)],item.due_date)),'Choose up to three tasks in My Work.',()=>openWorkView('mine')],
+  ['Focus',groups.focus.map(item=>task(item,AtlantaTasks.STATES[AtlantaTasks.workflow(item)],item.due_date)),'',()=>openWorkView('mine')],
   ['Waiting for a decision',attention.groups.decisions||[],'',null],
   ['Checks due',attention.groups.checks||[],'',()=>openWorkView('followup')],
   ['Delegated work',groups.delegated.map(row=>task(row.item,row.reason+(waitingOnName(row.item)?' · waiting on '+waitingOnName(row.item):''),row.date)),'',()=>openWorkView('delegated')],
@@ -3804,12 +3827,14 @@ function renderToday(attention,upcoming={}){
   // Starts soon is a look ahead, not a call to act: it does not hide "Nothing else needs you now".
   ['Starts soon',groups.soon.map(item=>task(item,(Date.parse(item.start_date)-Date.parse(today))/864e5===1?'Starts tomorrow':'Starts '+date(item.start_date),item.due_date)),'',null,true],
   ['Ready to continue',groups.ready.map(item=>task(item,'Every task it waited for is finished',item.due_date)),'',null],
-  ['Ready for review',groups.review.map(item=>task(item,'The work is delivered and waits for your check',item.due_date)),'',()=>openWorkView('review')],
+  ['Ready for review',groups.review.map(item=>({...task(item,'The work is delivered and waits for your check',item.due_date),action:'Review result'})),'',()=>openWorkView('review')],
   ['I promised to help',attention.groups.help||[],'',null],
  ];
  const split=AtlantaTasks.splitOnHold(sections.map(([,rows])=>rows),itemsData.items||[],{projects:projectList(),today,focus:groups.focus.map(item=>item.id)});split.sections.forEach((rows,i)=>{sections[i][1]=rows;});
  // One task, one card (2026-12-15): later sections add their reason to the first card instead of repeating the task.
  AtlantaTasks.mergeToday(sections.map(([,rows,,,ahead],i)=>({rows,keep:i===0||!!ahead}))).forEach((rows,i)=>{sections[i][1]=rows;});
+ // An empty Focus is one button, not a section (2026-12-17): the work that needs the person comes first.
+ if(!groups.focus.length)top.append(actionBtn('quiet small-action','Choose focus tasks',()=>perform(async()=>{taskFocusPicking=true;await openWorkView('mine');})));
  let shown=0;
  for(const [title,rows,empty,more,ahead] of sections){
   if(!rows.length&&!empty)continue;
@@ -3839,13 +3864,17 @@ function renderManagerAttention(data){
  box.append(schedule);
  const select=el('select');select.setAttribute('aria-label','My profile');select.append(option('Choose my profile…',''),...(state.people||[]).map(p=>option(p.name,p.id)));select.value=data.person_id||'';
  select.onchange=()=>{managerSelf=select.value;store('manager-self',select.value);perform(loadTeam);};const ask=selfPrompt(()=>perform(loadTeam));if(ask)box.append(ask);box.append(select);
- for(const [key,title] of [['decisions','Waiting for a decision'],['help','I promised to help'],['checks','Results to check']]){
+ // Empty groups share one line (2026-12-17), so the page starts with what needs the person.
+ const quiet=[];
+ for(const [key,title,none] of [['decisions','Waiting for a decision','No decision waits for you'],['help','I promised to help','no promise is open'],['checks','Results to check','no result to check']]){
   const section=el('section','card daily-panel'),rows=data.groups[key]||[];
-  section.append(el('h2','',title));
-  if(!rows.length)section.append(emptyNote(key==='checks'&&!data.person_id?'Choose your profile to see checks on tasks you own or follow.':'Nothing to review here.'));
+  if(!rows.length&&(key!=='checks'||data.person_id)){quiet.push(none);continue;}
+  section.append(el('h2','',title+(rows.length?' · '+rows.length:'')));
+  if(!rows.length)section.append(emptyNote('Choose your profile to see checks on tasks you own or follow.'));
   for(const row of rows)section.append(attentionLine(row));
   box.append(section);
  }
+ if(quiet.length)box.append(el('p','hint attention-quiet',quiet.join(' · ').replace(/^./,letter=>letter.toUpperCase())+'.'));
 }
 
 function renderPrepare(data) {
@@ -4555,20 +4584,47 @@ async function loadWorkspace(){
  const known=new Map((state.projects?.projects||[]).map(p=>[p.id,p]));state.projects={...state.projects,projects:fresh.projects.filter(p=>p.id!=='__none__').map(({id,name,color,archived})=>({...known.get(id),id,name,archived:!!archived,...(color?{color}:{})}))};
  fillProjects($('workspace-project'),fresh.project_id,'All projects',[option('Unassigned','__none__')]);renderWorkspace();syncRoute(true);
 }
+// The projects themselves are the first screen (2026-12-17): the ones that need attention first, each with its reason.
+let projectStageShown='active';
+const HEALTH_ORDER={off_track:0,attention:1,on_track:2,no_dates:3,no_plan:4};
+function projectStageKey(project){return project.archived?'archived':project.lifecycle||'active';}
+function shownProjects(projects,stage,search){
+ const words=search.trim().toLocaleLowerCase(),found=projects.filter(p=>p.id!=='__none__'&&(words?p.name.toLocaleLowerCase().includes(words)||(p.other_names||[]).some(name=>name.toLocaleLowerCase().includes(words)):projectStageKey(p)===stage));
+ const rank=p=>p.new_work?.length?1:HEALTH_ORDER[p.health?.state]??4;
+ return found.sort((a,b)=>rank(a)-rank(b)||(b.open_tasks||0)-(a.open_tasks||0)||a.name.localeCompare(b.name));
+}
+function projectCard(project){
+ const card=el('button','project-card'),head=el('div','project-card-head'),health=PROJECT_HEALTH[project.health?.state];head.append(projectDot(project),el('strong','',project.name));
+ if(project.color){card.classList.add('has-project-line');card.style.setProperty('--project-color',project.color);}
+ if(stageBadge(project))head.append(stageBadge(project));if(project.new_work?.length)head.append(statusBadge({tone:'warn',label:'New work'}));
+ if(health&&project.health.state!=='no_plan')head.append(statusBadge({tone:health[0],label:health[1]}));card.append(head);
+ // The badge alone says nothing: the reasons do.
+ if(['off_track','attention'].includes(project.health?.state)&&project.health.reasons?.length)card.append(el('span','project-card-why',project.health.reasons.slice(0,2).join(' · ')));
+ const next=(project.milestones||[]).filter(m=>!m.reached).sort((a,b)=>(a.target_date||a.start_date||'9999').localeCompare(b.target_date||b.start_date||'9999'))[0];
+ if(next)card.append(el('span','project-card-next','Next: '+next.name+(next.target_date?' · '+date(next.target_date):'')));
+ const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));
+ card.append(el('span','hint',counts.join(' · ')||'No meetings or work yet'));
+ const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,plan=[owner&&'Owner '+owner,project.start_date&&'Start '+date(project.start_date),project.target_date&&'Target '+date(project.target_date)].filter(Boolean);if(plan.length)card.append(el('span','hint project-card-plan',plan.join(' · ')));
+ card.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value=project.id;await loadWorkspace();});return card;
+}
+function renderProjectBrowser(data){
+ const cards=$('workspace-cards'),browser=$('workspace-browser'),search=$('workspace-search');browser.hidden=!!data.project_id||workspaceSection!=='overview';if(browser.hidden)return;
+ const counts={};for(const project of data.projects)if(project.id!=='__none__')counts[projectStageKey(project)]=(counts[projectStageKey(project)]||0)+1;
+ if(!counts[projectStageShown]&&projectStageShown!=='active')projectStageShown='active';
+ const stages=[...Object.entries(PROJECT_STAGE).map(([key,[,label]])=>[key,label]),['archived','Archived']].filter(([key])=>key==='active'||counts[key]);
+ $('workspace-stages').hidden=stages.length<2;segmentedChoice($('workspace-stages'),stages.map(([key,label])=>[key,label+' · '+(counts[key]||0)]),projectStageShown,value=>{projectStageShown=value;search.value='';renderProjectBrowser(data);});
+ search.hidden=Object.values(counts).reduce((a,b)=>a+b,0)<7;search.oninput=()=>renderProjectBrowser(data);
+ const rows=shownProjects(data.projects,projectStageShown,search.value),loose=data.projects.find(p=>p.id==='__none__');cards.replaceChildren(...rows.map(projectCard));
+ if(!rows.length)cards.append(emptyNote(search.value?'No project has this name.':'No projects in this stage. Choose ＋ New project.'));
+ if(loose&&!search.value&&projectStageShown==='active'&&(loose.open_tasks||loose.meetings))cards.append(projectCard({...loose,name:'Without a project'}));
+}
 function renderWorkspace(){
  const data=workspaceData;if(!data)return;
- const cards=$('workspace-cards');cards.replaceChildren();$('workspace-browser').hidden=!!data.project_id;
- if(!data.project_id&&data.projects.some(p=>p.archived)){
-  const toggle=btn('secondary small-action',showArchivedProjects?'Show active projects':'Show archived projects');
-  toggle.onclick=()=>{showArchivedProjects=!showArchivedProjects;renderWorkspace();};cards.append(toggle);
- }
- for(const project of data.projects.filter(p=>!!p.archived===showArchivedProjects)){const b=el('button','project-card'+(data.project_id===project.id?' selected':''));const head=el('div','project-card-head');head.append(projectDot(project),el('strong','',project.name));if(stageBadge(project))head.append(stageBadge(project));if(project.new_work?.length)head.append(statusBadge({tone:'warn',label:'New work'}));const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));if(project.color){b.classList.add('has-project-line');b.style.setProperty('--project-color',project.color);}b.append(head,el('span','hint',counts.join(' · ')||'No meetings or work yet'));
-  const health=PROJECT_HEALTH[project.health?.state];if(health&&project.health.state!=='no_plan')head.append(statusBadge({tone:health[0],label:health[1]}));
-  const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,plan=[owner&&'Owner '+owner,project.start_date&&'Start '+date(project.start_date),project.target_date&&'Target '+date(project.target_date)].filter(Boolean);if(plan.length)b.append(el('span','hint project-card-plan',plan.join(' · ')));b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value=project.id;await loadWorkspace();});cards.append(b);}
+ renderProjectBrowser(data);
  const activeSection=['task','decision','question'].includes(workspaceSection)?'work':workspaceSection;
  for(const b of $('workspace-tabs').querySelectorAll('button')){const on=b.dataset.section===activeSection;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));const count=b.dataset.section==='meetings'?data.meetings.length:b.dataset.section==='work'?data.items.length:b.dataset.section==='conversations'?(data.conversations||[]).length:0;const title={overview:'Overview',work:'Work',meetings:'Meetings',timeline:'Timeline',conversations:'Conversations'}[b.dataset.section];b.textContent=title+(count?' · '+count:'');}
  const extraSection={sources:'Sources'}[activeSection];$('workspace-more-label').textContent='...';$('workspace-more-label').setAttribute('aria-label','More project sections'+(extraSection?' · '+extraSection+' selected':''));$('workspace-more-label').title='More project sections'+(extraSection?' · '+extraSection+' selected':'');$('workspace-more-label').classList.toggle('selected',!!extraSection);
- const box=$('workspace-content');box.replaceChildren();
+ const box=$('workspace-content');box.replaceChildren();box.hidden=!data.project_id&&workspaceSection==='overview';if(box.hidden)return;
  const today=state.task_summary?.today||new Date().toLocaleDateString('en-CA');
  const archived=new Set(data.projects.filter(p=>p.archived).map(p=>p.id));
  const visible=data.items.filter(i=>!i.dismissed&&(!i.snoozed_until||i.snoozed_until<=today)&&(data.project_id||AtlantaTasks.inActiveProjects(i,archived)));
@@ -4582,24 +4638,30 @@ function renderWorkspace(){
   const actions=el('div','action-group workspace-actions');actions.append(...editDeleteButtons(item,cardText));const open=el('button','quiet',item.kind==='task'?'Open task':'Open in My Work');open.onclick=()=>item.kind==='task'?perform(()=>openTaskPanel(item.id)):perform(async()=>{show('tasks');lastTasks='';await loadTasks();$('work-project').value=data.project_id;renderTasks();showWorkTab(item.kind==='question'?'questions':item.kind);});actions.append(open);card.append(actions);return card;
  }
  if(workspaceSection==='overview'){
-  const current=data.projects.find(p=>p.id===data.project_id),title=el('h2');if(current?.color)title.append(projectDot(current));title.append(document.createTextNode(current?.name||'All projects'));box.append(title);
-  if(current&&stageBadge(current))title.append(' ',stageBadge(current));
+  const current=data.projects.find(p=>p.id===data.project_id),title=el('h2'),real=current&&current.id!=='__none__',top=el('div','project-top');if(current?.color)title.append(projectDot(current));title.append(document.createTextNode(current?.id==='__none__'?'Without a project':current?.name||'All projects'));
+  if(current&&stageBadge(current))title.append(' ',stageBadge(current));top.append(title);box.append(top);
   if(current?.archived)box.append(el('p','notice','Archived project'));
-  if(current&&current.id!=='__none__')box.append(projectStage(current,data.items||[]));
-  if(current&&current.id!=='__none__')box.append(actionBtn('secondary small-action',current.archived?'Restore project':'Archive project…',async()=>{
-   if(!(await leaveEdits()))return;
-   if(!current.archived&&!(await ask('Archive '+current.name+'?\n'+AtlantaUX.count(current.open_tasks,'open task')+' · '+AtlantaUX.count(current.open_questions,'open question')+'. Meetings, tasks and links stay in the project.',{ok:'Archive'})))return;
-   state.projects=(await api('/api/projects/change',{kind:'projects',id:current.id,action:current.archived?'restore':'archive'})).projects;
-   lastProjects='';syncProjects();await loadWorkspace();toast(current.archived?'Project restored':'Project archived');
-  }));
-  box.append(el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects. Source states and saved quotes remain unchanged.'));
-  if(current&&current.id!=='__none__')box.append(...[projectSetup(current,data),projectNowBlock(current),healthBlock(current)].filter(Boolean),projectDetails(current),riskBlock(current),milestoneBlock(current));
-  if(current&&current.id!=='__none__')box.append(repositoryEditor(current));else{const repositories=el('section','project-repos');repositories.append(el('h3','','Repositories'),el('p','hint','Choose a project above to view and link its repositories.'));box.append(repositories);}
+  // Delivery first (2026-12-17): what needs attention, the milestones, the risks and the open work. The setup and the settings
+  // of the project wait in one closed section at the end.
+  if(real){const owner=(state.people||[]).find(p=>p.id===current.owner_person_id)?.name,facts=[owner&&'Owner '+owner,current.target_date&&'Target '+date(current.target_date)].filter(Boolean).join(' · ');if(facts)top.append(el('span','hint project-facts',facts));
+   box.append(projectStage(current,data.items||[]),...[projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?i.status==='open':i.status==='accepted'));
    if(rows.length){box.append(el('h3','',title+' · '+rows.length));for(const item of rows.slice(0,5))box.append(workCard(item));
     // The heading counts the open items; Work lists every item of the kind, also closed ones.
     if(rows.length>5)box.append(actionBtn('secondary small-action workspace-show-all','All '+title.toLowerCase()+' in Work →',async()=>{workspaceSection='work';workspaceWorkKind=kind;workspaceTaskStatus='open';renderWorkspace();syncRoute(true);}));}
+  }
+  if(real){
+   const setup=projectSetup(current,data),done=setupSteps(current).filter(([, ,ok])=>ok).length,settings=el('details','project-settings'),head=el('summary');head.append(el('strong','','Project settings'),el('span','hint',' Setup, owner and dates, repositories, archive'+(setup?' · '+done+' of 4 set up':'')));
+   // A project without any work yet opens them: the setup is then the next step.
+   settings.open=projectSettingsOpen===current.id||!current.open_tasks&&!current.meetings&&!!setup;settings.ontoggle=()=>{projectSettingsOpen=settings.open?current.id:'';};
+   settings.append(head,...[setup].filter(Boolean),projectDetails(current),repositoryEditor(current),el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects.'),
+    actionBtn('secondary small-action project-archive',current.archived?'Restore project':'Archive project…',async()=>{
+   if(!(await leaveEdits()))return;
+   if(!current.archived&&!(await ask('Archive '+current.name+'?\n'+AtlantaUX.count(current.open_tasks,'open task')+' · '+AtlantaUX.count(current.open_questions,'open question')+'. Meetings, tasks and links stay in the project.',{ok:'Archive'})))return;
+   state.projects=(await api('/api/projects/change',{kind:'projects',id:current.id,action:current.archived?'restore':'archive'})).projects;
+   lastProjects='';syncProjects();await loadWorkspace();toast(current.archived?'Project restored':'Project archived');
+  }));box.append(settings);
   }
  }else if(workspaceSection==='meetings'){
   box.append(el('h2','',AtlantaUX.count(data.meetings.length,'meeting')));
@@ -4659,7 +4721,9 @@ function sourceCard(source){
  if(!source.available)meta.append(statusBadge({tone:'warn',label:'Source unavailable'}),el('span','','Saved evidence remains'));
  main.append(top,meta);card.append(main);return card;
 }
-let workspaceWorkKind='',workspaceTaskStatus='open',workspaceHistoryQuery='',workspaceHistoryLimit=20,showArchivedProjects=false;
+// The settings stay open while the person changes one project.
+let projectSettingsOpen='';
+let workspaceWorkKind='',workspaceTaskStatus='open',workspaceHistoryQuery='',workspaceHistoryLimit=20;
 // Team: the people in my team and their 1:1 reviews. Membership records periods only; it starts no analysis.
 let teamTab='attention',teamStatus='active',teamData=null,teamSequence=0,teamDialogAction=null,teamReviewId='',teamReview=null,teamReviewRows=null,teamReviewPerson=null;
 // The unsaved edits of the open 1:1 review. A save of one part re-renders the panel; the other parts keep their edits.
@@ -4687,7 +4751,9 @@ async function loadTeam(){
  if(sequence!==teamSequence||view!=='team')return;teamData=fresh;teamReviewRows=reviews.reviews;renderTeam();if(teamHistoryPersonId)await loadTeamHistory(teamHistoryPersonId);
 }
 // Workload (2026-12-15): the open tasks of each active member, counted by code. Facts, not a score; no AI.
-const WORKLOAD_COLUMNS=[['owned','Owner'],['shared','Shared'],['later','Starts later'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['overdue_blocked','Past due while blocked'],['due_soon','Due in 7 days'],['no_due','No due date'],['high','High priority'],['on_hold','In On hold projects']];
+// The table shows who waits and who is late (2026-12-17); the other counts stand in the opened row, so it fits a small window.
+const WORKLOAD_COLUMNS=[['open','Open'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['overdue_blocked','Past due while blocked'],['on_hold','In On hold projects']];
+const WORKLOAD_MORE=[['shared','shared with others'],['later','start later'],['due_soon','due in 7 days'],['no_due','without a due date'],['high','high priority']];
 async function loadWorkload(sequence){
  const panel=$('team-workload-panel');
  $('team-members-panel').hidden=$('team-reviews-panel').hidden=$('team-review-panel').hidden=$('team-attention-panel').hidden=$('team-increments-panel').hidden=true;panel.hidden=false;
@@ -4701,12 +4767,15 @@ function renderWorkload(data){
  panel.append(el('p','hint','Open tasks of the people in your team today. Atlanta counts them from the tasks; a count does not judge a person. Tasks in On hold projects have their own column and do not count in the others. Open a person to see the work.'));
  if(!data.members.length){panel.append(emptyNote('Nobody is in your team today. Add people in My team.'));return;}
  const table=el('table','workload-table'),head=el('tr');head.append(el('th','','Person'),...WORKLOAD_COLUMNS.map(([,title])=>el('th','',title)));table.append(el('thead'),el('tbody'));table.tHead.append(head);
- for(const row of data.members){
+ for(const person of data.members){
+  // Open counts what the person owns and what they share, as the states beside it do.
+  const row={...person,open:person.owned+person.shared};
   const name=people.get(row.person_id)?.name||'Unknown person',line=el('tr'),cell=el('td'),toggle=el('button','quiet workload-person');toggle.append(avatar(name),el('span','',name));toggle.setAttribute('aria-expanded','false');cell.append(toggle);line.append(cell);
-  for(const [key] of WORKLOAD_COLUMNS){const td=el('td','workload-count'+(row[key]&&['overdue','waiting'].includes(key)?' warn':''),String(row[key]));line.append(td);}
+  for(const [key] of WORKLOAD_COLUMNS){const td=el('td','workload-count'+(row[key]?['overdue','waiting'].includes(key)?' warn':'':' none'),row[key]?String(row[key]):'–');line.append(td);}
   const detail=el('tr','workload-detail'),detailCell=el('td');detailCell.colSpan=WORKLOAD_COLUMNS.length+1;detail.append(detailCell);detail.hidden=true;
   toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));if(!detail.hidden&&!detailCell.childNodes.length){
    if(!row.tasks.length)detailCell.append(el('p','hint','No open tasks.'));
+   const more=WORKLOAD_MORE.filter(([key])=>row[key]).map(([key,label])=>row[key]+' '+label).join(' · ');if(more)detailCell.append(el('p','hint workload-more',more));
    for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.on_hold?'Project on hold':'',task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,waitingOnName({...task,workflow_state:task.state})&&'Waiting on '+waitingOnName({...task,workflow_state:task.state}),task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
     t.append(btn('quiet workload-task-title',task.text,()=>perform(()=>openTaskPanel(task.id))),el('span','hint',facts.join(' · ')));detailCell.append(t);}}};
   table.tBodies[0].append(line,detail);
@@ -5983,6 +6052,13 @@ function taskTabs(defs){
  show(defs[0][0]);return {bar,panels,show,count:(key,text)=>{const c=tabs[key]?.count;if(c){c.textContent=text;c.hidden=!text;}}};
 }
 function taskFormClose(onclick){const mark=btn('quiet icon-action task-panel-close','',onclick,'Close');mark.setAttribute('aria-label','Close');mark.append(icon('close'));return mark;}
+// What holds a task, and the last thing that somebody said about it.
+function taskNow(item){
+ const state=AtlantaTasks.workflow(item),last=[...(item.history||[])].reverse().find(event=>event.event==='progress_update'&&event.text);if(!['waiting','blocked','review'].includes(state)&&!last)return null;
+ const box=el('div','task-now '+state),who=['waiting','blocked'].includes(state)?waitingOnName(item):'';
+ if(['waiting','blocked','review'].includes(state))box.append(el('strong','',AtlantaTasks.STATES[state]+(who?' · waiting on '+who:'')));
+ if(last)box.append(el('p','',(last.at?date(last.at)+' · ':'')+last.text));return box;
+}
 async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  // The editor reads one item in full; the list keeps its light rows and this copy is merged into them.
  const sequence=++taskPanelSequence;const fresh=await api('/api/items/'+id);if(sequence!==taskPanelSequence)return;
@@ -5997,7 +6073,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  panelHead.append(panelTags,panelTitle,taskFormClose(()=>close.click()));
  box.replaceChildren(panelHead);
  const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};
- const area=el('textarea');area.value=item.text;area.maxLength=1000;area.rows=1;area.required=true;area.setAttribute('aria-label','Title');area.placeholder='What needs to be done?';area.autofocus=true;// The close mark is first in the head; the title keeps the first focus.
+ const area=el('textarea');area.value=item.text;area.maxLength=1000;area.rows=1;area.required=true;area.setAttribute('aria-label','Title');area.placeholder='What needs to be done?';area.autofocus=item.acceptance_state==='proposed'||!AtlantaTasks.isOpen(item);// The close mark is first in the head; a proposal starts at its title, open work at its update.
  const details=el('textarea');details.value=item.details||'';details.maxLength=5000;details.rows=4;details.setAttribute('aria-label','Description');details.placeholder='Context, scope and links (optional)';
  const criterion=el('textarea');criterion.value=item.completion_criteria||'';criterion.maxLength=5000;criterion.rows=2;criterion.setAttribute('aria-label','Expected result');criterion.placeholder='How do we know it is done? (optional)';
  const project=el('select');project.setAttribute('aria-label','Project');project.append(option(currentProjects.length?currentProjects.join(', '):'No project','keep'),...(currentProjects.length?[option('No project','none')]:[]),...(state.projects?.projects||[]).map(p=>option(p.name,p.id)));project.value='keep';
@@ -6018,7 +6094,8 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const start=el('input');start.type='date';start.value=item.start_date||'';start.setAttribute('aria-label','Start date');
  const follow=el('input');follow.type='date';follow.value=item.follow_up_date||'';follow.setAttribute('aria-label','Next follow-up');
  const workflow=el('select');workflow.setAttribute('aria-label','State');workflow.append(...Object.entries(AtlantaTasks.STATES).map(([key,title])=>option(title,key)));workflow.value=AtlantaTasks.workflow(item);
- const update=el('textarea');update.maxLength=5000;update.rows=2;update.setAttribute('aria-label','Add an update');update.placeholder='What changed? Who or what are we waiting for?';
+ const update=el('textarea');update.maxLength=5000;update.rows=2;// In one column the fields come before the update, so nothing pulls the page past them.
+ update.autofocus=!area.autofocus&&innerWidth>900;update.setAttribute('aria-label','Add an update');update.placeholder='What changed? Who or what are we waiting for?';
  // One order in the new task and the task editor: what the task is (title, description, expected result), then
  // who and when, then progress. Every field has one place that does not move; only rare fields are in sections.
  // Received from, Assigned by, Followed by and the evidence of an update are not in the editor (2026-11-12): the
@@ -6118,9 +6195,11 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   improveRow.append(improve,el('span','hint','Suggests sharper wording; you review it before saving.'));}
  const describe=el('div','task-describe');describe.append(label('Description',details),improveRow);
  const hierarchy=typeof taskHierarchySection==='function'?taskHierarchySection(item,itemsData,()=>editing,dialog):null,children=hierarchyTasks(itemsData).filter(t=>t.parent_task_id===item.id);
- const tabs=taskTabs([['details','Details',[describe,label('Expected result',criterion),progress,sourcesSection]],...(hierarchy?.childNodes.length?[['subtasks','Subtasks',[hierarchy]]]:[]),['history','History & activity',[historySection]]]);
+ // Open, accepted work is opened to move it on (2026-12-17): the update stands first, with what holds the task above it.
+ const active=item.acceptance_state!=='proposed'&&AtlantaTasks.isOpen(item);
+ const tabs=taskTabs([['details','Details',[...(active?[progress]:[]),describe,label('Expected result',criterion),...(active?[]:[progress]),sourcesSection]],...(hierarchy?.childNodes.length?[['subtasks','Subtasks',[hierarchy]]]:[]),['history','History & activity',[historySection]]]);
  if(children.length)tabs.count('subtasks',children.filter(t=>AtlantaTasks.workflow(t)==='done').length+'/'+children.length);
- box.append(taskFormLayout([label('Title',area),tabs.bar,...tabs.panels],[core,el('p','hint','Assigning an owner is saved locally. Atlanta does not send a message or assume the person accepted.'),peopleSection]),footer);peopleSection.after(waitsSection);
+ box.append(taskFormLayout([label('Title',area),...(active?[taskNow(item)].filter(Boolean):[]),tabs.bar,...tabs.panels],[core,el('p','hint','Assigning an owner is saved locally. Atlanta does not send a message or assume the person accepted.'),peopleSection]),footer);peopleSection.after(waitsSection);
  sectionNotes();drawWaits();
  const sources=el('section','note-section');sources.append(el('h3','','Sources'),sourceChips(item,itemsData.meetings),evidenceBlock(item,itemsData.meetings));for(const edge of itemsData.graph?.relationships||[]){if(!['derives_from','implements'].includes(edge.kind)||edge.from_id!==item.id)continue;const origin=itemsData.items.find(q=>q.id===edge.to_id)||itemsData.derived_sources?.[edge.to_id];if(!origin||!['question','decision'].includes(origin.kind))continue;sources.append(btn('quiet small-action',(origin.kind==='decision'?'Decision: ':'Question: ')+origin.text,()=>perform(async()=>{if(!(await leaveEdits()))return;dialog.close();const createdFrom=(item.history||[]).find(event=>event.event==='created_from_decision'&&event.decision_id===origin.id);const meetingId=createdFrom?.meeting_id||origin.origin?.meeting_id||origin.links?.at(-1)?.meeting_id;if(meetingId&&itemsData.meetings[meetingId]){if(origin.kind==='decision')await openMeetingDecision(origin,meetingId);else await openMeetingQuestion(origin);}else{show('tasks');lastTasks='';await loadTasks();showWorkTab(origin.kind==='question'?'questions':'task');toast('The saved source is kept; its meeting is no longer available.');}})));}const from=el('select');from.setAttribute('aria-label','Evidence channel');from.append(option('Meeting / transcript','meeting'),option('Gmail','gmail'),option('Chat','chat'),option('GitHub','github'));const attach=btn('secondary','Link another source');attach.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before selecting another source.');taskEvidenceTarget={id:item.id,text:item.text};renderTaskEvidenceContext();dialog.close();if(from.value==='meeting')await openConversations();else{show('tasks');lastTasks='';await loadTasks();showWorkTab(from.value);}});sources.append(from,attach);sourcesSection.append(sources);
  const github=el('section','note-section'),createIssue=el('button','secondary','Create GitHub issue'),linkIssue=el('button','secondary','Link existing issue / PR');createIssue.type=linkIssue.type='button';createIssue.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before preparing an issue.');await openDraft({kind:'item',id:item.id},'issue');});linkIssue.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits before linking an issue.');await openLink({kind:'item',id:item.id});});const linkedActions=githubActions({kind:'item',id:item.id});github.append(el('h3','','GitHub'));if(item.acceptance_state==='proposed')github.append(el('p','hint','Accept this task before creating or linking a GitHub issue.'));else github.append(createIssue,linkIssue,linkedActions);

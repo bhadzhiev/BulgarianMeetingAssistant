@@ -40,7 +40,7 @@ console.log('Start date editor and card PASS: field order, save on change, later
 // Bulk change (2026-12-15): the selected tasks get one start date, with the quick dates; the sort label follows Sort.
 assert.match(app,/option\('Set start date','start_date'\),option\('Set due date','due_date'\)/);
 assert.match(app,/if\(\['start_date','due_date','waiting'\]\.includes\(action\.value\)\)for\(const \[label,day\] of quickDates\(\)\)/);
-assert.match(app,/el\('strong','',stored\('task-sort'\)==='start'\?'Start date':'Due date \(overdue first\)'\)/);
+assert.match(app,/id="task-sort"|\$\('task-sort'\);sort\.value=stored\('task-sort'\)==='start'/,'the order is a choice under Filters');
 // Subtasks: a note, never a refusal, when a subtask starts before its main task or subtasks start before this task.
 const tree=[{id:'main',kind:'task',start_date:'2026-12-10'},{id:'sub',kind:'task',parent_task_id:'main',start_date:'2026-12-08'},
  {id:'sub2',kind:'task',parent_task_id:'main',start_date:'2026-12-12'},{id:'done',kind:'task',parent_task_id:'main',start_date:'2026-12-01',status:'done',workflow_state:'done'}];

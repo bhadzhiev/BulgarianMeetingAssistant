@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // Overview order: health, owner and dates, risks, milestones.
-assert.match(app,/box\.append\(\.\.\.\[projectSetup\(current,data\),projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),projectDetails\(current\),riskBlock\(current\),milestoneBlock\(current\)\);/);
+assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 assert.match(app,/const PROJECT_HEALTH=\{off_track:\['danger','Off track'\],attention:\['warn','Needs attention'\],on_track:\['ok','On track'\],no_dates:\['muted','Not enough dates'\],no_plan:\['muted','No plan yet'\]\};/);
 // The health shows every reason from the server; the card shows the badge unless there is no plan.
 assert.match(slice('function healthBlock(','async function changeRisk('),/list\.append\(\.\.\.\(project\.health\?\.reasons\|\|\[\]\)\.map\(reason=>el\('li','',reason\)\)\)/);

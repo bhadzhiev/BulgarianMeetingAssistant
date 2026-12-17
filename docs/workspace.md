@@ -6,6 +6,11 @@ Open **Projects** to create a project independently of a meeting and see its
 meetings, tasks, decisions, questions and linked source evidence together.
 **Unassigned** collects meetings and work without an effective project.
 
+**Projects** opens on the project cards (2026-12-17). The projects that need attention come first, with the reason,
+the next milestone and the owner. Choose a stage above the cards, or search by name or other name in every stage. A
+project opens with **Now**, its milestones, risks and open work. **Project settings** at the end has the setup, the
+owner and dates, the repositories and the archive. A project without work opens its settings by itself.
+
 Each project has a **Stage**: Planning, Active, On hold, Completed or Cancelled. The stage is your
 choice. It is separate from the health, which Atlanta calculates, and from the archive, which only hides
 the project in lists. Before a project becomes Completed or Cancelled, Atlanta shows the work that is
@@ -299,17 +304,16 @@ requesting another AI analysis.
 **Team → Workload** shows one row for each person in your team today (2026-12-15). Atlanta
 counts the open tasks from the task list; no AI reads them, and nothing leaves the Mac.
 
-- **Owner** and **Shared**: the open tasks the person owns, and the tasks they share as a
-  co-assignee.
-- **Starts later**: To do tasks whose start date is in the future (2026-12-15). They stay in
-  Owner and Shared; the task list shows **Starts dd.mm.yyyy** for each.
+- **Open**: the open tasks the person owns or shares.
 - **In progress**, **Waiting or blocked** and **Ready for review**: the states of those tasks.
-- **Past due**, **Due in 7 days** and **No due date**: the due dates.
+- **Past due**: the due date has passed.
 - **Past due while blocked**: past-due tasks that are Blocked or Waiting now (2026-12-15). They
   do not count in **Past due**: blocked is not late, as in the 1:1 facts. The count uses the
   state today; the 1:1 facts use the state on the due date.
-- **High priority**: tasks with the High or Critical priority.
 - **In On hold projects**: open tasks of paused projects (2026-12-16). The other columns do not count them.
+
+Open a person to see how many of the tasks are shared, start later, are due in 7 days, have no due date or have
+a high priority (2026-12-17). These counts are not columns, so the table fits a small window.
 
 The person with the most owned tasks comes first. Click a name to see the tasks, and click a
 task to open it. A task with an owner name that several people share counts for nobody, and the

@@ -23,7 +23,7 @@ One task shows once (2026-12-15). It stays in the first section above that lists
 reasons of the later sections join its reason, for example "Next check is due · Blocked". The
 section counts count each task once. Focus and Starts soon keep their own rows.
 
-An empty section stays hidden, except Focus. Checks and delegated work need your profile
+An empty section stays hidden. **Choose focus tasks** stands above until Focus has a task (2026-12-17). Checks and delegated work need your profile
 (**This is me**). **Show in My Work** opens the matching task view. New meeting keeps its own
 address (`/?view=new`), and a recording in progress keeps its own screen.
 
@@ -123,7 +123,10 @@ Atlanta saves a Gmail draft and never sends email. Each task then shows an envel
 and its history has an entry with the recipients and the subject. Saving again for the same tasks
 updates the same draft. This needs the `gmail.compose` permission, the same as **Follow-up email**.
 
-**Focus** in My Work keeps up to three tasks selected on this Mac. The picker
+The tools of My Work open on request (2026-12-17): **Filters** has the source, state, project, owner and order, and an
+active filter stays in view as a chip that removes it. **Select** shows the tools that change several tasks.
+
+**Focus** in My Work keeps up to three tasks selected on this Mac. **Focus 0/3** opens the picker. The picker
 suggests overdue tasks and tasks due within seven days. Open any entry to see
 the task card or remove it from Focus.
 

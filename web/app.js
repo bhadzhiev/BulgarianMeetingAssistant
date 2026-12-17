@@ -3334,7 +3334,13 @@ function renderProjectSettings() {
    save.onclick=()=>perform(async()=>{state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'goal',value:area.value})).projects;lastProjects='';syncProjects();renderProjectSettings();toast('Goal of "'+project.name+'" saved');});
    const buttons=el('div','action-group');buttons.append(save,cancel);block.replaceChildren(area,buttons);area.focus();};
   block.append(text,edit);return block;};
- for(const project of projectList()) { const box=el('div','project-entry'); box.append(row('projects',project),goalBlock(project),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
+ // Other names (2026-12-17): what people say instead of the name. Code uses them to suggest the project of a daily topic.
+ const namesBlock=project=>{const block=el('div','project-goal'),names=project.other_names||[],edit=btn('quiet','Edit other names');
+  edit.onclick=()=>{const input=el('input');input.value=names.join(', ');input.maxLength=1600;input.placeholder='For example short names, separated by commas';input.setAttribute('aria-label','Other names of '+project.name);
+   const save=btn('primary small-action','Save',()=>perform(async()=>{state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'names',value:input.value.split(',').map(n=>n.trim()).filter(Boolean)})).projects;lastProjects='';syncProjects();renderProjectSettings();toast('Other names of "'+project.name+'" saved');}));
+   const buttons=el('div','action-group');buttons.append(save,btn('secondary small-action','Cancel',()=>renderProjectSettings()));block.replaceChildren(input,buttons);input.focus();};
+  block.append(el('p','hint project-goal-text',names.length?'Also called: '+names.join(', '):'No other names. Add what people say in a daily, so Atlanta can suggest this project.'),edit);return block;};
+ for(const project of projectList()) { const box=el('div','project-entry'); box.append(row('projects',project),goalBlock(project),namesBlock(project),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
  if(teamSeries().length){const box=el('div','project-entry team-series');box.append(el('strong','','Team series'),el('p','hint','Recurring meetings of people who work in several projects.'),...teamSeries().map(series=>row('series',series)));list.append(box);}
 }
 function sourceListen(source){return source?.meeting_id&&source.timestamp?listenButton(source.meeting_id,source.start??stampSeconds(source.timestamp),{label:'',until:source.end,className:'chip-listen'}):'';}
@@ -3403,12 +3409,13 @@ function earlierDailies(seriesId,rows){
   label.append(box,el('span','',' '+withDate(row.title,row.date)+(row.project?' · '+row.project:'')));line.append(label);list.append(line);}
  sync();card.append(el('summary','',AtlantaUX.count(rows.length,'earlier daily','earlier dailies')+' without a series'),el('p','hint','Choose the dailies of this team. They keep their project, notes and tasks.'),list,add);return card;
 }
+function dailyMomentLink(meetingId,stamp){const open=btn('quiet small-action',stamp,()=>perform(async()=>{await openMeeting(meetingId);if(detail.transcript.length)showMoment(stamp);}));open.title='Open this moment';return open;}
 // The round of a team daily: for each person, what they said last time and the tasks that need a word. Facts by code.
 function dailyRound(daily,pinButton){
  const {people,nobody,said_at:last}=daily.round,cards=[],quiet=[];
- const said=(row,owner)=>{const line=el('li','daily-row'),main=el('div'),actions=el('div','action-group'),facts=[row.topic,row.due_date&&'Due '+date(row.due_date),!owner&&row.name].filter(Boolean).join(' · ');
+ const said=(row,owner)=>{const line=el('li','daily-row'),main=el('div'),actions=el('div','action-group'),facts=[row.topic,row.project,row.due_date&&'Due '+date(row.due_date),!owner&&row.name].filter(Boolean).join(' · ');
   main.append(statusBadge({tone:row.kind==='Blocked'?'warn':'muted',label:row.kind}),el('span','',' '+row.text));if(facts)main.append(el('p','hint',facts));
-  if(row.source.timestamp)actions.append(btn('quiet small-action',row.source.timestamp,()=>perform(async()=>{await openMeeting(row.source.meeting_id);if(detail.transcript.length)showMoment(row.source.timestamp);})));
+  if(row.source.timestamp)actions.append(dailyMomentLink(row.source.meeting_id,row.source.timestamp));
   actions.append(pinButton(row.text,null));line.append(main,actions);return line;};
  const task=(row,owner)=>{const line=el('li','daily-row'),main=el('div'),actions=el('div','action-group');
   main.append(el('span','',row.text),el('p','hint',[row.reasons.join(' · '),row.projects.join(', '),row.due_date&&'Due '+date(row.due_date),!owner&&row.name].filter(Boolean).join(' · ')));
@@ -3476,6 +3483,32 @@ function renderDailyBefore(data){
   group.append(list);box.append(group);
  }
 }
+let dailyView='person';
+// The topics of a daily by project. The person chooses; code suggests with a reason, and nothing is saved before a click.
+function dailyByProject(units,labels,busy,save){
+ const box=el('div','daily-projects'),projects=projectList(),name=id=>id?projects.find(p=>p.id===id)?.name||'Unknown project':'No project';
+ const open=units.filter(unit=>!unit.chosen),offered=open.filter(unit=>unit.suggestion&&!unit.suggestion.weak);
+ const card=unit=>{
+  const row=el('article','daily-topic'),head=el('div','card-heading'),pick=el('select'),title=unit.topic||unit.lines[0].text;
+  pick.setAttribute('aria-label','Project of '+title);pick.append(option('Choose a project…','__open__'),option('No project',''),...projects.filter(p=>!p.archived||p.id===unit.project_id).map(p=>option(p.name,p.id)));
+  pick.value=unit.chosen?unit.project_id||'':'__open__';pick.disabled=busy;
+  pick.onchange=()=>perform(()=>save([pick.value==='__open__'?{id:unit.id,clear:true}:{id:unit.id,project_id:pick.value||null}]));
+  head.append(el('strong','',unit.topic||labels[unit.lines[0].field]||'Line'),pick);row.append(head);
+  if(unit.kept==='moment')row.append(el('p','hint','The notes changed the name of this topic. Your choice came with its moment in the recording.'));
+  if(!unit.chosen&&unit.suggestion){const use=actionBtn('secondary small-action','Use '+name(unit.suggestion.project_id),()=>save([{id:unit.id,project_id:unit.suggestion.project_id}])),line=el('div','action-group');use.disabled=busy;line.append(use,el('span','hint',unit.suggestion.reason+(unit.suggestion.date?' · '+date(unit.suggestion.date):'')));row.append(line);}
+  const list=el('ul','daily-rows');
+  for(const item of unit.lines){const line=el('li','daily-row');line.append(el('span','',[item.person,unit.topic&&labels[item.field]].filter(Boolean).join(' · ')+(item.person||unit.topic?': ':'')+item.text));if(item.timestamp){const at=btn('quiet small-action',item.timestamp,()=>showMoment(item.timestamp));at.title='Open this moment';line.append(at);}list.append(line);}
+  row.append(list);return row;
+ };
+ const section=(title,rows,parent=box)=>{if(!rows.length)return;const part=el('section','note-section');part.append(el('h3','',title+' · '+rows.length),...rows.map(card));parent.append(part);};
+ box.append(el('p','hint','Choose the project of a topic once. Its lines then show in the timeline of the project, and Atlanta suggests the project at the next daily. No AI reads them, and no task changes.'));
+ if(offered.length>1){const all=actionBtn('primary small-action','Use all '+offered.length+' suggestions',()=>save(offered.map(unit=>({id:unit.id,project_id:unit.suggestion.project_id}))));all.disabled=busy;box.append(all);}
+ section('Not chosen yet',open.filter(unit=>unit.topic));
+ const loose=open.filter(unit=>!unit.topic);if(loose.length){const more=el('details','daily-loose');more.append(el('summary','','Lines without a topic · '+loose.length),...loose.map(card));box.append(more);}
+ for(const id of [...new Set(units.filter(unit=>unit.project_id).map(unit=>unit.project_id))].sort((a,b)=>name(a).localeCompare(name(b))))section(name(id),units.filter(unit=>unit.project_id===id));
+ section('No project',units.filter(unit=>unit.chosen&&!unit.project_id));
+ return box;
+}
 function renderDailyAfter(meeting,busy){
  const box=$('daily-panel'),daily=meeting.daily_review;box.replaceChildren();
  if(!daily)return;
@@ -3506,9 +3539,15 @@ function renderDailyAfter(meeting,busy){
  const reviewed=daily.rows.filter(row=>row.state!=='pending');
  if(!pending.length&&!(daily.context||[]).length)box.append(el('p','hint',reviewed.length?'All daily suggestions reviewed.':'There are no changes to review in the saved notes.'));
  const labels={decisions:'Decision',tasks:'Commitment',updates:'Update',blockers:'Blocker',needs_decision:'Decision needed',open_questions:'Open question',today:'Plan',coordination:'Coordination'};
+ // By project (2026-12-17): the same lines by the project of their topic. The review actions stay in By person.
+ const units=daily.projects||[],projectOf=new Map(units.flatMap(unit=>unit.project_id?unit.lines.map(line=>[line.key,projectList().find(p=>p.id===unit.project_id)]):[]));
+ if(units.length){
+  const picker=el('div','segmented');segmentedChoice(picker,[['person','By person'],['project','By project']],dailyView,value=>{dailyView=value;renderDailyAfter(meeting,busy);});box.append(picker);
+  if(dailyView==='project'){box.append(dailyByProject(units,labels,busy,async choices=>{await api('/api/daily/'+meeting.id+'/projects',{revision:daily.revision,choices});await reload();}));return;}
+ }
  const draw=row=>{
-  const card=el('article','daily-review-row'),actions=el('div','action-group');
-  card.append(el('strong','',[row.topic,labels[row.field]].filter(Boolean).join(' · ')),el('p','',row.text));
+  const card=el('article','daily-review-row'),actions=el('div','action-group'),project=projectOf.get(row.key);
+  card.append(el('strong','',[row.topic,labels[row.field],project?.name].filter(Boolean).join(' · ')),el('p','',row.text));
   if(row.details)card.append(el('p','hint',row.details));
   if(row.owner||row.due_date)card.append(el('p','hint',[row.owner,row.due_date&&date(row.due_date)].filter(Boolean).join(' · ')));
   if(row.timestamp)card.append(sourceBlock(row.timestamp));
@@ -3519,7 +3558,7 @@ function renderDailyAfter(meeting,busy){
    if(row.task_id)actions.append(actionBtn('quiet small-action','Open task',()=>openTaskPanel(row.task_id)));
    if(['confirmed','skipped'].includes(row.state)&&row.field!=='decisions')actions.append(actionBtn('quiet small-action','Review again',()=>review(row,'reopen')));
   }else{
-   if(row.field==='tasks')actions.append(actionBtn('secondary small-action','Create task…',()=>openManualTask(meeting.id,{text:row.text,details:row.details||'',owner:row.owner||'',due:row.due_date||'',mention:row.index,minutesRevision:meeting.minutes_revision})));
+   if(row.field==='tasks')actions.append(actionBtn('secondary small-action','Create task…',()=>openManualTask(meeting.id,{text:row.text,details:row.details||'',owner:row.owner||'',due:row.due_date||'',mention:row.index,minutesRevision:meeting.minutes_revision,projectId:project?.id||null})));
    if(row.field!=='tasks')actions.append(actionBtn('secondary small-action',row.field==='decisions'?'Confirm decision':'Mark reviewed',()=>review(row,'confirm')));
    actions.append(actionBtn('quiet small-action','Skip',()=>review(row,'skip')));
    if(row.field!=='decisions'&&row.quote&&daily.tasks.length===0)card.append(el('p','hint','There are no open tasks to update.'));
@@ -4216,11 +4255,21 @@ function renderTimeline(box,data){
   const when=new Date(event.at),label=date(event.at);
   if(label!==day){day=label;box.append(el('h3','timeline-day',label));}
   const row=el('article','timeline-event'),kind=event.kind==='code'?'code':event.kind;
+  if(event.kind==='daily'){row.append(el('span','timeline-time',when.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})),dailyMoments(event));box.append(row);continue;}
   row.append(el('span','timeline-time',when.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})),traceStep(eventNode(event,kind)));
   if(event.event)row.append(el('span','hint',TIMELINE_EVENTS[event.event]||event.event.replace(/_/g,' ')));
   box.append(row);
  }
  if(!(timeline.events||[]).length)box.append(emptyNote('No events yet.'));
+}
+// What a daily said about this project (2026-12-17): only the topics that the person put in it, each line with its moment.
+function dailyMoments(event){
+ const box=el('div','timeline-daily'),list=el('ul','daily-rows');box.append(el('strong','',event.text),el('p','hint','Daily stand-up · '+event.meeting_title));
+ for(const line of event.lines){const row=el('li','daily-row'),actions=el('div','action-group');row.append(el('span','',(line.person?line.person+' · ':'')+line.text));
+  if(line.timestamp)actions.append(dailyMomentLink(event.meeting_id,line.timestamp));
+  if(line.task_id)actions.append(actionBtn('quiet small-action','Open task',()=>openTaskPanel(line.task_id)));
+  row.append(actions);list.append(row);}
+ box.append(list);return box;
 }
 const TIMELINE_EVENTS={confirmed:'Owner confirmed',created:'Created',discussed:'Discussed',duplicate:'Mentioned again',changed:'Changed',removed:'Removed from a meeting',merged:'Merged',superseded:'Replaced',detached:'Waits for new notes',projects_changed:'Projects changed',source_linked:'Source linked',answered:'Answered',reopened:'Reopened'};
 function eventNode(event,kind){
@@ -4368,6 +4417,13 @@ function projectStage(project,items){
    if(!(await ask(text,{ok:verb+' project',cancel:'Not now'}))){stage.value=project.lifecycle||'active';return;}}
   state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'lifecycle',value})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project stage: '+label);});
  box.append(fieldLabel('Stage',stage));if(project.lifecycle_at&&project.lifecycle)box.append(el('span','hint',PROJECT_STAGE[project.lifecycle][1]+' since '+date(project.lifecycle_at+'T12:00:00')));
+ // A completed project with later work (2026-12-17): Atlanta offers Active; the stage stays the person's choice.
+ if(project.new_work?.length){
+  const note=el('div','notice project-new-work'),list=el('ul','daily-rows'),actions=el('div','action-group'),change=async(body,text)=>{state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,...body})).projects;lastProjects='';syncProjects();await loadWorkspace();toast(text);};
+  for(const task of project.new_work.slice(0,5)){const line=el('li','daily-row');line.append(el('span','',task.reason+' · '+task.text),actionBtn('quiet small-action','Open task',()=>openTaskPanel(task.id)));list.append(line);}
+  actions.append(actionBtn('primary small-action','Make project active',()=>change({action:'lifecycle',value:'active'},'Project stage: Active')),actionBtn('secondary small-action','Keep Completed',()=>change({action:'lifecycle_keep'},'The project stays Completed')));
+  note.append(el('strong','',AtlantaUX.count(project.new_work.length,'open task')+' since you completed this project'),list,actions);box.append(note);
+ }
  return box;
 }
 // Project setup (2026-12-16): a project grows its plan step by step, beside the work it already has. Code finds the
@@ -4442,7 +4498,7 @@ function renderWorkspace(){
   const toggle=btn('secondary small-action',showArchivedProjects?'Show active projects':'Show archived projects');
   toggle.onclick=()=>{showArchivedProjects=!showArchivedProjects;renderWorkspace();};cards.append(toggle);
  }
- for(const project of data.projects.filter(p=>!!p.archived===showArchivedProjects)){const b=el('button','project-card'+(data.project_id===project.id?' selected':''));const head=el('div','project-card-head');head.append(projectDot(project),el('strong','',project.name));if(stageBadge(project))head.append(stageBadge(project));const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));if(project.color){b.classList.add('has-project-line');b.style.setProperty('--project-color',project.color);}b.append(head,el('span','hint',counts.join(' · ')||'No meetings or work yet'));
+ for(const project of data.projects.filter(p=>!!p.archived===showArchivedProjects)){const b=el('button','project-card'+(data.project_id===project.id?' selected':''));const head=el('div','project-card-head');head.append(projectDot(project),el('strong','',project.name));if(stageBadge(project))head.append(stageBadge(project));if(project.new_work?.length)head.append(statusBadge({tone:'warn',label:'New work'}));const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));if(project.color){b.classList.add('has-project-line');b.style.setProperty('--project-color',project.color);}b.append(head,el('span','hint',counts.join(' · ')||'No meetings or work yet'));
   const health=PROJECT_HEALTH[project.health?.state];if(health&&project.health.state!=='no_plan')head.append(statusBadge({tone:health[0],label:health[1]}));
   const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,plan=[owner&&'Owner '+owner,project.start_date&&'Start '+date(project.start_date),project.target_date&&'Target '+date(project.target_date)].filter(Boolean);if(plan.length)b.append(el('span','hint project-card-plan',plan.join(' · ')));b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value=project.id;await loadWorkspace();});cards.append(b);}
  const activeSection=['task','decision','question'].includes(workspaceSection)?'work':workspaceSection;
@@ -5510,7 +5566,7 @@ function renderChannelProfile(profile){
 // One task dialog, wherever the task starts — My Work, a meeting, a notes line, an unanswered question,
 // Gmail, Chat, GitHub or a report (2026-11-14): same fields, same AI actions, same Create task.
 // With a source the dialog also shows the evidence and can link it to an existing task instead of creating one.
-async function openManualTask(meetingId=null,{text:startText='',details:startDetails='',owner:startOwner='',due:startDue='',mention=null,expected:startExpected='',onCreated=null,question=null,evidence=null,questionSource=null,decisionSource=null,minutesRevision=null,source=null,sourcePreview=null}={}){
+async function openManualTask(meetingId=null,{text:startText='',details:startDetails='',owner:startOwner='',due:startDue='',mention=null,expected:startExpected='',onCreated=null,question=null,evidence=null,questionSource=null,decisionSource=null,minutesRevision=null,source=null,sourcePreview=null,projectId=null}={}){
  if(taskEvidenceTarget){taskEvidenceTarget=null;renderTaskEvidenceContext();}
  if(!(await leaveEdits()))return null;
  meetingId=meetingId||((state.meetings||[]).some(m=>m.id===question?.origin?.meeting_id)?question.origin.meeting_id:null);
@@ -5534,7 +5590,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  if(mention!==null&&minutesRevision===null)minutesRevision=detail.minutes_revision;
  if(mention!==null||questionSource!==null||decisionSource!==null||question?.origin)meeting.disabled=true;
  const project=el('select');project.setAttribute('aria-label','Project');
- const initial=source?(Object.hasOwn(source,'capture_project_id')?source.capture_project_id:contextProject()):((state.meetings||[]).find(m=>m.id===meetingId)?.project_id||(view==='projects'?contextProject():($('work-project').value!=='__none__'?$('work-project').value:'')));
+ const initial=projectId?projectId:source?(Object.hasOwn(source,'capture_project_id')?source.capture_project_id:contextProject()):((state.meetings||[]).find(m=>m.id===meetingId)?.project_id||(view==='projects'?contextProject():($('work-project').value!=='__none__'?$('work-project').value:'')));
  fillProjects(project,initial||'','No project',[],{activeOnly:true});
  // A task links to one milestone of its project (2026-12-14), here as in Edit task: the list follows the project.
  const milestone=el('select');milestone.setAttribute('aria-label','Milestone');

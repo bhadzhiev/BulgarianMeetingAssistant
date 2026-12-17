@@ -283,7 +283,7 @@ def after(service, meeting, directory):
         return None
     series = service.projects.get('series', meeting.get('series_id')) or {}
     result = dict(series_id=series.get('id'), project_id=meeting.get('project_id'),
-                  topics=prior_topics(series, meeting), agenda_revision=digest(agenda(series)), rows=[], context=[], tasks=[])
+                  topics=prior_topics(series, meeting), agenda_revision=digest(agenda(series)), rows=[], context=[], tasks=[], projects=[])
     if not meeting['minutes']:
         return dict(result, status='waiting')
     if meeting.get('notes_need_refresh') or meeting.get('minutes_proposal'):
@@ -328,7 +328,8 @@ def after(service, meeting, directory):
                 rows.append(dict(key=key, field='updates', text=help['text'], task_id=help.get('task_id'), help=help,
                                  state='changed', timestamp=None, source_changed=True))
         context = review_rows(meeting['minutes'], meeting['transcript'], ('today', 'coordination'))
-        return dict(result, status='ready', revision=service._notes_revision(directory), rows=rows, context=context,
+        from .daily_projects import view
+        return dict(result, status='ready', revision=service._notes_revision(directory), rows=rows, context=context, projects=view(service, meeting, directory),
                     tasks=sorted(tasks, key=lambda item: (not item['same_project'], item['text'].casefold())))
 
 

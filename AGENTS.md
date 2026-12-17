@@ -17,7 +17,7 @@ backend into `/Applications/Atlanta.app`.
 ```sh
 .venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 166 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 167 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -47,7 +47,7 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 
 - `app/` — backend package. Entry: `desktop_app.py` (server + browser UI). Key modules:
   `service.py` (HTTP API surface, item_list, task matching orchestration), `items.py`
-  (Registry: tasks/decisions/questions, text-similarity candidate matching), `milestones.py` (project milestones and the project schedule: the state and its reasons by code), `project_health.py` (project risks and the health by code), `daily_people.py` (Before the daily of a team series, person by person; a 1:1 agreement never appears there), `project_overview.py` (what a project needs now: the next milestone, attention and the last 7 days), `work_changes.py` (task changes read from histories, shared by the weekly review and the project overview), `workload.py` (the open tasks of each team member, counted by code), `weekly_review.py` (the facts of a week by code and the person's priorities), `notes_evaluation.py` (code-only signals on saved notes against their transcript, run by `scripts/evaluate_notes.py`; see `docs/notes-evaluation.md`), `increments.py` (team increments:
+  (Registry: tasks/decisions/questions, text-similarity candidate matching), `milestones.py` (project milestones and the project schedule: the state and its reasons by code), `project_health.py` (project risks and the health by code), `daily_people.py` (Before the daily of a team series, person by person; a 1:1 agreement never appears there), `daily_projects.py` (the project of each daily topic: the person chooses, code suggests), `project_overview.py` (what a project needs now: the next milestone, attention and the last 7 days), `work_changes.py` (task changes read from histories, shared by the weekly review and the project overview), `workload.py` (the open tasks of each team member, counted by code), `weekly_review.py` (the facts of a week by code and the person's priorities), `notes_evaluation.py` (code-only signals on saved notes against their transcript, run by `scripts/evaluate_notes.py`; see `docs/notes-evaluation.md`), `increments.py` (team increments:
   the work of each daily read from its transcript, grouped across dailies), `increment_report.py` (the report of an
   increment to the team: problem signals by code, one AI draft that cites them, the person's edit), `work_graph.py`
   (source-backed proposals: accept/link/dismiss/snooze, meeting matches, supersede),
@@ -103,6 +103,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Items keep stable IDs across edits; histories and evidence quotes are append-only.
 - A series belongs to one project or to the team (`project_id` is null, 2026-12-16). A meeting in a team series keeps its own
   project, because tasks without a project take the project of their meeting.
+- The project of a daily topic is the person's choice (`daily-projects.json` of the meeting, 2026-12-17). It keeps the moments of the topic,
+  because new notes often rename a topic. A suggestion is never saved by itself, and a choice changes no task and no meeting.
 - Daily stand-ups group saved notes by participant for the review and use a series agenda (up to three topics). Only
   an explicit review applies a source-backed update to a selected open task across projects. Team's Needs me view
   reads daily reviews, open agreements and due task checks without sending new AI requests.

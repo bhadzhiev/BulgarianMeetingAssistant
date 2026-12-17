@@ -261,6 +261,9 @@ class Conversations:
             event=dict(id=row['id'],kind=row['kind'],at=row['date'],text=row['title'],attachment_id=row['id'],captured_at=row['created'])
             if row['kind']=='excerpt':event.update(meeting_id=row['locator']['meeting_id'],start=row['locator']['start'],end=row['locator']['end'])
             events.append(event)
+        if project and project!='__none__':
+            from .daily_projects import moments
+            events.extend(dict(event,at=iso(event['at'])) for event in moments(self.service,project))
         by_id={i['id']:i for i in items}
         for item in items:
             for n,event in enumerate(item.get('history',[])):

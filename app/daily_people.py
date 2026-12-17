@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from . import items, meeting_types
 from .daily import eligible, receipt_states, review_rows
+from .daily_projects import assigned
 from .live import read_json
 
 # The order of one person: what stops them, what they agreed to do, what they planned for that day.
@@ -66,7 +67,7 @@ def build(service, meetings, registry):
         directory = service.library.directory(last['id'])
         with service.items.lock:
             rows = review_rows(service._minutes(last['id']), read_json(directory / 'transcript.json', []), tuple(field for field, _ in SAID))
-            states = receipt_states(service, directory, last['id'])
+            states, chosen = receipt_states(service, directory, last['id']), assigned(service, last['id'])
             for row in rows:
                 state = states.get(row['key'], {})
                 task_id = state.get('task_id') if state.get('state') == 'applied' else None
@@ -83,7 +84,7 @@ def build(service, meetings, registry):
                 # The notes may repeat an agreed task as the plan of the day: one line is enough.
                 if row['field'] == 'today' and any(other['kind'] == 'Agreed' and items.similarity(row['text'], other['text']) >= items.MATCH for other in said):
                     continue
-                said.append(dict(kind=dict(SAID)[row['field']], text=row['text'], topic=row['topic'], due_date=row['due_date'], name=row['person'],
+                said.append(dict(kind=dict(SAID)[row['field']], text=row['text'], topic=row['topic'], project=(projects.get(chosen.get(row['key'])) or {}).get('name'), due_date=row['due_date'], name=row['person'],
                                  source=dict(meeting_id=last['id'], meeting_title=last['title'], meeting_date=_when(last), timestamp=row['timestamp'])))
     for task in registry:
         if not eligible(task) or (task.get('snoozed_until') or '') > today or _paused(task, projects, today):

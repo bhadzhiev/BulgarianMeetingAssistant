@@ -7,7 +7,7 @@ const all=n=>typeof n==='string'?n:[n.text,...n.children.map(all)].join('|');
 const pins=[];
 const c=vm.createContext({el:node,btn:(cls,text)=>node('button',cls,text),actionBtn:(cls,text)=>node('button',cls,text),statusBadge:({label})=>node('span','',label),avatar:name=>node('span','avatar','@'+name),
  document:{createTextNode:t=>t},date:d=>d.slice(0,10),perform(){},openTaskPanel(){},openMeeting(){},attentionLine:row=>node('div','',row.text)});
-vm.runInContext(slice('function dailyRound(','function renderDailyBefore('),c);
+vm.runInContext(slice('function dailyMomentLink(','function renderDailyBefore('),c);
 const source={meeting_id:'m',timestamp:'00:01:00'},empty={said:[],tasks:[]};
 const cards=c.dailyRound({promises:[{text:'Bring the key'}],round:{said_at:{date:'2026-12-10T09:00'},nobody:{name:null,said:[{kind:'Blocked',text:'Gate',name:'Someone',source}],tasks:[]},people:[
  {name:'Boris',...empty},{name:'Vera',said:[{kind:'Agreed',text:'Pump',topic:'Water',name:'Vera',source}],tasks:[{item_id:'t',text:'Fence',reasons:['Past due'],projects:['Garden'],due_date:'2026-12-01',name:'Vera'}]}]}},(text,id)=>{pins.push([text,id]);return node('button','','pin');});

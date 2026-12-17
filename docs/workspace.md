@@ -259,8 +259,11 @@ later agenda.
 
 **After the daily → By project** (2026-12-17) shows the same lines by topic. Choose the project of a topic,
 or **No project** for work outside projects. Atlanta suggests a project from the linked task, your choice at an
-earlier daily, or a project name in the notes; **Use** saves it. A name inside a
-line is a weak sign: **Use all** leaves it out. Nothing is saved before you click, no AI reads
+earlier daily of the same series, or a project name in the notes; **Use** saves it. A name inside a
+line is a weak sign: **Use all** leaves it out. A choice from a later daily or from outside the series says so, with
+its date. **Other project…** on a line gives that line its own project; the other lines follow the topic. A line
+without a topic gets a suggestion from the topic that you chose within 30 seconds of it. Read these lines under
+**Lines without a topic**, then take them one by one or together. Nothing is saved before you click, no AI reads
 the lines, and no task changes. When new notes rename a topic, your choice stays with its moments in the
 recording. A project can have **other names** in **Settings → Workspace → Projects**: what people say in a
 daily. A name that fits two projects gives no suggestion. **Project → Timeline → Activity** shows the topics

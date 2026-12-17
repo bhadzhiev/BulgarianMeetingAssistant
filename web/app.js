@@ -3496,30 +3496,47 @@ function renderDailyBefore(data){
   group.append(list);box.append(group);
  }
 }
-let dailyView='person';
+let dailyView='person',dailyLooseOpen=false;
 // The topics of a daily by project. The person chooses; code suggests with a reason, and nothing is saved before a click.
 function dailyByProject(units,labels,busy,save){
  const box=el('div','daily-projects'),projects=projectList(),name=id=>id?projects.find(p=>p.id===id)?.name||'Unknown project':'No project';
  const open=units.filter(unit=>!unit.chosen),offered=open.filter(unit=>unit.suggestion&&!unit.suggestion.weak);
+ // A line with its own project leaves the card of its topic and stands under that project.
+ const apart=(unit,line)=>!!unit.topic&&line.own&&(!unit.chosen||line.project_id!==unit.project_id);
+ const choicesFor=id=>projects.filter(p=>!p.archived||p.id===id).map(p=>option(p.name,p.id));
+ const lineRow=(unit,item,extra)=>{const line=el('li','daily-row'),actions=el('div','action-group');line.append(el('span','',[item.person,unit.topic&&labels[item.field]].filter(Boolean).join(' · ')+(item.person||unit.topic?': ':'')+item.text));
+  if(item.timestamp){const at=btn('quiet small-action',item.timestamp,()=>showMoment(item.timestamp));at.title='Open this moment';actions.append(at);}if(extra)actions.append(extra);line.append(actions);return line;};
+ const ownPick=(unit,item)=>{const pick=el('select');pick.setAttribute('aria-label','Project of the line '+item.text);pick.append(option('Same as the topic','__open__'),option('No project',''),...choicesFor(item.project_id));pick.value=item.own?item.project_id||'':'__open__';pick.disabled=busy;
+  pick.onchange=()=>perform(()=>save([pick.value==='__open__'?{id:item.id,clear:true}:{id:item.id,project_id:pick.value||null}]));return pick;};
  const card=unit=>{
+  const lines=unit.lines.filter(line=>!apart(unit,line));
   const row=el('article','daily-topic'),head=el('div','card-heading'),pick=el('select'),title=unit.topic||unit.lines[0].text;
-  pick.setAttribute('aria-label','Project of '+title);pick.append(option('Choose a project…','__open__'),option('No project',''),...projects.filter(p=>!p.archived||p.id===unit.project_id).map(p=>option(p.name,p.id)));
+  pick.setAttribute('aria-label','Project of '+title);pick.append(option('Choose a project…','__open__'),option('No project',''),...choicesFor(unit.project_id));
   pick.value=unit.chosen?unit.project_id||'':'__open__';pick.disabled=busy;
   pick.onchange=()=>perform(()=>save([pick.value==='__open__'?{id:unit.id,clear:true}:{id:unit.id,project_id:pick.value||null}]));
   head.append(el('strong','',unit.topic||labels[unit.lines[0].field]||'Line'),pick);row.append(head);
   if(unit.kept==='moment')row.append(el('p','hint','The notes changed the name of this topic. Your choice came with its moment in the recording.'));
   if(!unit.chosen&&unit.suggestion){const use=actionBtn('secondary small-action','Use '+name(unit.suggestion.project_id),()=>save([{id:unit.id,project_id:unit.suggestion.project_id}])),line=el('div','action-group');use.disabled=busy;line.append(use,el('span','hint',unit.suggestion.reason+(unit.suggestion.date?' · '+date(unit.suggestion.date):'')));row.append(line);}
   const list=el('ul','daily-rows');
-  for(const item of unit.lines){const line=el('li','daily-row');line.append(el('span','',[item.person,unit.topic&&labels[item.field]].filter(Boolean).join(' · ')+(item.person||unit.topic?': ':'')+item.text));if(item.timestamp){const at=btn('quiet small-action',item.timestamp,()=>showMoment(item.timestamp));at.title='Open this moment';line.append(at);}list.append(line);}
+  for(const item of lines){
+   // One topic can hold several jobs: a line can go to another project, and the others stay.
+   const other=unit.topic&&unit.lines.length>1?btn('quiet small-action','Other project…'):null;if(other){other.disabled=busy;other.onclick=()=>{const pick=ownPick(unit,item);other.replaceWith(pick);pick.focus();};}
+   list.append(lineRow(unit,item,other));}
   row.append(list);return row;
  };
- const section=(title,rows,parent=box)=>{if(!rows.length)return;const part=el('section','note-section');part.append(el('h3','',title+' · '+rows.length),...rows.map(card));parent.append(part);};
+ const lineCard=({unit,line})=>{const row=el('article','daily-topic'),list=el('ul','daily-rows');row.append(el('strong','',unit.topic),el('p','hint','One line of this topic has its own project.'));list.append(lineRow(unit,line,ownPick(unit,line)));row.append(list);return row;};
+ const alone=units.flatMap(unit=>unit.lines.filter(line=>apart(unit,line)).map(line=>({unit,line}))),whole=unit=>unit.lines.some(line=>!apart(unit,line));
+ const section=(title,rows,lines=[])=>{if(!rows.length&&!lines.length)return;const part=el('section','note-section');part.append(el('h3','',title+' · '+(rows.length+lines.length)),...rows.map(card),...lines.map(lineCard));box.append(part);};
  box.append(el('p','hint','Choose the project of a topic once. Its lines then show in the timeline of the project, and Atlanta suggests the project at the next daily. No AI reads them, and no task changes.'));
  if(offered.length>1){const all=actionBtn('primary small-action','Use all '+offered.length+' suggestions',()=>save(offered.map(unit=>({id:unit.id,project_id:unit.suggestion.project_id}))));all.disabled=busy;box.append(all);}
- section('Not chosen yet',open.filter(unit=>unit.topic));
- const loose=open.filter(unit=>!unit.topic);if(loose.length){const more=el('details','daily-loose');more.append(el('summary','','Lines without a topic · '+loose.length),...loose.map(card));box.append(more);}
- for(const id of [...new Set(units.filter(unit=>unit.project_id).map(unit=>unit.project_id))].sort((a,b)=>name(a).localeCompare(name(b))))section(name(id),units.filter(unit=>unit.project_id===id));
- section('No project',units.filter(unit=>unit.chosen&&!unit.project_id));
+ section('Not chosen yet',open.filter(unit=>unit.topic&&whole(unit)));
+ const loose=open.filter(unit=>!unit.topic);if(loose.length){const more=el('details','daily-loose');more.open=dailyLooseOpen;more.ontoggle=()=>{dailyLooseOpen=more.open;};const ready=loose.filter(unit=>unit.suggestion);more.append(el('summary','','Lines without a topic · '+loose.length+(ready.length?' · '+ready.length+' with a suggestion':'')));
+  // Most of these come from the nearest topic, so the person reads them here and can take them together.
+  if(ready.length>1){const all=actionBtn('secondary small-action','Use the '+ready.length+' suggestions below',()=>save(ready.map(unit=>({id:unit.id,project_id:unit.suggestion.project_id}))));all.disabled=busy;more.append(all);}
+  more.append(...loose.map(card));box.append(more);}
+ const under=(id,list)=>list.filter(unit=>unit.chosen&&(unit.project_id||null)===id&&whole(unit)),linesOf=id=>alone.filter(({line})=>(line.project_id||null)===id);
+ for(const id of [...new Set([...units.map(unit=>unit.project_id),...alone.map(({line})=>line.project_id)].filter(Boolean))].sort((a,b)=>name(a).localeCompare(name(b))))section(name(id),under(id,units),linesOf(id));
+ section('No project',under(null,units),linesOf(null));
  return box;
 }
 function renderDailyAfter(meeting,busy){
@@ -3553,7 +3570,7 @@ function renderDailyAfter(meeting,busy){
  if(!pending.length&&!(daily.context||[]).length)box.append(el('p','hint',reviewed.length?'All daily suggestions reviewed.':'There are no changes to review in the saved notes.'));
  const labels={decisions:'Decision',tasks:'Commitment',updates:'Update',blockers:'Blocker',needs_decision:'Decision needed',open_questions:'Open question',today:'Plan',coordination:'Coordination'};
  // By project (2026-12-17): the same lines by the project of their topic. The review actions stay in By person.
- const units=daily.projects||[],projectOf=new Map(units.flatMap(unit=>unit.project_id?unit.lines.map(line=>[line.key,projectList().find(p=>p.id===unit.project_id)]):[]));
+ const units=daily.projects||[],projectOf=new Map(units.flatMap(unit=>unit.lines.filter(line=>line.project_id).map(line=>[line.key,projectList().find(p=>p.id===line.project_id)])));
  if(units.length){
   const picker=el('div','segmented');segmentedChoice(picker,[['person','By person'],['project','By project']],dailyView,value=>{dailyView=value;renderDailyAfter(meeting,busy);});box.append(picker);
   if(dailyView==='project'){box.append(dailyByProject(units,labels,busy,async choices=>{await api('/api/daily/'+meeting.id+'/projects',{revision:daily.revision,choices});await reload();}));return;}

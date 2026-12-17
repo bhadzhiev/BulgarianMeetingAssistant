@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from app import daily_projects as dp
+from app import daily, daily_projects as dp
 from app.service import MeetingService
 from app.storage import atomic_json
 from app.work_items import WorkItemConflict
@@ -28,7 +28,7 @@ class DailyProjectsTests(unittest.TestCase):
         s = self.service
         key = s.library.create('Round ' + day, 'in_person', {})['id']
         s.library.update(key, status='ready', started_at=day + 'T09:00:00+00:00', meeting_type='daily')
-        atomic_json(s.library.directory(key) / 'transcript.json', [dict(start=n * 60, end=n * 60 + 50, speaker='Vera', text=f'Words {n}') for n in range(9)])
+        atomic_json(s.library.directory(key) / 'transcript.json', [dict(start=n * 20, end=n * 20 + 18, speaker='Vera', text=f'Words {n}') for n in range(27)])
         self.notes(key, **fields)
         return key
 
@@ -90,11 +90,67 @@ class DailyProjectsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.change_scope('projects', self.garden, 'names', value=[f'n{i}' for i in range(21)])
 
+    def test_an_earlier_choice_of_the_same_series_comes_first_and_the_others_say_what_they_are(self):
+        s = self.service
+        series = daily.create_series(s, dict(name='Round'))['series_id']
+        days = {day: self.meeting('2026-12-' + day, updates=[line('x', '00:01:00', 'Pump')]) for day in ('01', '05', '10', '15', '20')}
+        for day in ('05', '10', '15'):
+            s.library.update(days[day], series_id=series)
+        now = lambda: self.units(days['10'])[0]['Pump']['suggestion']
+        self.choose(days['20'], Pump=self.garden)
+        self.assertEqual((now()['reason'], now()['weak'], now()['date'][:10]), ('Your choice for this topic at a later daily outside this series, so check it', True, '2026-12-20'))
+        self.choose(days['01'], Pump=self.garden)
+        self.assertEqual((now()['reason'], now()['date'][:10]), ('Your choice for this topic at an earlier daily outside this series, so check it', '2026-12-01'))
+        self.choose(days['15'], Pump=self.pond)
+        self.assertEqual((now()['project_id'], now()['reason'], now().get('weak')), (self.pond, 'Your choice for this topic at a later daily', None))
+        self.choose(days['05'], Pump=None)
+        self.assertEqual((now()['project_id'], now()['reason'], now()['date'][:10]), (None, 'Your choice for this topic at an earlier daily', '2026-12-05'))
+
+    def test_one_line_can_have_another_project_than_its_topic(self):
+        s = self.service
+        rows = [line('Dug the bed', '00:01:00', 'Yard'), line('Cleaned the filter of the basin', '00:02:00', 'Yard')]
+        key = self.meeting('2026-12-10', updates=rows)
+        self.choose(key, Yard=self.garden)
+        units, revision = self.units(key)
+        other = units['Yard']['lines'][1]
+        save = lambda **entry: dp.save(s, key, dict(revision=self.units(key)[1], choices=[dict(id=other['id'], **entry)]))
+        save(project_id=self.pond)
+        got = lambda name='Yard': [(r['project_id'], r['own']) for r in self.units(key)[0][name]['lines']]
+        self.assertEqual(got(), [(self.garden, False), (self.pond, True)])
+        self.assertEqual(sorted(dp.assigned(s, key).values()), sorted([self.garden, self.pond]))
+        self.assertEqual([[r['text'] for e in dp.moments(s, p) for r in e['lines']] for p in (self.garden, self.pond)], [['Dug the bed'], ['Cleaned the filter of the basin']])
+        # New notes rename the topic and write the line again: both choices stay, also after another change is saved.
+        self.notes(key, updates=[line('The bed is dug', '00:01:00', 'Outside'), line('The filter of the basin is clean', '00:02:00', 'Outside'), line('Tea', '00:08:00', 'Break')])
+        self.assertEqual(got('Outside'), [(self.garden, False), (self.pond, True)])
+        self.choose(key, Break=None)
+        self.assertEqual(got('Outside'), [(self.garden, False), (self.pond, True)])
+        other = self.units(key)[0]['Outside']['lines'][1]
+        save(clear=True)
+        self.assertEqual(got('Outside'), [(self.garden, False), (self.garden, False)])
+        # A line can also say that it is no project work.
+        save(project_id=None)
+        self.assertEqual(got('Outside'), [(self.garden, False), (None, True)])
+
+    def test_a_line_without_a_topic_gets_the_project_of_the_nearest_chosen_topic(self):
+        decision = lambda text, stamp: dict(text=text, evidence_timestamp=stamp)
+        key = self.meeting('2026-12-10', updates=[line('x', '00:01:00', 'Soil'), line('y', '00:03:00', 'Water'), line('z', '00:03:40', 'Tools')],
+                           decisions=[decision('Near soil', '00:01:20'), decision('Too far', '00:02:00'), decision('Middle', '00:03:20'), decision('Same', '00:01:00')])
+        got = lambda: {n: (u['suggestion'] or {}) for n, u in self.units(key)[0].items() if not u['topic']}
+        self.assertEqual(set(map(str, got().values())), {'{}'}, 'no chosen topic, no suggestion')
+        self.choose(key, Soil=self.garden, Water=self.pond)
+        rows = got()
+        self.assertEqual(rows['Near soil'], dict(project_id=self.garden, reason='Close to Soil in the recording, so check it', weak=True))
+        self.assertEqual((rows['Same'].get('weak'), rows['Too far'], rows['Middle']), (None, {}, {}))
+        self.choose(key, Tools=self.garden)
+        self.assertEqual(got()['Middle'], {}, 'two projects at the same distance')
+        self.choose(key, Tools=self.pond)
+        self.assertEqual(got()['Middle']['project_id'], self.pond)
+
     def test_the_linked_task_gives_the_suggestion(self):
         s = self.service
         key = self.meeting('2026-12-10', updates=[line('Fixed the pump', '00:01:00', 'Pump')])
         task = s.create_task(dict(text='Pump', project_id=self.garden, request_id='a' * 32))
-        _, row = dp._load(s, key)
+        _, row, _ = dp._load(s, key)
         dp.suggest(s, s.library.get(key), row, {row[0]['rows'][0]['key']: dict(state='applied', task_id=task['id'])})
         self.assertEqual(row[0]['suggestion'], dict(project_id=self.garden, reason='The linked task is in this project'))
 

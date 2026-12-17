@@ -3228,7 +3228,7 @@ function syncProjects() {
  const signature=JSON.stringify(state.projects); if(signature===lastProjects) return; lastProjects=signature;
  fillProjects($('project-filter'),$('project-filter').value,'All projects',projectList().length?[option('No project','__none__')]:[]); $('project-filter').hidden=!projectList().length;
  fillProjects($('record-project'),$('record-project').value,'No project',[],{activeOnly:true}); fillSeries($('record-series'),$('record-project').value,$('record-series').value,'No series');
- syncRecordPrepare();
+ fillImportScope();syncRecordPrepare();
  if($('settings-dialog').open) renderProjectSettings();
  if(view==='detail'&&detail) renderScope(detail);
 }
@@ -3237,7 +3237,19 @@ const syncRecordPrepare=()=>{$('record-prepare').disabled=!$('record-project').v
 // A team series stays when the project changes: it does not depend on the project.
 $('record-project').onchange=()=>{const team=isTeamSeries($('record-series').value)?$('record-series').value:'';fillSeries($('record-series'),$('record-project').value,team,'No series');syncRecordPrepare();if(!team)$('record-type').value=seriesType('');renderRecordMore();};
 // A daily goes to the team series by itself when there is one clear choice; the person can still choose No series.
-$('record-type').onchange=()=>{if($('record-type').value!=='daily'||$('record-project').value||$('record-series').value)return;const rows=teamSeries().filter(s=>s.type==='daily'),series=rows.find(s=>s.id===stored('daily-series'))||(rows.length===1?rows[0]:null);if(series){$('record-series').value=series.id;syncRecordPrepare();renderRecordMore();}};
+function pickTeamDaily(form){
+ if($(form+'-type').value!=='daily'||$(form+'-project').value||$(form+'-series').value)return false;
+ const rows=teamSeries().filter(s=>s.type==='daily'),series=rows.find(s=>s.id===stored('daily-series'))||(rows.length===1?rows[0]:null);if(series)$(form+'-series').value=series.id;return !!series;
+}
+$('record-type').onchange=()=>{if(pickTeamDaily('record')){syncRecordPrepare();renderRecordMore();}};
+// Import has the same three choices (2026-12-17), so the first notes of an imported daily have the format of a daily.
+$('import-type').onchange=()=>pickTeamDaily('import');
+$('import-project').onchange=()=>{const team=isTeamSeries($('import-series').value)?$('import-series').value:'';fillSeries($('import-series'),$('import-project').value,team,'No series');if(!team)$('import-type').value=seriesType('');};
+$('import-series').onchange=()=>{$('import-type').value=seriesType($('import-series').value);};
+function fillImportScope({project=$('import-project').value,series=$('import-series').value,type=$('import-type').value}={}){
+ fillTypes($('import-type'),type||'general');fillProjects($('import-project'),project,'No project',[],{activeOnly:true});fillSeries($('import-series'),$('import-project').value,series,'No series');
+}
+const importScope=()=>({project_id:$('import-project').value||null,series_id:$('import-series').value||null,meeting_type:$('import-type').value||null});
 // A series brings its default type; the person can still choose another one for this meeting.
 $('record-series').onchange=()=>{$('record-type').value=seriesType($('record-series').value);syncRecordPrepare();renderRecordMore();};
 $('record-prepare').onclick=()=>perform(()=>openPrepare($('record-project').value,$('record-series').value,$('record-type').value));
@@ -3458,7 +3470,8 @@ function renderDailyBefore(data){
  head.append(el('h2','','Daily agenda · '+daily.topics.length+' / 3'));
  const addTopic=actionBtn('secondary small-action','Add a topic…',()=>add());addTopic.disabled=daily.topics.length>=3;
  const start=actionBtn('primary','Start next daily',()=>{$('prepare-next-meeting').click();});
- head.append(addTopic,start);card.append(head);
+ const bring=actionBtn('secondary','Import this daily…',()=>openImport({project:data.project_id||'',series:data.series_id,type:'daily'}));
+ head.append(addTopic,bring,start);card.append(head);
  if(daily.topics.length)card.append(dailyTopicRows(daily.topics,id=>change('remove',{id})));
  if(daily.latest_meeting)card.append(actionBtn('quiet small-action','Review the last daily',()=>openDailyReview(daily.latest_meeting.id)));
  const own=seriesById(data.series_id);
@@ -4028,7 +4041,7 @@ $('record-form').onsubmit=event=>{event.preventDefault();perform(async()=>{pendi
 async function importTranscript(text,filename,modified=null) {
  if(!(await approveImport(filename||'pasted transcript')))return;
  activityStep('Importing the transcript and building analytics');
- const d=await api('/api/import',{text,filename,modified});activityStep('Opening the meeting');
+ const d=await api('/api/import',{text,filename,modified,scope:importScope()});activityStep('Opening the meeting');
  $('import-file').value='';$('import-text').value='';editorDirty.clear('import-text');$('import-button').disabled=$('import-paste-button').disabled=true;
  toast('Transcript imported · '+d.transcript.length+' segments');state=await api('/api/state');renderState();await openMeeting(d.id,true);
 }
@@ -4038,7 +4051,7 @@ const AUDIO_FILE=/\.(m4a|mp3|wav|aac|ogg|opus|flac|webm|mp4|mov|caf|aiff?|amr|3g
 function uploadAudio(file) {
  return new Promise((resolve,reject)=>{
   const xhr=new XMLHttpRequest(); xhr.open('POST','/api/import-audio');
-  xhr.setRequestHeader('Content-Type','application/octet-stream'); xhr.setRequestHeader('X-Filename',encodeURIComponent(file.name)); xhr.setRequestHeader('X-Last-Modified',String(file.lastModified||''));
+  xhr.setRequestHeader('Content-Type','application/octet-stream'); xhr.setRequestHeader('X-Filename',encodeURIComponent(file.name)); xhr.setRequestHeader('X-Last-Modified',String(file.lastModified||''));xhr.setRequestHeader('X-Scope',encodeURIComponent(JSON.stringify(importScope())));
   xhr.upload.onprogress=event=>{if(event.lengthComputable)$('import-button').textContent=event.loaded<event.total?'Uploading '+Math.floor(100*event.loaded/event.total)+'%':'Converting audio…';};
   xhr.onload=()=>{let data;try{data=JSON.parse(xhr.responseText);}catch{data={error:'The import failed.'};}xhr.status===200?resolve(data):reject(new Error(data.error||'The import failed.'));};
   xhr.onerror=()=>reject(new Error('The upload stopped. Check that the app is still running, then try again.'));
@@ -6365,12 +6378,14 @@ $('copy-diagnostics').onclick=()=>perform(async()=>{const info={desktop:!!state?
 $('metadata-recover').onclick=()=>openSettings(Object.keys(state.storage_errors||{}).length?'backup':undefined);
 
 
-async function openImport(){
- if(!(await leaveEdits()))return;selected=null;show('importing');renderLibrary();
+// From New meeting the import keeps the choices of that form; from Before the daily it gets the daily; else it starts empty.
+async function openImport(scope=null){
+ const chosen=scope||(view==='setup'?{project:$('record-project').value,series:$('record-series').value,type:$('record-type').value}:{project:'',series:'',type:'general'});
+ if(!(await leaveEdits()))return;selected=null;fillImportScope(chosen);show('importing');renderLibrary();
 }
-$('open-import').onclick=()=>perform(openImport);
+$('open-import').onclick=()=>perform(()=>openImport());
 $('library-new').onclick=()=>$('new-meeting').click();
-$('library-import').onclick=()=>perform(openImport);
+$('library-import').onclick=()=>perform(()=>openImport());
 $('library-sources').onclick=()=>{$('conversation-source').value='all';perform(loadConversations);};
 for(const button of document.querySelectorAll('[data-settings-group]'))button.onclick=()=>showSettingsTab(SETTINGS_GROUPS[button.dataset.settingsGroup][0]);
 for(const button of document.querySelectorAll('[data-project-section]'))button.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;workspaceSection=button.dataset.projectSection;$('workspace-more').open=false;renderWorkspace();syncRoute(true);});

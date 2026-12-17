@@ -392,7 +392,8 @@ class Handler(BaseHTTPRequestHandler):
                 modified = self.headers.get('X-Last-Modified', '')
                 try:
                     result = self.server.service.import_audio(self.rfile, int(self.headers.get('Content-Length', '0')),
-                        unquote(self.headers.get('X-Filename', '')), int(modified) if modified.isdigit() else None)
+                        unquote(self.headers.get('X-Filename', '')), int(modified) if modified.isdigit() else None,
+                        json.loads(unquote(self.headers.get('X-Scope', ''))) if self.headers.get('X-Scope') else None)
                 except Exception:
                     self.close_connection = True  # the rest of a refused upload is never read
                     raise
@@ -424,7 +425,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/calendar/sync-all':
                 result = service.sync_saved_meetings()
             elif path == '/api/import':
-                result = service.import_transcript(body['text'], body.get('filename', ''), body.get('modified'))
+                result = service.import_transcript(body['text'], body.get('filename', ''), body.get('modified'), body.get('scope'))
             elif path == '/api/work/meeting-review':
                 from app import meeting_proposals
                 result = meeting_proposals.review(service, body)

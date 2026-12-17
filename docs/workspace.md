@@ -251,6 +251,7 @@ promises from these dailies. Agreements from a 1:1 do not show here, because thi
 screen. Code selects everything; no AI reads it. On **New meeting**, the Daily stand-up type selects the team series when there is one clear
 choice. The view shows changes since the last
 daily, decisions, blockers and checks. Add up to three topics to its agenda.
+For a daily that you recorded elsewhere, choose **Import this daily…** (2026-12-17).
 **Start next daily** opens recording setup with that project (if any), series and
 meeting type. Topics stay on the series until you remove them or mark them
 discussed in a meeting. A topic added after a meeting started belongs to a

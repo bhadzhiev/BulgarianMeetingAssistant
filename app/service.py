@@ -644,15 +644,10 @@ class MeetingService:
             settings['_capture_microphone']=next((d.get('name',device_name or '') for d in devices() if d['id']==device),device_name or '')
             if transcription_timing is not None:
                 settings['live_transcription'] = transcription_timing == 'live'
-            with self.projects.lock:
-                project_id = self.projects.ensure_project({'id': project_id} if project_id else None)
-                series_id = self.projects.ensure_series({'id': series_id} if series_id else None, project_id)
+            scope = self._new_meeting_scope(project_id, series_id, meeting_type)
             # Missing credentials never prevent saving a recording.
             meeting = self.library.create(title, mode, settings)
-            # A new meeting of a series starts with the type of the series; a different choice is the person's own.
-            inherited = self._series_type(series_id)
-            meeting = self.library.update(meeting['id'], project_id=project_id, series_id=series_id,
-                                          **self._type_changes(meeting_type or inherited, 'series' if (meeting_type or inherited) == inherited else 'manual'))
+            meeting = self.library.update(meeting['id'], **scope)
             if not self.prompts.error:
                 settings['_prompt_snapshot']=self.prompts.snapshot(meeting_types.of(meeting)['id'],meeting['id'])
             meeting=self.library.update(meeting['id'],settings=settings)
@@ -662,18 +657,38 @@ class MeetingService:
             self.start_thread.start()
             return meeting
 
-    def import_transcript(self, text, filename='', modified_ms=None):
+    def _new_meeting_scope(self, project_id, series_id, meeting_type):
+        """The project, series and type of a new recording or import. An unknown one is refused before anything is saved."""
+        with self.projects.lock:
+            project_id = self.projects.ensure_project({'id': project_id} if project_id else None)
+            series_id = self.projects.ensure_series({'id': series_id} if series_id else None, project_id)
+        # A new meeting of a series starts with the type of the series; a different choice is the person's own.
+        inherited = self._series_type(series_id)
+        kind = meeting_type or inherited
+        return dict(project_id=project_id, series_id=series_id, **self._type_changes(kind, 'series' if kind == inherited else 'manual'))
+
+    def _import_scope(self, scope):
+        """The choices on the import page (2026-12-17): the first notes then have the right format. No choices: as before."""
+        if scope is None:
+            return {}
+        if not isinstance(scope, dict) or any(v is not None and not isinstance(v, str) for v in scope.values()):
+            raise ValueError('Invalid project, series or meeting type')
+        with self.lock:
+            return self._new_meeting_scope(scope.get('project_id'), scope.get('series_id'), scope.get('meeting_type'))
+
+    def import_transcript(self, text, filename='', modified_ms=None, scope=None):
         from meeting_assistant import TranscriptSegment, save_transcript
         from .transcripts import parse_transcript
         if not isinstance(text, str) or not text.strip() or len(text) > 5_000_000:
             raise ValueError('Choose a transcript file of at most 5 MB')
+        chosen = self._import_scope(scope)
         parsed = parse_transcript(text, self.library.speakers())
         segments = [TranscriptSegment(**s) for s in parsed['segments']]
         name = parsed['title'] or (Path(filename).stem if isinstance(filename, str) else '')
         with self.lock:
             settings = dict(self.settings, models_dir=str(self.models_dir))
             meeting = self.library.create(name or '', 'imported', settings)
-            changes = dict(status='ready', progress='Imported', duration=max(s.end for s in segments))
+            changes = dict(chosen, status='ready', progress='Imported', duration=max(s.end for s in segments))
             if parsed['date']:
                 # Noon keeps the date the same in every time zone of the user.
                 when = dt.datetime.combine(parsed['date'], dt.time(12)).astimezone().isoformat()
@@ -699,7 +714,7 @@ class MeetingService:
             self._queue_metadata(meeting['id'], enrich=True)
         return self.detail(meeting['id'])
 
-    def import_audio(self, source, size, filename, modified_ms=None):
+    def import_audio(self, source, size, filename, modified_ms=None, scope=None):
         """A recording from a phone or another app becomes a meeting that is processed like a new recording."""
         import shutil
         import tempfile
@@ -708,6 +723,7 @@ class MeetingService:
             raise ValueError('Choose an audio file: ' + ', '.join(sorted(AUDIO_TYPES)))
         if not 0 < size <= MAX_AUDIO_BYTES:
             raise ValueError('Choose an audio file of at most 4 GB')
+        self._import_scope(scope)  # a wrong choice is refused before a long upload
         # The upload and conversion happen outside the library; only a complete recording becomes a meeting.
         staging = Path(tempfile.mkdtemp(prefix='.upload-', dir=self.library.root))
         try:
@@ -728,12 +744,13 @@ class MeetingService:
             created = created or dt.datetime.now().astimezone()
             with self.lock:
                 settings = dict(self.settings, models_dir=str(self.models_dir))
+                chosen = self._import_scope(scope)
                 # A blank name lets an AI title replace the file name; the file name is the fallback.
                 meeting = self.library.create('', 'audio', settings)
                 os.replace(staging / 'recording.wav', self.library.directory(meeting['id']) / 'recording.wav')
                 self.library.update(meeting['id'], title=Path(name).stem.strip()[:160] or 'Imported audio', status='recorded',
                                     progress='Audio imported', duration=duration, created=created.isoformat(),
-                                    started_at=created.isoformat(), ended_at=(created + dt.timedelta(seconds=duration)).isoformat())
+                                    started_at=created.isoformat(), ended_at=(created + dt.timedelta(seconds=duration)).isoformat(), **chosen)
         finally:
             shutil.rmtree(staging, ignore_errors=True)
         if settings.get('auto_process'):

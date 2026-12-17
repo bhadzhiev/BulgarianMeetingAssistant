@@ -2536,7 +2536,7 @@ class MeetingService:
                     # Items this library already has stay as they are.
                     for item_id, item in archived.items():
                         links = [link for link in item.get('links', []) if link.get('meeting_id') in restored]
-                        if (links or item.get('created_by') == 'user' or item.get('managed_by') == 'work_graph' or item.get('source_evidence') or item_id in graph_ids) and item_id not in self.items.items:
+                        if (links or item.get('created_by') == 'user' or item.get('managed_by') == 'work_graph' or item.get('source_evidence') or item.get('source_deleted') or item_id in graph_ids) and item_id not in self.items.items:
                             restored_item = dict(item, links=links)
                             if 'project_ids' in restored_item:
                                 restored_item['project_ids'] = sorted({mapping['projects'].get(key, key) for key in restored_item['project_ids']
@@ -3606,7 +3606,9 @@ class MeetingService:
                 # Only a milestone of a project of the task: a milestone links work of one project.
                 if value is not None:
                     owner,_=self.projects.milestone(value)
-                    projects=set(changes['project_ids']) if isinstance(changes.get('project_ids'),list) else set(self.effective_project_ids(item))
+                    # Undo can give a task the projects of its meetings back; the milestone then belongs to one of those.
+                    inherits='project_ids' in changes and changes['project_ids'] is None
+                    projects=set(changes['project_ids']) if isinstance(changes.get('project_ids'),list) else set(self.effective_project_ids({k:v for k,v in item.items() if k!='project_ids'} if inherits else item))
                     if not owner or owner['id'] not in projects:raise ValueError('Choose a milestone of the project of this task')
                 clean[name]=value
             elif name=='workflow_state':
@@ -3886,14 +3888,34 @@ class MeetingService:
             if revision is not None and (type(revision) is not int or revision != item.get('revision')):
                 raise items.WorkItemConflict('This item changed. Reload the list and try again.')
             field = items.FIELD.get(item['kind'])
-            if field is not None:
-                for _, directory, minutes in list(self._linked_minutes(item)):
+            linked = list(self._linked_minutes(item)) if field is not None else []
+            with self._together([directory for _, directory, _ in linked]):
+                for _, directory, minutes in linked:
                     minutes[field] = [mention for mention in minutes[field] if mention.get('item_id') != item_id]
                     save_minutes(directory, minutes)
-            self.items.forget_graph_links(item_id)
-            self.items.remove(item_id)
-            self.items.save()
+                self.items.forget_graph_links(item_id)
+                self.items.remove(item_id)
+                self.items.save()
             return dict(deleted=item_id)
+
+    @contextmanager
+    def _together(self, directories):
+        """The items and the notes of these meetings change together, or not at all (2026-12-17)."""
+        paths = [directory / name for directory in directories for name in ('minutes.json', 'minutes.md')]
+        saved = {path: path.read_bytes() if path.exists() else None for path in paths}
+        try:
+            yield
+        except Exception:
+            for path, content in saved.items():
+                try:
+                    if content is None:
+                        path.unlink(missing_ok=True)
+                    elif not path.exists() or path.read_bytes() != content:
+                        path.write_bytes(content)
+                except OSError as problem:
+                    print(f'{path.name} was not restored: {problem}', flush=True)
+            self.items._reload()
+            raise
 
     def _merge_pair(self, item_id, into_id):
         item, into = self.items.items.get(item_id), self.items.items.get(into_id)
@@ -4063,9 +4085,18 @@ class MeetingService:
                 event_deleted = self.google.delete_event(binding['calendar_id'], binding['event_id'], meeting_id,
                                                          expected_account=binding.get('account_id'))
             with self.lock:
+                with self.items.lock:
+                    # An item without a project of its own has the project of its meetings. One that stays keeps that project.
+                    before = {item['id']: self.effective_project_ids(item) for item in self.items.items.values()
+                              if 'project_ids' not in item and any(link['meeting_id'] == meeting_id for link in item['links'])}
                 self.library.delete(meeting_id)
                 with self.items.lock:
                     self.items.sync(meeting_id, None)
+                    for item_id, project_ids in before.items():
+                        item = self.items.items.get(item_id)
+                        if item and project_ids and self.effective_project_ids(item) != project_ids:
+                            item['project_ids'] = project_ids
+                            self.items._event(item, 'projects_changed', None, {'project_ids': [None, project_ids]}, by='system')
                     self.items.save()
                 self.live_sessions.pop(meeting_id, None)
         except Exception:

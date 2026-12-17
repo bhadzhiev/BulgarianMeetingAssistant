@@ -46,6 +46,8 @@ class DataCheckTests(unittest.TestCase):
         item = self.service.items.items[self.task]
         item.update(milestone_id='f' * 12, depends_on=['gone'], parent_task_id='gone', follower_person_id='f' * 12, project_ids=[self.project, 'f' * 12],
                     links=[dict(meeting_id='f' * 32)], source_evidence=['gone'])
+        # Such data cannot be saved now; it can only come from an older version.
+        keep = patch.object(self.service.items, 'save'); keep.start(); self.addCleanup(keep.stop)
         found = self.kinds()
         self.assertEqual({k: len(v) for k, v in found.items()}, dict(project=1, milestone=1, task=2, person=1, meeting=1, evidence=1))
         row = check(self.service)['groups'][0]['rows'][0]

@@ -21,6 +21,8 @@ function setup(){
  f.undo().onclick();await new Promise(setImmediate);
  assert.deepEqual(plain(f.requests[1].body),{text:'Restore backup',revision:5,changes:{workflow_state:'waiting'}});
 
+ const w=setup();await vm.runInContext("doneButton({id:'t1',text:'Restore backup',revision:4,status:'open',workflow_state:'blocked',waiting_on:'Business'})",w.c).onclick();w.undo().onclick();await new Promise(setImmediate);
+ assert.deepEqual(plain(w.requests[1].body.changes),{workflow_state:'blocked',waiting_on:'Business',waiting_on_person_id:null},'Undo says again what blocks the task');
  // A done task offers Reopen and needs no Undo.
  const g=setup();const reopen=vm.runInContext("doneButton({id:'t1',text:'Restore backup',revision:2,status:'done',workflow_state:'done'})",g.c);
  assert.equal(reopen.text,'Reopen');await reopen.onclick();assert.deepEqual(plain(g.requests[0].body.changes),{workflow_state:'todo'});

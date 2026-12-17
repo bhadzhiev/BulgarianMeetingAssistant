@@ -485,6 +485,15 @@ Optional voice matching uses profiles already present in People and only propose
 The person's detail shows current local voice samples. Deleting a person stops future voice
 suggestions for that profile; original meetings, audio and saved task text remain available.
 
+## What stays when something is deleted
+
+- **A meeting:** accepted tasks and decisions stay in My Work (2026-12-17), with their history and project.
+  Their quotes from that meeting are removed with it. The task says when its meeting was deleted. Suggestions that nobody accepted are removed.
+- **A task:** the task leaves the notes of its meetings. When one of these files or the database cannot be written,
+  nothing changes, and a later change never writes the failed one.
+- **Undo** after an edit or Mark done brings back each changed field, with the dates, the milestone, the
+  dependencies and who the task waits for.
+
 ## Data check and version
 
 **Settings → Advanced → Help** shows the version (2026-12-17): the commit and the build date of the installed app.

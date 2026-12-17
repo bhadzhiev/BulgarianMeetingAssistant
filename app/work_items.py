@@ -334,5 +334,9 @@ class WorkItemStore:
             data['items'][key].update(item)
         data.update(version=3, registry_revision=revision, **graph)
         if changed or not self.export.exists():
-            atomic_json(self.export, data)
+            try:
+                atomic_json(self.export, data)
+            except OSError as problem:
+                # The database has the change already, so the save succeeded. The next save or start writes the export again.
+                print(f'items.json was not written: {problem}', flush=True)
         return revision

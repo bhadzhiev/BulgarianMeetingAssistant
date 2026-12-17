@@ -18,7 +18,7 @@ GitHub. You copy a draft, or open GitHub with it filled in, and publish it yours
 - **Copy as issue / comment** (GitHub ▾ on a task, decision or question, and on a saved excerpt): the
   draft has the text, the project, the quoted transcript moment with its date and time, a confirmed
   owner (as `@login` when the person has a GitHub username) and due date, and an Atlanta reference
-  (`<!-- atlanta:resource=item:… -->`). Meeting titles are included by default and speaker names are
+  (`<!-- atlanta:resource=item:… -->`). Meeting names are included by default and speaker names are
   hidden by default; both are switches. You can edit the text before you copy it. **Open on GitHub**
   opens the new-issue page of the chosen repository with the title and text filled in. If the item has
   no project, the draft asks you to choose one. If the project has no repository, the draft shows the

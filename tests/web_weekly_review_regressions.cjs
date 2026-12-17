@@ -3,7 +3,7 @@ const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.h
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // A view of its own, opened from Today and by its address; a past week keeps its address.
 assert.match(html,/<section id="weekly" hidden>/);
-assert.match(app,/body\.append\(actionBtn\('secondary small-action today-weekly','Weekly review →',\(\)=>openWeekly\(''\)\)\);/);
+assert.match(app,/top\.append\(actionBtn\('secondary small-action today-weekly','Weekly review →',\(\)=>openWeekly\(''\)\)\);/);
 assert.match(app,/else if\(view==='weekly'\)\{q\.set\('view','weekly'\);if\(weeklyWeek&&weeklyWeek!==weeklyData\?\.this_week\)q\.set\('week',weeklyWeek\);\}/);
 assert.match(app,/else if\(target==='weekly'\)await perform\(\(\)=>openWeekly\(/);
 assert.match(app,/const data=await api\('\/api\/weekly\?'\+new URLSearchParams\(\{week:weeklyWeek\}\)\);if\(sequence!==weeklySequence\|\|view!=='weekly'\)return;/);

@@ -17,7 +17,7 @@ backend into `/Applications/Atlanta.app`.
 ```sh
 .venv/bin/python -m unittest discover -s tests -q   # full suite (~1450 tests; 1 known skip: BMA_RNNOISE_MODEL)
 node tests/web_<name>_regressions.cjs               # run one web regression suite
-for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 169 directly
+for f in tests/web_*regressions.cjs; do node "$f"; done   # run all 170 directly
 node --check web/app.js                             # JS syntax after editing app.js
 cargo check --manifest-path desktop/src-tauri/Cargo.toml    # after Rust changes
 ```
@@ -140,6 +140,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   activity tabs); task parameters on the right. Decisions, questions and uncreated
   meeting-note suggestions keep their own shared patterns. Project Work opens on Open tasks, with
   searchable Completed history. My Work has up to three locally selected Focus tasks.
+  Work comes first (2026-12-17): in My Work the filters, Focus and the bulk tools open on request and an active filter is a chip; a
+  Normal priority shows no badge. Projects opens on cards, the ones that need attention first with the reason; a project shows Now,
+  milestones, risks and open work before its closed Project settings. Open, accepted work opens the editor at its update.
   Project archive is reversible and preserves IDs, meetings, assignments and sources.
 
 ## Workflow

@@ -25,7 +25,7 @@ const box=d.projectNowBlock({overview:{next_milestone:{name:'XML contract',targe
  attention:[{key:'blocked',text:'2 tasks blocked or waiting · on SAP consultants'}],recent:[]}});
 const text=n=>typeof n==='string'?n:(n.text||'')+(n.children||[]).map(text).join('');
 assert.equal(text(box),'NowNext milestone: XML contract · Due 18.12.2026 · 1 of 3 tasks done At riskRequires attention2 tasks blocked or waiting · on SAP consultantsLast 7 daysNo recorded changes.');
-assert.match(app,/box\.append\(\.\.\.\[projectSetup\(current,data\),projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),projectDetails\(current\)/);
+assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 assert.match(css,/\.project-now-grid\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(240px,1fr\)\)/);
 console.log('Project Now PASS: next milestone, attention, the last 7 days, above Health.');
 // The weekly review adds the changes of the week; risks and milestones do not open a task.

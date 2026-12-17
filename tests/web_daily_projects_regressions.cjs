@@ -2,9 +2,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('nod
 const app=fs.readFileSync('web/app.js','utf8');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // By project (2026-12-17): the person chooses, a suggestion needs a click, and lines without a topic wait in one place.
-const node=(tag,cls,text)=>({tag,cls,text:text||'',children:[],append(...n){this.children.push(...n);},setAttribute(k,v){this[k]=v;}});
+const node=(tag,cls,text)=>({tag,cls,text:text||'',children:[],append(...n){this.children.push(...n);},prepend(...n){this.children.unshift(...n);},setAttribute(k,v){this[k]=v;}});
 const flat=n=>typeof n==='string'?[]:[n,...n.children.flatMap(flat)];
-const c=vm.createContext({dailyLooseOpen:true,el:node,option:(text,value)=>({...node('option','',text),value}),btn:(cls,text,run)=>({...node('button',cls,text),run}),actionBtn:(cls,text,run)=>({...node('button',cls,text),run}),perform:run=>run(),date:d=>d,showMoment(){},
+const c=vm.createContext({dailyLooseOpen:true,dailyTopicsOpen:new Set(),AtlantaUX:require('../web/ux.js'),el:node,option:(text,value)=>({...node('option','',text),value}),btn:(cls,text,run)=>({...node('button',cls,text),run}),actionBtn:(cls,text,run)=>({...node('button',cls,text),run}),perform:run=>run(),date:d=>d,showMoment(){},
  projectList:()=>[{id:'p',name:'Pond'},{id:'g',name:'Garden'},{id:'o',name:'Old',archived:true}]});
 vm.runInContext(slice('function dailyByProject(','function renderDailyAfter('),c);
 const line=(text,field='updates')=>({key:text,field,text,person:'Vera',timestamp:'00:01:00'}),saved=[];
@@ -12,7 +12,9 @@ const units=[{id:'1',topic:'Pump',chosen:false,suggestion:{project_id:'p',reason
  {id:'3',topic:'Soil',chosen:true,project_id:'g',kept:'moment',lines:[line('Dug')]},{id:'4',topic:'Talk',chosen:true,project_id:null,lines:[line('News')]},{id:'5',topic:null,chosen:false,suggestion:{project_id:'g',reason:'A line mentions it',weak:true},lines:[line('Buy seeds','decisions')]}];
 const box=c.dailyByProject(units,{updates:'Update',today:'Plan',decisions:'Decision'},false,async rows=>{saved.push(JSON.parse(JSON.stringify(rows)));}),all=flat(box);
 assert.deepEqual(all.filter(n=>n.tag==='h3').map(n=>n.text),['Not chosen yet · 2','Garden · 1','No project · 1']);
-assert.deepEqual(all.filter(n=>n.tag==='summary').map(n=>n.text),['Lines without a topic · 1 · 1 with a suggestion']);
+// A topic with several lines closes to its first one; a single line shows as it is (2026-12-17).
+assert.deepEqual(all.filter(n=>n.tag==='summary').map(n=>n.text),['Fixed · and 1 more line','Lines without a topic · 1 · 1 with a suggestion']);
+assert.ok(all.findIndex(n=>/^Use all/.test(n.text))>all.findIndex(n=>n.text==='Use Pond'),'the person reads the suggestions before Use all');
 const picks=all.filter(n=>n.tag==='select');assert.deepEqual(picks.map(p=>p.value),['__open__','__open__','__open__','g','']);
 assert.deepEqual(picks[0].children.map(o=>o.text),['Choose a project…','No project','Pond','Garden'],'no archived project');
 assert.equal(saved.length,0);

@@ -92,11 +92,14 @@ def main():
         if not availability()['available']:
             parser.error('Install requirements-parakeet-sherpa.txt in the packaging environment first')
     subprocess.run([str(ROOT / 'build_native.sh')], cwd=ROOT, check=True)
+    sys.path.insert(0, str(ROOT))
+    from app.version import FILE, write
+    version = write(ROOT, ROOT / 'build' / FILE)
     command = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir',
                '--name', 'meeting-backend', '--distpath', str(ROOT / 'build/desktop-backend'),
                '--workpath', str(ROOT / 'build/pyinstaller'), '--specpath', str(ROOT / 'build'),
                '--collect-all', 'pywhispercpp', '--collect-all', 'sounddevice',
-               '--add-data', f'{ROOT / "web"}:web', '--add-binary', f'{ROOT / "bin/SystemAudio"}:bin']
+               '--add-data', f'{ROOT / "web"}:web', '--add-data', f'{version}:.', '--add-binary', f'{ROOT / "bin/SystemAudio"}:bin']
     if args.with_diarization:
         for package in ('torch', 'torchaudio', 'torchcodec', 'pyannote.audio', 'pyannote.core', 'pyannote.pipeline'):
             command.extend(['--collect-all', package])

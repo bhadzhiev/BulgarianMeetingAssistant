@@ -1716,12 +1716,25 @@ $('backup-now').onclick=()=>perform(async()=>{const button=$('backup-now');butto
  try{const result=await api('/api/backups/create',{});renderBackups(result);$('backup-status').textContent='Archive created and verified · '+AtlantaUX.count(result.created.meetings,'meeting')+(result.created.skipped_meetings?.length?' · '+result.created.skipped_meetings.length+' active or processing meetings left out':'');}
  catch(e){$('backup-status').textContent='';throw e;}finally{button.disabled=false;}});
 const SETTINGS_GROUPS={recording:['recording','vocabulary'],ai:['notes','prompts','trackers'],people:['speakers','calendar'],workspace:['projects','types'],advanced:['backup','help']};
+// Version and data check (2026-12-17): what is installed, and which references lead nowhere. Both only read.
+function versionText(v){return (v.commit?'Version '+v.commit:'Unknown version')+(v.modified?' with local changes':'')+(v.installed?v.built_at?' · built '+dateTime(v.built_at):'':' · runs from the source folder');}
+async function loadVersion(){$('app-version').textContent=versionText(await api('/api/version'));}
+function renderDataCheck(data){
+ const box=$('data-check-result'),counts=[[data.checked.items,'item'],[data.checked.meetings,'meeting'],[data.checked.projects,'project']].map(([n,name])=>AtlantaUX.count(n,name)).join(', ');box.replaceChildren();
+ box.append(el('p',data.problems?'notice warning':'notice',(data.problems?AtlantaUX.count(data.problems,'broken reference')+' found':'No broken references')+' · checked '+counts+'.'));
+ for(const group of data.groups){const part=el('details','data-check-group'),list=el('ul','daily-rows');part.append(el('summary','',group.title+' · '+group.count),list);
+  for(const row of group.rows){const line=el('li','daily-row'),main=el('div');main.append(el('span','',row.subject),el('p','hint',row.text));line.append(main);
+   const open=row.item_id?()=>openTaskPanel(row.item_id):row.meeting_id?()=>openMeeting(row.meeting_id):null;
+   if(open)line.append(actionBtn('quiet small-action',row.item_id?'Open task':'Open meeting',async()=>{await closeSettings();if(!$('settings-dialog').open)await open();}));list.append(line);}
+  if(group.count>group.rows.length)part.append(el('p','hint','The first '+group.rows.length+' are shown.'));box.append(part);}
+}
+$('data-check').onclick=()=>perform(async()=>{const button=$('data-check');button.disabled=true;$('data-check-result').replaceChildren(el('p','hint','Checking…'));try{renderDataCheck(await api('/api/data-check'));}catch(problem){$('data-check-result').replaceChildren();throw problem;}finally{button.disabled=false;}});
 function showSettingsTab(name) {
  const group=Object.keys(SETTINGS_GROUPS).find(key=>SETTINGS_GROUPS[key].includes(name))||'recording';
  for(const button of document.querySelectorAll('[data-settings-group]')){button.setAttribute('aria-selected',String(button.dataset.settingsGroup===group));button.classList.toggle('selected',button.dataset.settingsGroup===group);}
  document.querySelector('.settings-tabs').hidden=SETTINGS_GROUPS[group].length===1;
  for(const button of document.querySelectorAll('.settings-tabs button'))button.hidden=!SETTINGS_GROUPS[group].includes(button.dataset.tab);
- settingsTab=name; $('settings-save').hidden=!['recording','vocabulary','notes','calendar'].includes(name); document.querySelector('.advanced-toggle').hidden=!['recording','notes'].includes(name);document.querySelector('.settings-footer').hidden=!['recording','vocabulary','notes','calendar'].includes(name); if(name==='prompts')perform(loadPromptEditor); if(name==='backup') perform(loadBackups); if(name==='projects') renderProjectSettings(); if(name==='types') renderTypeSettings();
+ settingsTab=name; $('settings-save').hidden=!['recording','vocabulary','notes','calendar'].includes(name); document.querySelector('.advanced-toggle').hidden=!['recording','notes'].includes(name);document.querySelector('.settings-footer').hidden=!['recording','vocabulary','notes','calendar'].includes(name); if(name==='prompts')perform(loadPromptEditor); if(name==='backup') perform(loadBackups); if(name==='help') perform(loadVersion); if(name==='projects') renderProjectSettings(); if(name==='types') renderTypeSettings();
  for(const tab of document.querySelectorAll('.settings-tabs button')) { const yes=tab.dataset.tab===name; tab.classList.toggle('selected',yes); tab.setAttribute('aria-selected',String(yes)); }
  for(const panel of document.querySelectorAll('.settings-panel')) panel.hidden=panel.dataset.tab!==name;
  document.querySelector('.settings-body').scrollTop=0;
@@ -6390,7 +6403,7 @@ document.addEventListener('cancel',event=>{
  perform(()=>requestDialogClose(dialog,policy.dismiss));
 },true);
 // Expose only safe runtime metadata for support, never tokens or conversation text.
-$('copy-diagnostics').onclick=()=>perform(async()=>{const info={desktop:!!state?.desktop_mode,view,active_recording:!!state?.active,connection:$('connection').textContent,transcription:state?.settings?.transcription,notes_provider:state?.settings?.summarizer,ui_version:'ux-flow-2'};await navigator.clipboard.writeText(JSON.stringify(info,null,2));toast('Safe diagnostics copied');});
+$('copy-diagnostics').onclick=()=>perform(async()=>{const info={desktop:!!state?.desktop_mode,view,active_recording:!!state?.active,connection:$('connection').textContent,transcription:state?.settings?.transcription,notes_provider:state?.settings?.summarizer,version:versionText(await api('/api/version')),ui_version:'ux-flow-2'};await navigator.clipboard.writeText(JSON.stringify(info,null,2));toast('Safe diagnostics copied');});
 
 $('metadata-recover').onclick=()=>openSettings(Object.keys(state.storage_errors||{}).length?'backup':undefined);
 

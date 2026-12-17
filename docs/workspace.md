@@ -484,3 +484,11 @@ files are retained and reported. Unidentified `SPEAKER_00` labels stay meeting-l
 Optional voice matching uses profiles already present in People and only proposes a name.
 The person's detail shows current local voice samples. Deleting a person stops future voice
 suggestions for that profile; original meetings, audio and saved task text remain available.
+
+## Data check and version
+
+**Settings → Advanced → Help** shows the version (2026-12-17): the commit and the build date of the installed app.
+**Copy diagnostics** includes it. **Check my data** looks for references that lead nowhere: a missing project,
+milestone, person, meeting or task, a missing source quote, a moment after the end of a transcript, a task whose
+status and state do not agree, and a transcript or notes file that cannot be read. It only reads. It repairs
+nothing and sends nothing. Open a row to correct it yourself.

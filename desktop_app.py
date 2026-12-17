@@ -226,6 +226,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, self.server.service.project_workspace(parse_qs(url.query).get('id', [''])[0]))
         if url.path == '/api/search':
             return self.respond(200, self.server.service.library.list(parse_qs(url.query).get('q', [''])[0]))
+        if url.path == '/api/version':
+            from app.version import read
+            return self.respond(200, read(PROJECT))
+        if url.path == '/api/data-check':
+            from app.data_check import check
+            return self.respond(200, check(self.server.service))
         if url.path == '/api/backups':
             return self.respond(200, self.server.service.backups())
         if url.path == '/api/events':

@@ -111,6 +111,14 @@ class HTTPTests(unittest.TestCase):
                 self.assertEqual(self.request('/api/open-external',{'url':url})[0],400)
             self.assertEqual(opened.call_count,1)
             self.assertEqual(self.request('/api/open-external',{'url':'https://github.com'},dict(self.headers,Origin='https://example.com'))[0],403)
+    def test_an_unfinished_change_stops_every_action_but_never_stop_or_pause(self):
+        from unittest import mock
+        asked=[]
+        with mock.patch.object(type(self.service),'no_unfinished_change',side_effect=lambda:(_ for _ in ()).throw(ValueError('unfinished'))),mock.patch.object(type(self.service),'stop',side_effect=lambda *a:asked.append('stop') or {}),mock.patch.object(type(self.service),'pause',side_effect=lambda *a:asked.append('pause') or {}):
+            status,body,_=self.request('/api/projects/create',{'name':'New'})
+            self.assertEqual((status,'unfinished' in body.decode()),(400,True))
+            self.request('/api/stop',{});self.request('/api/pause',{'paused':True})
+        self.assertEqual((asked,self.service.projects.data['projects']),(['stop','pause'],[]))
     def test_open_subtask_parents_answers_the_completion_check_without_the_item_list(self):
         from app.task_hierarchy import assign
         project=self.service.create_project('Platform')['id']

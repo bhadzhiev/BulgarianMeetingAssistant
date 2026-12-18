@@ -1252,6 +1252,15 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .meeting-card .entity-meta>span:first-child,.meeting-card .entity-time{font-family:var(--mono);font-size:12px}
 .meeting-card:hover{border-color:color-mix(in srgb,var(--accent-fill) 35%,var(--line))}
 
+/* Team rows (2026-12-18, Stitch): at most three project chips and "+N", the one action at the right, a tighter row,
+   and the accent border on hover, as the Library rows and the project cards. */
+.team-card{align-items:center;padding:12px 16px}
+.team-card .entity-main{gap:4px}
+.team-card .entity-chips{flex-wrap:wrap;justify-content:flex-end}
+.entity-more{flex:none;padding:1px 8px;font:500 11px var(--mono);color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:999px;cursor:default}
+.team-card-action{flex:none;margin:0}
+.team-card:hover,.project-card:hover{border-color:color-mix(in srgb,var(--accent-fill) 35%,var(--line))}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

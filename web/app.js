@@ -4893,7 +4893,10 @@ function teamCard(member,person){
  const card=el('article','entity-card team-card'),main=el('div','entity-main'),top=el('div','entity-top'),chips=el('div','entity-chips'),meta=el('div','entity-meta');
  const projects=member.project_ids.map(id=>projectList().find(p=>p.id===id)).filter(Boolean);
  if(projects.length===1&&projects[0].color){card.classList.add('has-project-line');card.style.setProperty('--project-color',projects[0].color);}
- top.append(btn('entity-title',person.name,()=>perform(()=>openTeamPerson(person.id))));for(const project of projects)chips.append(projectChip(project));
+ top.append(btn('entity-title',person.name,()=>perform(()=>openTeamPerson(person.id))));
+ // At most three project chips (2026-12-18, Stitch): the others stand behind "+N", named in its tooltip.
+ for(const project of projects.slice(0,3))chips.append(projectChip(project));
+ if(projects.length>3){const rest=projects.slice(3).map(p=>p.name).join(', '),more=el('span','entity-more','+'+(projects.length-3));more.title=rest;more.setAttribute('aria-label',AtlantaUX.count(projects.length-3,'more project')+': '+rest);chips.append(more);}
  const change=member.active?btn('quiet','Leave the team…',()=>openTeamDialog('leave',person)):btn('quiet','Rejoin the team…',()=>openTeamDialog('join',person));
  top.append(chips,rowMenu('More actions for '+person.name,btn('quiet','Open profile',()=>perform(()=>openPerson(person.id))),change));
  const identity=personIdentity(person);if(identity)meta.append(el('span','',identity));
@@ -4905,8 +4908,9 @@ function teamCard(member,person){
  main.append(top,meta);
  // One visible action: continue the draft, or prepare the next 1:1. A former member keeps it in the … menu.
  const prepare=member.draft?actionBtn('secondary small-action','Open draft',()=>openTeamReview(member.draft.id)):actionBtn('secondary small-action','Prepare 1:1',()=>openPrepareReview(person));
- if(member.active){const actions=el('div','action-group');actions.append(prepare);main.append(actions);}else{prepare.classList.remove('secondary','small-action');top.querySelector('.menu-items')?.prepend(prepare);}
- card.append(avatar(person.name),main);return card;
+ // The one action stands at the right of the row (2026-12-18, Stitch), where the eye ends.
+ let actions=null;if(member.active){actions=el('div','action-group team-card-action');actions.append(prepare);}else{prepare.classList.remove('secondary','small-action');top.querySelector('.menu-items')?.prepend(prepare);}
+ card.append(avatar(person.name),main);if(actions)card.append(actions);return card;
 }
 function renderTeam(){
  if(!teamData)return;

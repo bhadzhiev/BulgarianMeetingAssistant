@@ -1298,6 +1298,19 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 #settings-dialog .checkbox>input[type=checkbox]:checked::before{transform:translateX(14px)}
 #settings-dialog .checkbox>input[type=checkbox]:disabled{opacity:.5;cursor:default}
 
+/* Weekly review, Analytics and Prepare me (2026-12-18, Stitch): metric tiles for the counts, a mono count beside each
+   weekly section, and the source of Prepare me as an info row. */
+.weekly-tiles,.analytics-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
+.weekly-tile{display:grid;gap:2px;margin:0;padding:12px 14px;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:none}
+.weekly-tile:disabled{opacity:.6;cursor:default}.weekly-tile:hover:not(:disabled){border-color:color-mix(in srgb,var(--accent-fill) 45%,var(--line));background:var(--card)}
+.weekly-tile.late{border-color:var(--warn-line)}.weekly-tile.late .today-tile-value{color:var(--warn-ink)}
+.weekly-tile.decision{border-color:var(--ok-line)}.weekly-tile.decision .today-tile-value{color:var(--ok)}
+.weekly-section h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.weekly-count{padding:1px 8px;font:500 11px var(--mono);color:var(--muted);background:var(--surface);border-radius:999px}
+.analytics-tiles .today-tile-value{font-size:24px}
+.prepare-source{display:flex;align-items:center;justify-content:center;gap:8px;max-width:max-content;margin:12px auto;padding:6px 14px;font-size:12px;color:var(--ok);background:var(--ok-soft);border-radius:999px}
+.prepare-source::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--ok)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

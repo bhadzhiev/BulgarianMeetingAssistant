@@ -437,7 +437,8 @@ function ask(message,{ok='OK',cancel='Cancel',danger=false,value=null,extra=null
   const dialog=$('ask-dialog'), input=$('ask-input');
   $('ask-message').textContent=message; $('ask-ok').textContent=ok; $('ask-cancel').textContent=cancel; $('ask-ok').className=danger?'danger':'primary';
   $('ask-extra').hidden=!extra; $('ask-extra').textContent=extra||'';
-  dialog.classList?.toggle('ask-multiline',multiline);input.rows=multiline?7:1;input.maxLength=multiline?10000:160;input.setAttribute?.('aria-label',label||(multiline?'Answer':'Name'));
+  // A dangerous question carries its own tone (2026-12-18, Stitch): a red edge, so it never looks like a plain OK.
+  dialog.classList?.toggle('ask-danger',danger);dialog.classList?.toggle('ask-multiline',multiline);input.rows=multiline?7:1;input.maxLength=multiline?10000:160;input.setAttribute?.('aria-label',label||(multiline?'Answer':'Name'));
   input.hidden=value===null; input.value=value??''; dialog.returnValue='';
   dialog.onclose=()=>{ if(extra&&dialog.returnValue==='extra'){resolve('extra');return;} const yes=dialog.returnValue==='ok'; resolve(value===null?yes:yes?input.value:null); };
   dialog.showModal(); if(value===null) $(danger?'ask-cancel':'ask-ok').focus(); else { input.focus(); input.select(); }

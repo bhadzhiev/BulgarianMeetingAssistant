@@ -1772,6 +1772,10 @@ function fileSize(bytes) { return bytes>=1e9?(bytes/1e9).toFixed(1)+' GB':bytes>
 function renderBackups(data) {
  $('backup-folder').textContent=data.folder; const list=$('backup-list'); list.replaceChildren();
  if(!data.archives.length) list.append(emptyNote('No archives yet.'));
+ // Backup in numbers (2026-12-18, Stitch): the archives, how many passed the restore test, the newest and the total size.
+ else{const tiles=el('div','backup-tiles'),tile=(label,value,tone='')=>{const t=el('div','today-tile '+tone);t.append(el('span','today-tile-label',label),el('strong','today-tile-value',String(value)));return t;};
+  const verified=data.archives.filter(a=>a.verified).length,newest=data.archives.map(a=>a.created).filter(Boolean).sort().at(-1);
+  tiles.append(tile('Archives',data.archives.length),tile('Restore tests passed',verified+'/'+data.archives.length,verified===data.archives.length?'decision':'late'),tile('Last backup',newest?date(newest):'—'),tile('Total size',fileSize(data.archives.reduce((sum,a)=>sum+(a.bytes||0),0))));list.append(tiles);}
  for(const archive of data.archives) {
   const row=el('div','backup-row'), main=el('div'), actions=el('div','backup-actions');
   main.append(el('strong','',archive.created?dateTime(archive.created):archive.name),

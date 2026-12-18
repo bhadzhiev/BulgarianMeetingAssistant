@@ -3799,25 +3799,52 @@ function upcomingLine(event,today){
  const day=AtlantaUX.iso(new Date(event.start))===today?'Today':'Tomorrow',line=el('div','daily-row today-meeting'),main=el('div');
  const meta=[day+' '+clockTime(event.start)+'–'+clockTime(event.end),AtlantaUX.count(event.people,'person','people'),event.online&&'Online',event.response==='needsAction'&&'Not answered yet'].filter(Boolean).join(' · ');
  main.append(el('span','',event.title),el('p','hint',meta));line.append(main);
- line.append(actionBtn('secondary small-action','Record',async()=>{await $('new-meeting').onclick();const title=$('meeting-title');title.value=event.title==='(No title)'?'':event.title;title.dispatchEvent(new Event('input'));title.focus();}));
+ line.append(actionBtn('secondary small-action','Record',()=>recordEvent(event)));
  return line;
+}
+async function recordEvent(event){await $('new-meeting').onclick();const title=$('meeting-title');title.value=event.title==='(No title)'?'':event.title;title.dispatchEvent(new Event('input'));title.focus();}
+// Up next (2026-12-18): the first calendar meeting that has not ended, as one card with its actions; the rest stay in
+// Upcoming meetings. It uses the calendar rows that Today already read.
+function upNextCard(event,today){
+ const started=Date.parse(event.start)<=Date.now(),day=AtlantaUX.iso(new Date(event.start))===today?'Today':'Tomorrow',card=el('section','card today-up-next');
+ const when=el('span','today-up-next-when',started?'Now · until '+clockTime(event.end):'Up next · '+day+' '+clockTime(event.start)+'–'+clockTime(event.end));
+ const meta=[AtlantaUX.count(event.people,'person','people'),event.online&&'Online',event.response==='needsAction'&&'Not answered yet'].filter(Boolean).join(' · ');
+ const actions=el('div','action-group');actions.append(actionBtn('secondary','Prepare me',()=>openPrepare()),actionBtn('primary','Record',()=>recordEvent(event)));
+ card.append(when,el('h2','today-up-next-title',event.title),el('p','hint',meta),actions);return card;
+}
+// The day at a glance (2026-12-18): the date and counts by code from what Today already read. Open tasks are the
+// person's own once a profile is chosen; meetings count only with a calendar that was read.
+function todayGlance(attention,upcoming,today,archived){
+ const now=new Date(),box=el('div','today-glance'),counts=el('div','today-counts');
+ box.append(el('span','today-date',now.toLocaleDateString('en-GB',{weekday:'long'})+' · '+date(today)+' · Week '+AtlantaUX.isoWeek(now)));
+ const open=(itemsData.items||[]).filter(i=>i.kind==='task'&&!i.dismissed&&i.acceptance_state!=='proposed'&&AtlantaTasks.isOpen(i)&&(!i.snoozed_until||i.snoozed_until<=today)&&AtlantaTasks.inActiveProjects(i,archived)&&(!managerSelf||AtlantaTasks.inView(i,'mine',{self:managerSelf,people:state.people||[],today})));
+ const late=open.filter(i=>i.due_date&&i.due_date<today).length,decisions=(attention.groups?.decisions||[]).length;
+ if(upcoming.enabled&&upcoming.connected&&!upcoming.error)counts.append(el('span','today-count',AtlantaUX.count((upcoming.events||[]).filter(e=>AtlantaUX.iso(new Date(e.start))===today).length,'meeting')+' today'));
+ counts.append(el('span','today-count',AtlantaUX.count(open.length,'open task')));
+ if(late)counts.append(el('span','today-count late',late+' overdue'));
+ if(decisions)counts.append(el('span','today-count decision',AtlantaUX.count(decisions,'decision')+' waiting'));
+ box.append(counts);return box;
 }
 function renderToday(attention,upcoming={}){
  const body=$('today-body'),top=el('div','action-group today-top');body.replaceChildren();
  top.append(actionBtn('secondary small-action today-weekly','Weekly review →',()=>openWeekly('')));body.append(top);
  const today=AtlantaUX.iso(new Date()),archived=new Set((state.projects?.projects||[]).filter(p=>p.archived).map(p=>p.id));
  const groups=AtlantaTasks.todayGroups(itemsData.items||[],{self:managerSelf,people:state.people||[],projects:state.projects?.projects||[],today,focus:stored('task-focus-ids').split(',').filter(Boolean),archived});
+ body.prepend(todayGlance(attention,upcoming,today,archived));
  // Checks and delegated work need the person's profile, as in Needs me.
  if(!attention.person_id){const ask=selfPrompt(()=>perform(loadToday));const select=el('select');select.setAttribute('aria-label','My profile');select.append(option('Choose my profile…',''),...(state.people||[]).map(p=>option(p.name,p.id)));
   select.onchange=()=>{managerSelf=select.value;store('manager-self',select.value);perform(loadToday);};const note=el('div','notice today-profile');note.append(el('span','','Choose your profile to see the checks on your tasks and the work you delegated.'),select);body.append(ask||note);}
  const task=(item,reason,day)=>({text:item.text,task_id:item.id,reason,date:day,project:(item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)?.name).filter(Boolean).join(', ')});
  // Upcoming meetings show only with a connected calendar and the setting on; a read error says so in its place.
  if(upcoming.enabled&&upcoming.connected){
-  const section=el('section','card daily-panel today-section today-upcoming'),head=el('div','card-heading'),events=upcoming.events||[];
-  head.append(el('h2','','Upcoming meetings'+(events.length?' · '+events.length:'')),actionBtn('quiet small-action','Refresh',()=>perform(async()=>{await api('/api/calendar/upcoming?refresh=1');await loadToday();})));section.append(head);
+  const events=upcoming.events||[],next=upcoming.error?null:events.find(event=>Date.parse(event.end)>Date.now()),later=events.filter(event=>event!==next);
+  if(next)body.append(upNextCard(next,today));
+  const section=el('section','card daily-panel today-section today-upcoming'),head=el('div','card-heading');
+  head.append(el('h2','','Upcoming meetings'+(later.length?' · '+later.length:'')),actionBtn('quiet small-action','Refresh',()=>perform(async()=>{await api('/api/calendar/upcoming?refresh=1');await loadToday();})));section.append(head);
   if(upcoming.error)section.append(el('p','notice warning','The calendar could not be read: '+upcoming.error));
   else if(!events.length)section.append(emptyNote('No meetings with other people until the end of tomorrow.'));
-  for(const event of events)section.append(upcomingLine(event,today));
+  else if(!later.length)section.append(emptyNote('No other meetings until the end of tomorrow.'));
+  for(const event of later)section.append(upcomingLine(event,today));
   body.append(section);
  }
  const sections=[

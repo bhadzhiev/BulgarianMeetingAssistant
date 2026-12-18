@@ -23,3 +23,14 @@ assert.match(app,/\$\('readiness-test-mic'\)\.onclick=\(\)=>\$\('check-mic'\)\.c
 assert.match(css,/#setup-meter,#bar-meter\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\)\}/);
 assert.match(css,/\.readiness\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(200px,1fr\)\);gap:8px\}/);
 console.log('Level bars PASS: 18 values, clamped, meters kept, the local mic test beside the readiness tiles.');
+// Live recording (2026-12-18, Stitch): the recording meter draws bars too, the timer is mono, each marker shows its key.
+{
+ const fs=require('node:fs'),assert=require('node:assert/strict'),app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/style.css','utf8');
+ assert.equal((app.match(/showLevel\('recording-meter',/g)||[]).length,2,'both level updates of the recording screen draw the bars');
+ assert.doesNotMatch(app,/\$\('recording-meter'\)\.value=/);
+ assert.match(html,/<meter id="recording-meter"[^>]*><\/meter><span class="level-bars recording-bars" data-meter="recording-meter" aria-hidden="true"><\/span>/);
+ for(const [kind,key] of [['important',1],['decision',2],['check',3]])assert.match(html,new RegExp('data-marker="'+kind+'" data-key="'+key+'" title="Key '+key+'"'));
+ assert.match(css,/#recording #timer\{font:500 56px\/1\.3 var\(--mono\)/);
+ assert.match(css,/\.marker-bar \[data-marker\]::after\{content:attr\(data-key\);/);
+ console.log('Recording screen PASS: bars from the recording meter, a mono timer, the marker keys.');
+}

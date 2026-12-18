@@ -780,7 +780,7 @@ function renderState() {
   const a=state.active; $('recording-title').textContent=a.title; $('recording-mode').textContent=a.mode==='online'?'ONLINE · MAC AUDIO + MICROPHONE':'IN PERSON · MICROPHONE';
   // A state snapshot can be older than the last live event; the timer never goes back.
   if(lastLive?.meeting_id===a.id){a.duration=Math.max(a.duration||0,lastLive.duration);a.level=lastLive.level;}
-  $('recording-status').textContent=statusNames[a.status]||a.status; $('timer').textContent=time(a.duration); $('recording-meter').value=a.level||0;
+  $('recording-status').textContent=statusNames[a.status]||a.status; $('timer').textContent=time(a.duration); showLevel('recording-meter',a.level||0);
   if(a.microphone_status&&a.microphone_status!=='connected')$('recording-status').textContent='Microphone unavailable · retrying';
   const enabled=['recording','paused'].includes(a.status); $('pause').disabled=$('stop').disabled=!enabled;
   $('pause').textContent=a.status==='paused'?'▶ Resume':'Ⅱ Pause'; $('recording-indicator').classList.toggle('paused',a.status!=='recording');
@@ -4195,7 +4195,7 @@ function showLive(values) {
  lastLive=values;
  if(!state?.active||state.active.id!==values.meeting_id) return;
  state.active.duration=Math.max(state.active.duration||0,values.duration); state.active.level=values.level;
- $('timer').textContent=time(state.active.duration); $('recording-meter').value=values.level||0;
+ $('timer').textContent=time(state.active.duration); showLevel('recording-meter',values.level||0);
  if(!$('recording-bar').hidden){$('bar-timer').textContent=$('timer').textContent;showLevel('bar-meter',values.level||0);}
 }
 function listen() {

@@ -1391,6 +1391,15 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .task-timeline .task-timeline-event>small{margin:0;font:500 11px var(--mono);color:var(--muted)}
 .task-timeline .task-timeline-event>strong{margin:0}
 
+/* Team Reviews (2026-12-18, Stitch): the person head with the avatar and three tiles, and the review history as one
+   timeline: the list keeps its left line (1780), and each review gets a dot on it, as the task history. */
+.team-history-head h2{display:flex;align-items:center;gap:10px}
+.team-history-head h2 .speaker-badge{flex:none;width:32px;height:32px;font-size:12px}
+.team-history-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0 14px}
+.team-review-timeline>.entity-card{position:relative}
+.team-review-timeline>.entity-card::before{content:'';position:absolute;left:-26px;top:18px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--accent-fill)}
+.team-review-timeline>.entity-card:first-child::before{background:var(--accent-fill)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

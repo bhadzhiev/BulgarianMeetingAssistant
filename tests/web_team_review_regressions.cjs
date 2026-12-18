@@ -24,3 +24,13 @@ assert.match(app,/if\(teamReviewId\)q\.set\('review',teamReviewId\)/);
 // Export is a local Markdown file.
 assert.match(slice('function exportTeamReview(r){'),/new Blob\(\[text\],\{type:'text\/markdown'\}\)/);
 console.log('Team review PASS: Prepare 1:1, period, draft/finalize/version, notes, list, route, export.');
+// Person head and review timeline (2026-12-18, Stitch): the avatar and three tiles counted by code; a dot for each review on the list's line.
+{
+ const fs=require('node:fs'),assert=require('node:assert/strict'),app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
+ assert.match(app,/name=el\('h2','',person\.name\);name\.prepend\(avatar\(person\.name\)\);/);
+ assert.match(app,/const finals=rows\.filter\(r=>r\.status==='finalized'\)\.sort\(/);
+ assert.match(app,/tiles\.append\(tile\('Finalized reviews',finals\.length\),tile\('Open agreements',open\.length,open\.length\?'decision':''\),tile\('Last review',/);
+ assert.match(css,/\.team-review-timeline>\.entity-card::before\{content:'';position:absolute;left:-26px;top:18px;/);
+ assert.match(css,/\.team-review-timeline\{border-left:2px solid var\(--line\)/,'the list keeps the one line');
+ console.log('Team review history PASS: avatar, three tiles, one line with a dot for each review.');
+}

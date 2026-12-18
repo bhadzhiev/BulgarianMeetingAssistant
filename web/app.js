@@ -5243,9 +5243,12 @@ function renderTeamHistory(){
  const person=(state.people||[]).find(p=>p.id===teamHistoryPersonId);if(!person){box.append(emptyNote('This person is no longer in People. The reviews remain in the archive.'));return;}
  if(teamHistoryLoading){box.append(el('p','hint','Loading '+person.name+'’s history…'));return;}if(teamHistoryError){box.append(el('p','error',teamHistoryError),actionBtn('secondary','Retry history',()=>loadTeamHistory(person.id)));return;}
  const rows=teamHistoryRows.filter(r=>r.person_id===person.id),head=el('section','card team-history-head');
- const top=el('div','card-heading');top.append(el('h2','',person.name),actionBtn('quiet small-action','Open profile',()=>openPerson(person.id)));head.append(top);
+ const top=el('div','card-heading'),name=el('h2','',person.name);name.prepend(avatar(person.name));top.append(name,actionBtn('quiet small-action','Open profile',()=>openPerson(person.id)));head.append(top);
  const draft=rows.find(r=>r.status==='draft'),actions=el('div','action-group');actions.append(draft?actionBtn('primary','Continue preparation',()=>openTeamReview(draft.id)):actionBtn('primary','Prepare next conversation',()=>openPrepareReview(person)));head.append(actions);box.append(head);
- const open=openReviewAgreements(rows),next=el('section','card team-next-conversation');next.append(el('h3','','For the next conversation'));
+ const open=openReviewAgreements(rows),next=el('section','card team-next-conversation');
+ // The person in numbers (2026-12-18, Stitch): finalized reviews, open agreements and the end of the last review, by code.
+ const finals=rows.filter(r=>r.status==='finalized').sort((a,b)=>(b.period?.end||'').localeCompare(a.period?.end||'')),tiles=el('div','team-history-tiles'),tile=(label,value,tone='')=>{const t=el('div','today-tile '+tone);t.append(el('span','today-tile-label',label),el('strong','today-tile-value',String(value)));return t;};
+ tiles.append(tile('Finalized reviews',finals.length),tile('Open agreements',open.length,open.length?'decision':''),tile('Last review',finals[0]?.period?.end?date(finals[0].period.end):'—'));head.insertBefore(tiles,head.lastChild);next.append(el('h3','','For the next conversation'));
  if(!open.length)next.append(el('p','hint','No open agreements recorded. Add what you agree after the conversation.'));
  for(const a of open){const line=el('div','team-history-agreement');line.append(el('p','',a.text),el('p','hint',(a.owner==='manager'?'My support':a.owner==='both'?'Both':'The person')+(a.due_date?' · check by '+date(a.due_date):'')),actionBtn('quiet small-action','Check agreement',()=>openTeamReview(a.review_id)));if(a.expected_result)line.append(el('p','hint','Expected: '+a.expected_result));next.append(line);}box.append(next);
  const order=el('select');order.setAttribute('aria-label','History order');order.append(option('Newest first','newest'),option('Oldest first','oldest'));

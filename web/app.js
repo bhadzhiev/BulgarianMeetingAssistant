@@ -3896,6 +3896,11 @@ function renderToday(attention,upcoming={}){
  // Paused work does not call for action, but it never disappears without a word (2026-12-16).
  if(split.held.length){const held=el('details','today-on-hold');held.append(el('summary','',AtlantaUX.count(split.held.length,'task')+' in On hold projects'),el('p','hint','These tasks would show above if their project was active. Put one in Focus, or set its next check, to keep it in Today.'),...split.held.map(attentionLine));body.append(held);}
  if(groups.inbox){const inbox=el('div','notice today-inbox');inbox.append(el('span','',AtlantaUX.count(groups.inbox,'proposed task')+' wait in the Inbox.'),actionBtn('secondary small-action','Open Inbox',()=>perform(()=>openWorkView('inbox'))));body.append(inbox);}
+ // Two columns (2026-12-18, Spatial Dock): the meetings of the day stand left as a timeline and the work that needs the
+ // person right. A narrow window keeps one column, meetings first; without a calendar the page keeps its one column.
+ const day=[...body.children].filter(node=>node.matches('.today-up-next,.today-upcoming'));
+ if(day.length){const columns=el('div','today-columns'),meetings=el('div','today-meetings'),work=el('div','today-work');
+  work.append(...[...body.children].filter(node=>!node.matches('.today-glance,.today-top')&&!day.includes(node)));meetings.append(...day);columns.append(meetings,work);body.append(columns);}
 }
 // Opens My Work on one task view, as its view buttons do.
 async function openWorkView(key){managerView=key;store('manager-view',key);workTab='task';inboxOnPurpose=key==='inbox';await $('open-tasks').onclick();}

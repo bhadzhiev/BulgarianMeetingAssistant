@@ -4556,14 +4556,26 @@ const PROJECT_HEALTH={off_track:['danger','Off track'],attention:['warn','Needs 
 const RISK_IMPACT={high:'High impact',medium:'Medium impact',low:'Low impact'};
 // What the project needs now (2026-12-15), above Health: the next milestone, what requires attention and the last 7
 // days. Counted by code on the server (app/project_overview.py); the person opens the work to decide.
+// A numbered jump row (2026-12-18, Stitch): 01 Now · 02 Health · 03 Milestones · 04 Risks, so each part of a long overview
+// is one click away. It names the sections that the overview shows.
+function addProjectJump(box){
+ const sections=[...box.children].filter(node=>node.matches?.('.project-now,.project-health,.project-milestones,.project-risks'));if(sections.length<2)return;
+ const nav=el('nav','project-jump');nav.setAttribute('aria-label','Project sections');
+ sections.forEach((section,i)=>{const title=(section.querySelector('h3')?.textContent||'').split(' · ')[0];nav.append(btn('quiet project-jump-item',String(i+1).padStart(2,'0')+' '+title,()=>section.scrollIntoView({block:'start'})));});
+ sections[0].before(nav);
+}
 function projectNowBlock(project){
  const now=project.overview;if(!now)return null;
  const box=el('section','project-now');box.append(el('h3','','Now'));
  const next=now.next_milestone,line=el('p','project-now-next');
+ // Metric tiles (2026-12-18, Stitch): the next milestone, what needs attention and the recent changes, counted by code.
+ const tiles=el('div','project-now-tiles'),tile=(label,value,note,tone='')=>{const t=el('div','today-tile '+tone);t.append(el('span','today-tile-label',label),el('strong','today-tile-value',value),el('span','today-tile-note',note));return t;};
+ tiles.append(tile('Next milestone',next?next.done+'/'+next.total:'–',next?next.name:'No open milestone'),tile('Needs attention',String(now.attention.length),now.attention.length?'See the list below':'Nothing now',now.attention.length?'late':''),tile('Last '+now.recent_days+' days',String(now.recent.length),now.recent.length?'Recorded changes':'No changes'));
+ box.append(tiles);
  if(next){const state=MILESTONE_STATES[next.state];line.append(el('span','project-now-label','Next milestone: '),el('strong','',next.name),
   el('span','hint',' · '+(next.target_date?'Due '+date(next.target_date):next.start_date?'Starts '+date(next.start_date):'No date')+' · '+next.done+' of '+next.total+' tasks done'));if(state)line.append(' ',statusBadge({tone:state[0],label:state[1]}));}
- else line.append(el('span','hint','No open milestone.'));
- box.append(line);
+ // Without a milestone the tile says so; the line repeats nothing (2026-12-18).
+ if(next)box.append(line);
  const part=(title,rows,empty)=>{const wrap=el('div','project-now-part');wrap.append(el('h4','',title));
   if(rows.length){const list=el('ul','project-now-list');list.append(...rows.map(row=>el('li','project-now-'+row.key,row.text)));wrap.append(list);}else wrap.append(el('p','hint',empty));return wrap;};
  const grid=el('div','project-now-grid');grid.append(part('Requires attention',now.attention,'Nothing needs attention.'),part('Last '+now.recent_days+' days',now.recent,'No recorded changes.'));
@@ -4769,7 +4781,7 @@ function renderWorkspace(){
   // Delivery first (2026-12-17): what needs attention, the milestones, the risks and the open work. The setup and the settings
   // of the project wait in one closed section at the end.
   if(real){const owner=(state.people||[]).find(p=>p.id===current.owner_person_id)?.name,facts=[owner&&'Owner '+owner,current.target_date&&'Target '+date(current.target_date)].filter(Boolean).join(' · ');if(facts)top.append(el('span','hint project-facts',facts));
-   box.append(projectStage(current,data.items||[]),...[projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));}
+   box.append(projectStage(current,data.items||[]),...[projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));addProjectJump(box);}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?i.status==='open':i.status==='accepted'));
    if(rows.length){box.append(el('h3','',title+' · '+rows.length));for(const item of rows.slice(0,5))box.append(workCard(item));

@@ -3850,9 +3850,11 @@ async function loadToday(){
 }
 // One upcoming meeting: when, what, how many people; Record starts New meeting with its title.
 function upcomingLine(event,today){
- const day=AtlantaUX.iso(new Date(event.start))===today?'Today':'Tomorrow',line=el('div','daily-row today-meeting'),main=el('div');
- const meta=[day+' '+clockTime(event.start)+'–'+clockTime(event.end),AtlantaUX.count(event.people,'person','people'),event.online&&'Online',event.response==='needsAction'&&'Not answered yet'].filter(Boolean).join(' · ');
- main.append(el('span','',event.title),el('p','hint',meta));line.append(main);
+ // A timeline row (2026-12-18, Stitch): the start in a mono column, the title and facts, a chip when a reply is missing.
+ const day=AtlantaUX.iso(new Date(event.start))===today?'Today':'Tomorrow',line=el('div','daily-row today-meeting'),main=el('div','today-meeting-main'),when=el('span','today-meeting-when',clockTime(event.start));
+ const meta=[day!=='Today'&&day,clockTime(event.start)+'–'+clockTime(event.end),AtlantaUX.count(event.people,'person','people'),event.online&&'Online'].filter(Boolean).join(' · ');
+ main.append(el('span','',event.title),el('p','hint',meta));line.append(when,main);
+ if(event.response==='needsAction')line.append(el('span','today-chip warn','Not answered yet'));
  line.append(actionBtn('secondary small-action','Record',()=>recordEvent(event)));
  return line;
 }
@@ -3873,10 +3875,13 @@ function todayGlance(attention,upcoming,today,archived){
  const box=el('div','today-glance'),counts=el('div','today-counts');
  const open=(itemsData.items||[]).filter(i=>i.kind==='task'&&!i.dismissed&&i.acceptance_state!=='proposed'&&AtlantaTasks.isOpen(i)&&(!i.snoozed_until||i.snoozed_until<=today)&&AtlantaTasks.inActiveProjects(i,archived)&&(!managerSelf||AtlantaTasks.inView(i,'mine',{self:managerSelf,people:state.people||[],today})));
  const late=open.filter(i=>i.due_date&&i.due_date<today).length,decisions=(attention.groups?.decisions||[]).length;
- if(upcoming.enabled&&upcoming.connected&&!upcoming.error)counts.append(el('span','today-count',AtlantaUX.count((upcoming.events||[]).filter(e=>AtlantaUX.iso(new Date(e.start))===today).length,'meeting')+' today'));
- counts.append(el('span','today-count',AtlantaUX.count(open.length,'open task')));
- if(late)counts.append(el('span','today-count late',late+' overdue'));
- if(decisions)counts.append(el('span','today-count decision',AtlantaUX.count(decisions,'decision')+' waiting'));
+ // Metric tiles (2026-12-18, Stitch): a label, a big number and one line of context, all counted by code.
+ const tile=(label,value,note,tone='')=>{const t=el('div','today-tile '+tone);t.append(el('span','today-tile-label',label),el('strong','today-tile-value',String(value)),el('span','today-tile-note',note));return t;};
+ if(upcoming.enabled&&upcoming.connected&&!upcoming.error){const day=(upcoming.events||[]).filter(e=>AtlantaUX.iso(new Date(e.start))===today),next=day.find(e=>Date.parse(e.end)>Date.now());
+  counts.append(tile('Meetings today',day.length,next?'Next at '+clockTime(next.start):'None left today'));}
+ counts.append(tile(managerSelf?'My open tasks':'Open tasks',open.length,late?AtlantaUX.count(late,'task')+' past due':'None past due'),
+  tile('Overdue',late,late?'Due date has passed':'All on time',late?'late':''),
+  tile('Decisions waiting',decisions,decisions?'They wait for you':'Nothing waits',decisions?'decision':''));
  box.append(counts);return box;
 }
 function renderToday(attention,upcoming={}){
@@ -3889,7 +3894,15 @@ function renderToday(attention,upcoming={}){
  if(!attention.person_id){const ask=selfPrompt(()=>perform(loadToday));const select=el('select');select.setAttribute('aria-label','My profile');select.append(option('Choose my profile…',''),...(state.people||[]).map(p=>option(p.name,p.id)));
   select.onchange=()=>{managerSelf=select.value;store('manager-self',select.value);perform(loadToday);};const note=el('div','notice today-profile');note.append(el('span','','Choose your profile to see the checks on your tasks and the work you delegated.'),select);body.append(ask||note);}
  const task=(item,reason,day)=>({text:item.text,task_id:item.id,reason,date:day,project:(item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)?.name).filter(Boolean).join(', ')});
- // Upcoming meetings show only with a connected calendar and the setting on; a read error says so in its place.
+ // Recent conversations (2026-12-18, Stitch): the last three ready meetings from the list the app already holds, as small
+// cards with the duration in mono. No new read.
+ let recentSection=null;const recent=(state.meetings||[]).filter(m=>m.status==='ready').slice(0,3);
+ if(recent.length){const section=el('section','card daily-panel today-section today-recent'),head=el('div','card-heading'),list=el('div','today-recent-list');
+  head.append(el('h2','','Recent conversations'),actionBtn('quiet small-action','All meetings',()=>openConversations()));
+  for(const m of recent){const card=btn('today-recent-card','',()=>perform(()=>openMeeting(m.id))),top=el('span','today-recent-top');top.append(el('strong','',m.title),el('span','today-recent-time',m.duration?shortDuration(m.duration):''));
+   card.append(top,el('span','hint',[date(m.created),projectList().find(p=>p.id===m.project_id)?.name].filter(Boolean).join(' · ')));list.append(card);}
+  section.append(head,list);recentSection=section;}
+// Upcoming meetings show only with a connected calendar and the setting on; a read error says so in its place.
  if(upcoming.enabled&&upcoming.connected){
   const events=upcoming.events||[],next=upcoming.error?null:events.find(event=>Date.parse(event.end)>Date.now()),later=events.filter(event=>event!==next);
   if(next)body.append(upNextCard(next,today));
@@ -3932,7 +3945,8 @@ function renderToday(attention,upcoming={}){
  if(groups.inbox){const inbox=el('div','notice today-inbox');inbox.append(el('span','',AtlantaUX.count(groups.inbox,'proposed task')+' wait in the Inbox.'),actionBtn('secondary small-action','Open Inbox',()=>perform(()=>openWorkView('inbox'))));body.append(inbox);}
  // Two columns (2026-12-18, Spatial Dock): the meetings of the day stand left as a timeline and the work that needs the
  // person right. A narrow window keeps one column, meetings first; without a calendar the page keeps its one column.
- const day=[...body.children].filter(node=>node.matches('.today-up-next,.today-upcoming'));
+ if(recentSection)body.append(recentSection);
+ const day=[...body.children].filter(node=>node.matches('.today-up-next,.today-upcoming,.today-recent'));
  if(day.length){const columns=el('div','today-columns'),meetings=el('div','today-meetings'),work=el('div','today-work');
   work.append(...[...body.children].filter(node=>!node.matches('.today-glance,.today-top')&&!day.includes(node)));meetings.append(...day);columns.append(meetings,work);body.append(columns);}
 }

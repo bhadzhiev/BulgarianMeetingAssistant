@@ -58,8 +58,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   `task-model.js` (`AtlantaTasks`: pure view/filter logic, unit-tested from JS),
   `ux.js`/`forms.js`/`status.js` helpers. Components are helper functions (`btn`, `actionBtn`,
   `el`, `statusBadge`, `originChip`, `segmentedChoice`), not classes. Today (`?view=today`, the start page) joins Focus, Needs me
-  and `AtlantaTasks.todayGroups` without new data; it opens with the date, counts by code and an Up next card made from the
-  calendar rows it already reads (2026-12-18). From a 1280px window the meetings stand in a left column and the work in a
+  and `AtlantaTasks.todayGroups` without new data; it opens with metric tiles counted by code, an Up next card made from the
+  calendar rows it already reads, a meeting timeline and the three recent conversations from the meeting list (2026-12-18). From a 1280px window the meetings stand in a left column and the work in a
   right one; narrower windows and a page without a calendar keep one column. State flows:
   `loadTasks()` → `/api/items?light=1` → `itemsData` → `renderTasks()`. A light list row has no history (only
   `last_update`, `completed_at` and `email_sent`), and a light task row has no evidence snapshots either; the task editor reads one item in

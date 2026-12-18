@@ -34,11 +34,12 @@ c.itemsData={items:[task('1',{due_date:'2000-01-01'}),task('2'),task('3',{dismis
 const glance=(attention,upcoming)=>text(c.todayGlance(attention,upcoming,today,new Set()));
 let out=glance({groups:{decisions:[{},{}]}},{enabled:true,connected:true,events:[{start:later},{start:'2000-01-01T10:00:00Z'}]});
 assert.doesNotMatch(out,/Week \d+/,'the date moved to the page eyebrow (2026-12-18)');
-assert.match(out,/meetings? today/);assert.match(out,/3 open tasks/,'hidden, proposed and done tasks stay out');
-assert.match(out,/1 overdue/);assert.match(out,/2 decisions waiting/);
+// Metric tiles (2026-12-18): a label, a big number and a line of context.
+assert.match(out,/Meetings today\|\d+\|(Next at \d\d:\d\d|None left today)/);assert.match(out,/Open tasks\|3\|1 task past due/,'hidden, proposed and done tasks stay out');
+assert.match(out,/Overdue\|1\|Due date has passed/);assert.match(out,/Decisions waiting\|2\|They wait for you/);
 out=glance({groups:{}},{enabled:true,connected:true,error:'offline',events:[]});
-assert.doesNotMatch(out,/today\|/,'no meeting count without a calendar that was read');assert.doesNotMatch(out,/overdue\|.*waiting/);
-c.managerSelf='me';out=glance({groups:{}},{});assert.match(out,/1 open task(?!s)/,'with a profile, the own tasks');
+assert.doesNotMatch(out,/Meetings today/,'no meeting count without a calendar that was read');assert.match(out,/Overdue\|1\|Due date has passed/);assert.match(out,/Decisions waiting\|0\|Nothing waits/);
+c.managerSelf='me';out=glance({groups:{}},{});assert.match(out,/My open tasks\|1\|None past due/,'with a profile, the own tasks');
 
 // Wiring: Record works from both places, the card replaces the first row, the rest keep their list.
 const render=slice('function renderToday(','// Opens My Work');
@@ -48,5 +49,11 @@ assert.match(render,/emptyNote\('No other meetings until the end of tomorrow\.'\
 assert.match(app,/line\.append\(actionBtn\('secondary small-action','Record',\(\)=>recordEvent\(event\)\)\);/);
 assert.doesNotMatch(slice('async function recordEvent(','function renderToday('),/api\(/,'no new request');
 assert.match(css,/\.today-up-next-when\{[^}]*color:var\(--ok\);background:var\(--ok-soft\)/);
-assert.match(css,/\.today-count\.late\{color:var\(--warn-ink\)/);
+assert.match(css,/\.today-tile\.late\{border-color:var\(--warn-line\)\}/);
+// Recent conversations and the timeline rows (2026-12-18): the meeting list in memory, no new read; a chip for a missing reply.
+const recent=slice('// Recent conversations (2026-12-18','// Upcoming meetings show only');
+assert.match(recent,/\(state\.meetings\|\|\[\]\)\.filter\(m=>m\.status==='ready'\)\.slice\(0,3\)/);assert.doesNotMatch(recent,/api\(/);
+assert.match(app,/if\(event\.response==='needsAction'\)line\.append\(el\('span','today-chip warn','Not answered yet'\)\);/);
+assert.match(css,/\.today-recent-card\{display:grid;grid-template-columns:minmax\(0,1fr\);/,'a long title never pushes the duration out');
+assert.match(css,/\.today-up-next\{[^}]*box-shadow:inset 0 3px 0 var\(--accent-fill\)\}/,'the next meeting stands apart');
 console.log('Today glance PASS: ISO week, counts by code, Up next with Prepare me and Record, no new request.');

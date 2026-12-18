@@ -1227,6 +1227,21 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 @keyframes backdrop-enter{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){dialog[open],dialog[open]::backdrop,#task-panel.docked[open]{animation:none}*{transition-duration:0s!important}}
 
+/* Today timeline and recent conversations (2026-12-18, Stitch): a mono time column, a chip for a missing reply, and small
+   cards with the duration in mono. */
+.today-meeting{display:grid!important;grid-template-columns:64px minmax(0,1fr) auto auto;align-items:center;gap:4px 12px}
+.today-meeting-when{display:grid;font:500 13px var(--mono);color:var(--text-strong);font-variant-numeric:tabular-nums}
+.today-meeting-main{min-width:0}.today-meeting-main .hint{margin:2px 0 0}
+.today-chip{padding:2px 8px;font:500 11px var(--mono);border-radius:999px;white-space:nowrap}
+.today-chip.warn{color:var(--warn-ink);background:var(--warn-soft)}
+@media(min-width:1280px){.today-meetings .today-meeting{grid-template-columns:52px minmax(0,1fr)}.today-meetings .today-meeting>:is(.today-chip,button){grid-column:2;justify-self:start}}
+.today-recent-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.today-recent-card{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;width:100%;min-width:0;box-sizing:border-box;margin:0;padding:10px 12px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:none}
+.today-recent-card:hover:not(:disabled){border-color:color-mix(in srgb,var(--accent-fill) 45%,var(--line));background:var(--surface)}
+.today-recent-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.today-recent-top strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.today-recent-time{flex:none;font:500 11px var(--mono);color:var(--ok)}
+.today-recent-card .hint{margin:0;font-size:12px}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.
@@ -2747,11 +2762,15 @@ main:focus{outline:none}
    meeting as the one prominent card. Amber marks urgency, emerald the meeting that is on now. */
 .today-glance{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
 .today-date{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
-.today-counts{display:flex;flex-wrap:wrap;gap:6px}
-.today-count{padding:3px 10px;font:500 12px var(--mono);color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:6px}
-.today-count.late{color:var(--warn-ink);background:var(--warn-soft);border-color:var(--warn-line)}
-.today-count.decision{color:var(--ok);background:var(--ok-soft);border-color:var(--ok-line)}
-.today-up-next{display:grid;gap:6px;padding:20px 24px}
+.today-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;flex:1 1 100%}
+/* Metric tiles (2026-12-18, Stitch): a mono label, a big number, a line of context; amber when late, emerald when a decision waits. */
+.today-tile{display:grid;gap:2px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.today-tile-label{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.today-tile-value{font:700 30px/1.15 var(--display);color:var(--text-strong);font-variant-numeric:tabular-nums}
+.today-tile-note{font-size:12px;color:var(--muted)}
+.today-tile.late{border-color:var(--warn-line)}.today-tile.late .today-tile-value,.today-tile.late .today-tile-note{color:var(--warn-ink)}
+.today-tile.decision{border-color:var(--ok-line)}.today-tile.decision .today-tile-value{color:var(--ok)}
+.today-up-next{display:grid;gap:6px;padding:20px 24px;border-color:color-mix(in srgb,var(--accent-fill) 45%,var(--line));box-shadow:inset 0 3px 0 var(--accent-fill)}
 .today-up-next-when{justify-self:start;padding:3px 10px;font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ok);background:var(--ok-soft);border-radius:999px}
 .today-up-next-title{margin:6px 0 0;font-family:var(--display);font-size:20px;font-weight:700;color:var(--text-strong)}
 .today-up-next .hint{margin:0}.today-up-next .action-group{justify-content:flex-end;margin-top:8px}

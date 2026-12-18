@@ -1311,6 +1311,19 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .prepare-source{display:flex;align-items:center;justify-content:center;gap:8px;max-width:max-content;margin:12px auto;padding:6px 14px;font-size:12px;color:var(--ok);background:var(--ok-soft);border-radius:999px}
 .prepare-source::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--ok)}
 
+/* Team Workload (2026-12-18, Stitch): mono counts and quiet zeros, small mono column labels, a state bar under each name
+   with its legend, and an amber edge on a row with past-due work. Colours stand for states, not for people. */
+.workload-table th{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.workload-table .workload-count{font-family:var(--mono);font-size:13px}
+.workload-table .workload-count.none{color:var(--line-strong)}
+.workload-table tbody tr:not(.workload-detail):hover{background:var(--surface)}
+.workload-table tr.late>td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+.workload-mix{display:flex;width:150px;height:6px;margin:6px 0 2px 34px;overflow:hidden;border-radius:999px;background:var(--surface)}
+.workload-mix i{flex:var(--share) 1 0;min-width:4px}
+.workload-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0 12px;font-size:12px;color:var(--muted)}
+.workload-legend span{display:inline-flex;align-items:center;gap:6px}.workload-legend i{width:10px;height:10px;border-radius:3px}
+.mix-in_progress{background:var(--info)}.mix-waiting{background:var(--warn)}.mix-review{background:var(--accent-fill)}.mix-todo{background:var(--line-strong)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

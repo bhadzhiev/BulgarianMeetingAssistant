@@ -4891,11 +4891,18 @@ function renderWorkload(data){
  const panel=$('team-workload-panel'),people=new Map((state.people||[]).map(p=>[p.id,p]));panel.replaceChildren();
  panel.append(el('p','hint','Open tasks of the people in your team today. Atlanta counts them from the tasks; a count does not judge a person. Tasks in On hold projects have their own column and do not count in the others. Open a person to see the work.'));
  if(!data.members.length){panel.append(emptyNote('Nobody is in your team today. Add people in My team.'));return;}
+ // The legend of the state bars (2026-12-18, Stitch): the colours stand for states, never for a judgement of a person.
+ const legend=el('div','workload-legend');legend.setAttribute('aria-hidden','true');for(const [key,label] of [['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['todo','To do']]){const item=el('span','');item.append(el('i','mix-'+key),document.createTextNode(label));legend.append(item);}panel.append(legend);
  const table=el('table','workload-table'),head=el('tr');head.append(el('th','','Person'),...WORKLOAD_COLUMNS.map(([,title])=>el('th','',title)));table.append(el('thead'),el('tbody'));table.tHead.append(head);
  for(const person of data.members){
   // Open counts what the person owns and what they share, as the states beside it do.
   const row={...person,open:person.owned+person.shared};
   const name=people.get(row.person_id)?.name||'Unknown person',line=el('tr'),cell=el('td'),toggle=el('button','quiet workload-person');toggle.append(avatar(name),el('span','',name));toggle.setAttribute('aria-expanded','false');cell.append(toggle);line.append(cell);
+  // A state bar (2026-12-18, Stitch): the open tasks of the person by state, counted by code. The numbers stay in their
+  // cells for assistive technology, so the bar is hidden from it.
+  if(row.open){const bar=el('span','workload-mix'),known=[['in_progress',row.in_progress],['waiting',row.waiting],['review',row.review]],rest=Math.max(0,row.open-known.reduce((sum,[,n])=>sum+(n||0),0));bar.setAttribute('aria-hidden','true');
+   for(const [key,n] of [...known,['todo',rest]])if(n){const part=el('i','mix-'+key);part.style.setProperty('--share',String(n/row.open));bar.append(part);}cell.append(bar);}
+  if(row.overdue)line.classList.add('late');
   for(const [key] of WORKLOAD_COLUMNS){const td=el('td','workload-count'+(row[key]?['overdue','waiting'].includes(key)?' warn':'':' none'),row[key]?String(row[key]):'–');line.append(td);}
   const detail=el('tr','workload-detail'),detailCell=el('td');detailCell.colSpan=WORKLOAD_COLUMNS.length+1;detail.append(detailCell);detail.hidden=true;
   toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));if(!detail.hidden&&!detailCell.childNodes.length){

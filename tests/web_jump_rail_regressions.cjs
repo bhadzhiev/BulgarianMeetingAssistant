@@ -45,7 +45,7 @@ vm.runInContext(slice('// Slim rail (2026-12-18)','const settingsGlyph='),c);
  assert.equal(elements['jump-dialog'].open,true);assert(calls.includes('focus:jump-query'));
  const titles=()=>elements['jump-results'].children.filter(n=>n.tag==='button').map(n=>n.children[0].textContent);
  assert.deepEqual(titles().slice(0,3),['Today','My Work','Team'],'an empty query lists the views first');
- assert(titles().includes('Search & ask')&&titles().includes('Keyboard shortcuts'),'all seven views and every action show');
+ assert(titles().includes('Search & ask')&&titles().includes('Calendar')&&titles().includes('Keyboard shortcuts'),'all eight views and every action show');
  elements['jump-query'].value='seed';elements['jump-query'].oninput();
  assert.deepEqual(titles(),['Seed planning','Order seeds','Search everything for “seed”'],'hidden and proposed tasks stay out; Search & ask comes last');
  assert.equal(elements['jump-count'].textContent,'3 results','the count is announced');
@@ -67,6 +67,12 @@ vm.runInContext(slice('// Slim rail (2026-12-18)','const settingsGlyph='),c);
  assert.doesNotMatch(slice('// Jump to (2026-12-18)','const settingsGlyph='),/\/api\/(ai|ask|find)|openai|anthropic/i);
  // Markup and style.
  assert.match(html,/<aside id="sidebar" class="sidebar">/);
+ // Calendar in the rail (2026-12-18): its own entry after Library; Library is current for the other Library pages only.
+ assert.match(html,/Library<\/a>\n  <a href="\/\?view=calendar" id="open-calendar" class="tasks-link sidebar-link" tabindex="0">/);
+ assert.match(app,/const library=LIBRARY_VIEWS\.includes\(which\)&&!\['find','calendar'\]\.includes\(which\);/);
+ assert.match(app,/\['open-conversations',library\],\['open-calendar',which==='calendar'\]\]/);
+ assert.match(app,/\$\('open-calendar'\)\.onclick=\(\)=>perform\(\(\)=>openCalendar\(\)\);/);
+ assert(app.indexOf("$('open-calendar').onclick=")<app.indexOf("for(const link of document.querySelectorAll('.primary-navigation a'))"),'the link wrapper keeps the Calendar action');
  assert.match(html,/id="rail-toggle"[^>]*aria-controls="sidebar" aria-expanded="true"/);
  assert.match(html,/id="jump-open" class="jump-trigger"[^>]*aria-keyshortcuts="Meta\+K"/);
  assert.match(html,/<dialog id="jump-dialog"[\s\S]*?id="jump-results" class="jump-results" role="group" aria-label="Results"/);

@@ -1345,6 +1345,15 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .metric-grid .metric span{margin:0;font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .metric-grid .metric strong{font:700 26px/1.15 var(--display);color:var(--text-strong);font-variant-numeric:tabular-nums}
 
+/* Team Increments (2026-12-18, Stitch): coverage tiles with the read action beside them, the states of a work item as a
+   connected mono timeline in date order, and quieter keyword chips. */
+.increment-coverage{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.increment-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;flex:1 1 480px}
+.increment-strip{position:relative;display:inline-flex;align-self:flex-start;max-width:100%;gap:6px;padding:2px 0}
+.increment-strip::before{content:'';position:absolute;left:4px;right:4px;top:50%;height:1px;background:var(--line);z-index:0}
+.increment-strip .increment-state{position:relative;z-index:1;font:500 10px var(--mono);letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--card);box-shadow:0 0 0 2px var(--card)}
+.increment-thread .increment-chip{font:500 10px var(--mono);color:var(--muted);background:transparent;border-color:var(--line-soft)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

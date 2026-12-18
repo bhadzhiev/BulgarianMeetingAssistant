@@ -5205,7 +5205,10 @@ function renderIncrements(){
  const data=incrementData;if(!data)return;
  const c=data.coverage,toRead=c.missing+c.stale,running=!!incrementJob?.running;
  const status=el('div','increment-coverage');
- status.append(el('p','',AtlantaUX.count(c.total,'daily','dailies')+' · '+c.ready+' read'+(toRead?' · '+toRead+' to read':'')+(c.no_transcript?' · '+c.no_transcript+' without a transcript':'')));
+ // Coverage tiles (2026-12-18, Stitch): the dailies of the increment, how many are read and how many wait to be read.
+ const tiles=el('div','increment-tiles'),tile=(label,value,tone='')=>{const t=el('div','today-tile '+tone);t.append(el('span','today-tile-label',label),el('strong','today-tile-value',String(value)));return t;};
+ tiles.append(tile('Dailies',c.total),tile('Read',c.ready,c.ready&&!toRead?'decision':''),tile('To read',toRead,toRead?'late':''));if(c.no_transcript)tiles.append(tile('Without a transcript',c.no_transcript));
+ status.append(tiles);
  if(running){status.append(el('p','notice',incrementJob.status+' · '+incrementJob.done+' of '+incrementJob.total),btn('quiet','Stop',()=>perform(async()=>{incrementJob=await api('/api/increments/stop',{job:incrementJob.id});renderIncrements();})));}
  else if(toRead)status.append(actionBtn('secondary','Read dailies with AI…',readIncrementDailies));
  panel.append(status);

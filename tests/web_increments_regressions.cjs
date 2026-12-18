@@ -43,3 +43,11 @@ assert.match(app,/box\.append\(el\('summary','','Planned to start · '\+planned\
 assert.match(app,/row\.not_started\?'Not started':AtlantaTasks\.STATES\[row\.state\]\|\|row\.state/);
 assert.ok(app.indexOf("const planned=data.planned||[];")<app.indexOf("if(!c.total){panel.append(el('p','hint','No daily stand-up in this period yet."));
 console.log('Increments failures PASS: skipped dailies are named; a run of failures stops.');
+// Coverage tiles and the state timeline (2026-12-18, Stitch).
+{
+ const fs=require('node:fs'),app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
+ assert.match(app,/tiles\.append\(tile\('Dailies',c\.total\),tile\('Read',c\.ready,c\.ready&&!toRead\?'decision':''\),tile\('To read',toRead,toRead\?'late':''\)\);if\(c\.no_transcript\)tiles\.append\(tile\('Without a transcript',c\.no_transcript\)\);/);
+ assert.match(css,/\.increment-strip\{position:relative;display:inline-flex;align-self:flex-start;max-width:100%;/,'the line ends at the last state');
+ assert.match(css,/\.increment-strip::before\{content:'';position:absolute;/);
+ console.log('Increments tiles PASS: dailies, read, to read; the states as a timeline.');
+}

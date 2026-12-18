@@ -1,0 +1,14 @@
+// Shared parts (2026-12-18, Stitch): one motion scale, entry motion for dialogs and the docked editor, none with reduced
+// motion, and a mono eyebrow above every page title.
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const css=fs.readFileSync('web/style.css','utf8'),app=fs.readFileSync('web/app.js','utf8');
+assert.match(css,/:root\{--motion-state:120ms;--motion-enter:220ms;--motion-exit:150ms;/);
+assert.match(css,/transition:background var\(--motion-state\) ease-out,border-color var\(--motion-state\) ease-out,color var\(--motion-state\) ease-out,transform var\(--motion-state\) ease-out/,'buttons use the state duration');
+assert.match(css,/dialog\[open\]\{animation:dialog-enter var\(--motion-enter\) var\(--ease-enter\)\}/);
+assert.match(css,/#task-panel\.docked\[open\]\{animation:dock-enter var\(--motion-enter\) var\(--ease-enter\)\}/);
+assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{dialog\[open\],dialog\[open\]::backdrop,#task-panel\.docked\[open\]\{animation:none\}\*\{transition-duration:0s!important\}\}/,'no motion when the person asks for none');
+assert.match(css,/\.page-eyebrow\{margin:0 0 2px;font:500 11px var\(--mono\);letter-spacing:\.08em;text-transform:uppercase;color:var\(--green\)\}/);
+assert(css.indexOf('/* Page eyebrow and entry motion')<css.indexOf('/* One button scale'),'the button scale stays the last word');
+assert.match(app,/slot\.append\(pageEyebrow\(\),heading\);/);
+assert.doesNotMatch(app.slice(app.indexOf('function todayGlance('),app.indexOf('function renderToday(')),/today-date/,'Today shows the date once');
+console.log('Motion and eyebrow PASS: one motion scale, entry motion, reduced motion respected, one eyebrow per page head.');

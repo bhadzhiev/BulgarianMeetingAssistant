@@ -692,8 +692,11 @@ function syncPageHeader(which){
  slot.hidden=!heading;document.querySelector('main').classList.toggle('compact-header',!!heading);
  if(!heading)return;
  const action=which==='projects'?$('workspace-new'):LIBRARY_VIEWS.includes(which)?$('header-import'):null,actionHome=action?.parentElement;
- slot.append(heading);if(action)heading.append(action);mountedPageHeader={view:which,heading,home,action,actionHome};
+ slot.append(pageEyebrow(),heading);if(action)heading.append(action);mountedPageHeader={view:which,heading,home,action,actionHome};
 }
+// The eyebrow of every page head (2026-12-18, Studio OS): the day and the ISO week in mono above the title, made new
+// each time a page mounts its head, so the pages share one pattern and Today needs no date of its own.
+function pageEyebrow(){const now=new Date();return el('p','page-eyebrow',now.toLocaleDateString('en-GB',{weekday:'long'})+' · '+date(AtlantaUX.iso(now))+' · Week '+AtlantaUX.isoWeek(now));}
 // The status line is a live region: write it only when the message changes, so a state event does not repeat it (2026-12-07).
 function setConnection(message){const node=$('connection');if(node.textContent===message)return;node.textContent=message;node.title=message;node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
 function show(which) {const changed=view!==which;if(which!=='tasks'&&$('task-panel').open&&$('task-panel').classList.contains('docked'))$('task-panel').close();if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
@@ -3863,11 +3866,11 @@ function upNextCard(event,today){
  const actions=el('div','action-group');actions.append(actionBtn('secondary','Prepare me',()=>openPrepare()),actionBtn('primary','Record',()=>recordEvent(event)));
  card.append(when,el('h2','today-up-next-title',event.title),el('p','hint',meta),actions);return card;
 }
-// The day at a glance (2026-12-18): the date and counts by code from what Today already read. Open tasks are the
+// The day at a glance (2026-12-18): counts by code from what Today already read. Open tasks are the
 // person's own once a profile is chosen; meetings count only with a calendar that was read.
 function todayGlance(attention,upcoming,today,archived){
- const now=new Date(),box=el('div','today-glance'),counts=el('div','today-counts');
- box.append(el('span','today-date',now.toLocaleDateString('en-GB',{weekday:'long'})+' · '+date(today)+' · Week '+AtlantaUX.isoWeek(now)));
+ // The date stands in the page eyebrow above the title (2026-12-18); the strip keeps the counts.
+ const box=el('div','today-glance'),counts=el('div','today-counts');
  const open=(itemsData.items||[]).filter(i=>i.kind==='task'&&!i.dismissed&&i.acceptance_state!=='proposed'&&AtlantaTasks.isOpen(i)&&(!i.snoozed_until||i.snoozed_until<=today)&&AtlantaTasks.inActiveProjects(i,archived)&&(!managerSelf||AtlantaTasks.inView(i,'mine',{self:managerSelf,people:state.people||[],today})));
  const late=open.filter(i=>i.due_date&&i.due_date<today).length,decisions=(attention.groups?.decisions||[]).length;
  if(upcoming.enabled&&upcoming.connected&&!upcoming.error)counts.append(el('span','today-count',AtlantaUX.count((upcoming.events||[]).filter(e=>AtlantaUX.iso(new Date(e.start))===today).length,'meeting')+' today'));

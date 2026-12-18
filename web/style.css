@@ -18,7 +18,9 @@
 --mark:#ffe58f;--shadow-color:#0f2a3008;--shadow-strong:#0f2a3024;--backdrop:#0b1b2066}
 @media (prefers-color-scheme:dark){:root{
 --mark:#6b5a12;--shadow-color:#0000}}
-*{box-sizing:border-box}body{margin:0;font:13px/1.5 var(--sans)}button,input,select,textarea{font:inherit}button,a,input,select,textarea{touch-action:manipulation}button{cursor:pointer;transition:background .15s,transform .15s}button:disabled{opacity:.5;cursor:default}button:not(:disabled):active{transform:translateY(1px)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:3px}button{border:0}.quiet{background:transparent;font-size:13px}.quiet:hover{color:var(--green)}.wide{width:100%}.sidebar{position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column}.brand{display:flex;align-items:center;text-decoration:none;line-height:1.15;font-size:16px;margin:0 9px 36px}.brand strong{font-size:19px}.brand-icon{color:var(--on-accent);display:grid;place-items:center;width:43px;height:43px}.search-label{font-size:10px;letter-spacing:1.7px;margin:35px 4px 12px;font-weight:700}
+/* Motion (2026-12-18, Stitch): 120ms for a state change, 220ms to enter, 150ms to leave; none with reduced motion. */
+:root{--motion-state:120ms;--motion-enter:220ms;--motion-exit:150ms;--ease-enter:cubic-bezier(.2,0,0,1);--ease-exit:cubic-bezier(.3,0,1,1)}
+*{box-sizing:border-box}body{margin:0;font:13px/1.5 var(--sans)}button,input,select,textarea{font:inherit}button,a,input,select,textarea{touch-action:manipulation}button{cursor:pointer;transition:background var(--motion-state) ease-out,border-color var(--motion-state) ease-out,color var(--motion-state) ease-out,transform var(--motion-state) ease-out}button:disabled{opacity:.5;cursor:default}button:not(:disabled):active{transform:translateY(1px)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:3px}button{border:0}.quiet{background:transparent;font-size:13px}.quiet:hover{color:var(--green)}.wide{width:100%}.sidebar{position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column}.brand{display:flex;align-items:center;text-decoration:none;line-height:1.15;font-size:16px;margin:0 9px 36px}.brand strong{font-size:19px}.brand-icon{color:var(--on-accent);display:grid;place-items:center;width:43px;height:43px}.search-label{font-size:10px;letter-spacing:1.7px;margin:35px 4px 12px;font-weight:700}
 /* Every combo box shares one look: the same size, border and chevron in every view. */
 select{-webkit-appearance:none;appearance:none;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23748078' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 13px center/12px 8px}
 select:hover:not(:disabled){border-color:var(--line-strong)}
@@ -1213,6 +1215,17 @@ body.task-docked .next-meeting-title{display:none}
 /* Summary only reads: the Edit and Delete of a statement stay in Notes and Tasks & decisions. */
 .meeting-summary .card-action:has(>[data-icon="edit"]),.meeting-summary .card-action:has(>[data-icon="trash"]){display:none!important}
 @media(max-width:640px){#transcript .dialogue-heading .dialogue-time{width:auto}#transcript .dialogue-text{margin-left:0}}
+
+/* Page eyebrow and entry motion (2026-12-18, Stitch): one mono line above every page title, and dialogs and the docked
+   editor that ease in instead of appearing at once. */
+.page-eyebrow{margin:0 0 2px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
+@keyframes dialog-enter{from{opacity:0;transform:translateY(6px) scale(.985)}}
+@keyframes dock-enter{from{opacity:0;transform:translateX(24px)}}
+dialog[open]{animation:dialog-enter var(--motion-enter) var(--ease-enter)}
+#task-panel.docked[open]{animation:dock-enter var(--motion-enter) var(--ease-enter)}
+dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-enter)}
+@keyframes backdrop-enter{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){dialog[open],dialog[open]::backdrop,#task-panel.docked[open]{animation:none}*{transition-duration:0s!important}}
 
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside

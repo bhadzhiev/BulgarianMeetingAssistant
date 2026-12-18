@@ -644,7 +644,7 @@ $('history-back').onclick=()=>history.back();$('history-forward').onclick=()=>hi
 // Browsers keep Cmd+N for a new window, so there Cmd+Option+N is the form that reaches the page.
 // Option changes event.key on macOS (Option+N is a dead key), so match the physical key.
 function appKeys(event){
- if(event.ctrlKey||event.shiftKey||!event.metaKey||document.querySelector('dialog[open]'))return;
+ if(event.ctrlKey||event.shiftKey||!event.metaKey||document.querySelector('dialog:modal'))return;
  if(event.code==='KeyN'){event.preventDefault();perform(()=>$('new-meeting').onclick());}
  else if(event.code==='Comma'&&!event.altKey){event.preventDefault();openSettings();}
  else if(event.code==='KeyF'&&!event.altKey){event.preventDefault();if(view==='find'){$('find-query').focus();$('find-query').select();}else perform(()=>openFind());}
@@ -656,7 +656,7 @@ document.addEventListener('keydown',appKeys);
 function openShortcuts(){const dialog=$('shortcuts-dialog');if(!dialog.open)dialog.showModal();}
 $('shortcuts-close').onclick=()=>$('shortcuts-dialog').close();
 $('shortcuts-open').onclick=openShortcuts;
-document.addEventListener('keydown',event=>{if(event.key!=='?'||event.metaKey||event.ctrlKey||event.altKey||document.querySelector('dialog[open]')||event.target?.closest?.('input,textarea,select,[contenteditable]'))return;event.preventDefault();openShortcuts();});
+document.addEventListener('keydown',event=>{if(event.key!=='?'||event.metaKey||event.ctrlKey||event.altKey||document.querySelector('dialog:modal')||event.target?.closest?.('input,textarea,select,[contenteditable]'))return;event.preventDefault();openShortcuts();});
 // The app's WKWebView has no Safari token in its user agent; browsers do.
 $('new-meeting').title=!/Safari\//.test(navigator.userAgent)?'New meeting (⌘N)':'New meeting (⌥⌘N)';
 $('settings-open').title='Settings (⌘,)';
@@ -675,7 +675,7 @@ function syncPageHeader(which){
 }
 // The status line is a live region: write it only when the message changes, so a state event does not repeat it (2026-12-07).
 function setConnection(message){const node=$('connection');if(node.textContent===message)return;node.textContent=message;node.title=message;node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
-function show(which) {const changed=view!==which;if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
+function show(which) {const changed=view!==which;if(which!=='tasks'&&$('task-panel').open&&$('task-panel').classList.contains('docked'))$('task-panel').close();if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
  const library=LIBRARY_VIEWS.includes(which)&&which!=='find'; for(const id of ['setup','recording','detail','today','weekly','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-today').classList.toggle('current',which==='today'); $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);
  syncPageHeader(which);for(const [id,on] of [['open-today',which==='today'],['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute();
  // A view change is a page change for the keyboard and the screen reader: the new heading takes the focus (2026-12-07).
@@ -2869,7 +2869,7 @@ function renderTrackedQuestions(){
 // Single keys review the Inbox once a card is chosen: j/k move, a accept, s snooze, d dismiss, r restore.
 let proposalCursor=-1;
 function proposalKeys(event){
- if(event.ctrlKey||event.metaKey||event.altKey||event.target?.closest?.('input,textarea,select,[contenteditable]')||document.querySelector('dialog[open]'))return;
+ if(event.ctrlKey||event.metaKey||event.altKey||event.target?.closest?.('input,textarea,select,[contenteditable]')||document.querySelector('dialog:modal'))return;
  if(view!=='tasks'||workTab!=='task'||managerView!=='inbox')return;
  const cards=[...meetingProposalListEl.querySelectorAll('.work-proposal'),...proposalListEl.querySelectorAll('.work-proposal')];
  if(!cards.length)return;
@@ -3183,7 +3183,7 @@ function renderTasks() {
   if(search)actions.append(actionBtn('secondary small-action','Clear search',()=>{store('task-search','');renderTasks();}));
   if(actions.childNodes.length)box.append(actions);$('task-list').append(box);
  }}
- if(itemKind==='task')rowTarget.append(...renderTaskTree(rows,today,{select:taskSelecting||taskSelection.size>0,showProject:!project.value}));else for(const item of rows)rowTarget.append(decisionRow(item,byId));
+ if(itemKind==='task')rowTarget.append(...renderTaskTree(rows,today,{select:taskSelecting||taskSelection.size>0,showProject:!project.value}));else for(const item of rows)rowTarget.append(decisionRow(item,byId));markOpenTask();
  restoreFocus(spot);
 }
 // My Work shows one section at a time. Tasks and Decisions share one panel; each source loads when its tab opens.
@@ -6062,6 +6062,8 @@ function taskNow(item){
  if(last)box.append(el('p','',(last.at?date(last.at)+' · ':'')+last.text));return box;
 }
 async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
+ // A docked editor stays open beside the list: another card replaces its task only after the unsaved-changes check.
+ if($('task-panel').open&&taskPanelId!==id&&!(await leaveEdits()))return;
  // The editor reads one item in full; the list keeps its light rows and this copy is merged into them.
  const sequence=++taskPanelSequence;const fresh=await api('/api/items/'+id);if(sequence!==taskPanelSequence)return;
  const item=fresh.item;if(!item)throw new Error('This task is no longer available.');
@@ -6208,13 +6210,35 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const destinations=[...new Set((item.effective_project_ids||[]).flatMap(key=>projectList().find(p=>p.id===key)?.repositories||[]))];if(destinations.length){const repository=el('select');repository.setAttribute('aria-label','Repository readiness');repository.append(...destinations.map(name=>option(name,name)));const readiness=btn('quiet','Check repository access'),result=el('p','hint','Read access and issue publication permissions are separate.');readiness.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits first.');readiness.disabled=true;try{const value=await api('/api/items/'+item.id+'/readiness',{repository:repository.value});if(dialog.open&&sequence===taskPanelSequence)result.textContent=value.repository+' · '+value.account+' · '+(value.archived?'Archived or disabled':!value.issues_enabled?'Issues disabled':value.message);}finally{readiness.disabled=false;}});github.append(repository,readiness,result);}sourcesSection.append(github);
  const links=(itemsData.github_links||[]).filter(link=>link.resource.kind==='item'&&link.resource.id===item.id).length,records=(item.source_evidence||[]).length;
  sourcesSection.note.textContent=[records&&AtlantaUX.count(records,'evidence record'),links&&AtlantaUX.count(links,'GitHub link')].filter(Boolean).join(' · ');
- const timeline=el('section','task-progress');timeline.append(el('h3','','Task timeline'),el('p','hint','Loading saved history…'));historySection.append(timeline);box.append(footer);dialog.showModal();
+ const timeline=el('section','task-progress');timeline.append(el('h3','','Task timeline'),el('p','hint','Loading saved history…'));historySection.append(timeline);box.append(footer);taskPanelId=item.id;showTaskPanel(dialog);
  const options={alive:()=>dialog.open&&sequence===taskPanelSequence,dirty,editing:()=>editing,setWorkflow:value=>{workflow.value=value;workflow.focus();},onLinks:links=>{
   itemsData.github_links=[...(itemsData.github_links||[]).filter(link=>link.resource.kind!=='item'||link.resource.id!==id),...links];const fresh=githubActions({kind:'item',id},links);linkedActions.replaceChildren(...fresh.childNodes);
   [...linkedActions.querySelectorAll('button')].filter(button=>button.textContent==='Check in GitHub').forEach((button,index)=>{button.onclick=()=>perform(async()=>{button.disabled=true;try{const progress=await api('/api/items/'+id+'/github-progress',{link_id:links[index].id});if(options.alive())renderTaskProgress(timeline,progress,item,options);}finally{button.disabled=false;}});});
  }};
  api('/api/items/'+id+'/progress').then(progress=>{if(options.alive()){renderTaskProgress(timeline,progress,item,options);tabs.count('history',String(timeline.querySelectorAll('.task-timeline-event').length||''));if(focusTimeline&&!editing)tabs.show('history');}}).catch(error=>{if(options.alive()){timeline.replaceChildren(el('p','notice','Timeline unavailable. '+error.message),historyBlock(item,itemsData.meetings));}});if(focusUpdate){update.focus();update.scrollIntoView({block:'center'});}
 }
+// Split pane (2026-12-18): in My Work, a window at least 1360px wide docks Edit task beside the task list. The pane is
+// narrow, so the content comes first and the parameters follow. The list stays usable, and the open card is marked.
+// Everywhere else, and in a narrower window, the editor stays a modal dialog. A docked editor is not modal, so
+// shortcuts and the Inbox keys work while it is open.
+const TASK_DOCK=matchMedia('(min-width:1360px)');
+let taskPanelId='',taskPanelSwitching=false;
+function taskDocks(){return view==='tasks'&&workTab==='task'&&TASK_DOCK.matches;}
+function showTaskPanel(dialog){
+ const dock=taskDocks();
+ if(dialog.open&&dialog.classList.contains('docked')===dock){markOpenTask();return;}
+ // A switch between the two forms keeps the open edits: the dialog closes without its close handlers. The close
+ // event comes later than close(), so both guards end when that event arrives.
+ if(dialog.open){const handler=dialog.onclose;taskPanelSwitching=true;dialog.onclose=()=>{dialog.onclose=handler;};dialog.close();}
+ dialog.classList.toggle('docked',dock);document.body.classList.toggle('task-docked',dock);
+ if(dock)dialog.show();else dialog.showModal();
+ markOpenTask();
+}
+function markOpenTask(){const open=$('task-panel').open?taskPanelId:'';for(const row of document.querySelectorAll('.tracked-task[data-item-id]'))row.classList.toggle('task-in-editor',!!open&&row.dataset.itemId===open);}
+$('task-panel').addEventListener('close',()=>{if(taskPanelSwitching){taskPanelSwitching=false;return;}taskPanelId='';$('task-panel').classList.remove('docked');document.body.classList.remove('task-docked');markOpenTask();});
+// Escape reaches a modal dialog as cancel; the docked editor asks for it the same way.
+$('task-panel').addEventListener('keydown',event=>{if(event.key!=='Escape'||event.defaultPrevented||!$('task-panel').classList.contains('docked'))return;event.preventDefault();$('task-panel').dispatchEvent(new Event('cancel',{cancelable:true}));});
+TASK_DOCK.addEventListener('change',()=>{if($('task-panel').open&&view==='tasks')showTaskPanel($('task-panel'));});
 
 // Native close and recovery get only a dirty bit and heartbeat, never editor contents.
 let editorStateSent=null,editorHeartbeatAt=0;

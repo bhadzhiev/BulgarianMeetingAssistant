@@ -1503,6 +1503,15 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 #transcript .dialogue-turn+.dialogue-turn{margin-top:2px}
 #transcript .dialogue-text{font-size:15px;line-height:1.75}
 
+/* Project timeline (2026-12-19, Stitch): each stage head is a mono label, and a later stage starts with an arrow, so a
+   chain reads from the conversation to the work. The arrow sits in the label, not on the column line, because the
+   columns wrap on a narrow window. The links that are missing are a mono line. */
+.trace-stage h4{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.trace-stage+.trace-stage h4::before{content:'→';margin-right:6px;color:var(--green);letter-spacing:0}
+.trace-card .trace-node{border-color:var(--line-soft);background:var(--surface)}
+.trace-card .trace-node:hover{background:var(--card)}
+.trace-card>.trace-missing{font:500 11px var(--mono);background:transparent;border-top-color:var(--line-soft)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

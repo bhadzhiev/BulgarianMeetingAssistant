@@ -1272,6 +1272,32 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 #setup-meter,#bar-meter{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .recording-bar .level-bars{height:20px}
 
+/* Settings (2026-12-18, Stitch Settings Modal): from 900px a two-pane dialog, the groups as a rail on the left with the
+   active one filled and an Esc hint, the sub-tabs and the panels on the right; sections as cards; the checkboxes drawn
+   as switches. They stay checkboxes for the keyboard and assistive technology. */
+@media(min-width:900px){
+ #settings-dialog{width:min(1040px,95vw)}
+ #settings-form{display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto;column-gap:28px;height:min(88vh,860px);max-height:none;padding:24px 28px 0}
+ #settings-form>.card-heading{grid-column:1/-1;grid-row:1}
+ #settings-form>#settings-error{grid-column:1/-1;grid-row:2}
+ #settings-form>.settings-groups{grid-column:1;grid-row:3/7;display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:8px 0 24px;padding:0 16px 0 0;border:0;border-right:1px solid var(--line);overflow:visible}
+ #settings-form>.settings-groups button{justify-content:flex-start;width:100%;margin:0;padding:9px 12px;font-size:13px;text-align:left;border:0;border-radius:8px;box-shadow:none}
+ #settings-form>.settings-groups button:not(.selected):hover{background:var(--surface)}
+ #settings-form>.settings-groups button.selected{color:var(--on-accent-fill);background:var(--accent-fill)}
+ #settings-form>.settings-groups button.selected::after{display:none}
+ #settings-form>.settings-groups::after{content:'Esc closes Settings';margin-top:auto;padding:8px 12px 0;font:500 11px var(--mono);color:var(--muted)}
+ #settings-form>.settings-tabs{grid-column:2;grid-row:3;margin-top:8px}
+ #settings-form>.advanced-toggle{grid-column:2;grid-row:4}
+ #settings-form>.settings-body{grid-column:2;grid-row:5;min-height:0}
+ #settings-form>.settings-footer{grid-column:2;grid-row:6}
+}
+#settings-dialog .settings-panel>.settings-section{padding:16px 18px;margin:0 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+#settings-dialog .checkbox>input[type=checkbox]{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:34px;height:20px;margin:0;border-radius:999px;background:var(--line-strong);cursor:pointer;transition:background var(--motion-state) ease-out}
+#settings-dialog .checkbox>input[type=checkbox]::before{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003;transition:transform var(--motion-state) ease-out}
+#settings-dialog .checkbox>input[type=checkbox]:checked{background:var(--accent-fill)}
+#settings-dialog .checkbox>input[type=checkbox]:checked::before{transform:translateX(14px)}
+#settings-dialog .checkbox>input[type=checkbox]:disabled{opacity:.5;cursor:default}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

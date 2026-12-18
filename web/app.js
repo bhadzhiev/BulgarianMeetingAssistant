@@ -1719,7 +1719,13 @@ function renderMeetingAnalytics(busy=false) {
  $('diarization-status').hidden=!detail.diarization_error;$('diarization-status').textContent=detail.diarization_error?'Speaker diarization unavailable · '+detail.diarization_error:'';
  $('meeting-analytics-error').hidden=!detail.analytics_error;$('meeting-analytics-error').textContent=detail.analytics_error?'Some analytics need attention · '+detail.analytics_error:'';
  if(!data){target.append(emptyNote(detail.transcript.length?'Choose Reanalyze to refresh speaking-time statistics.':'Transcribe or import a meeting to build conversation analytics.'));return;}
- const speakers=el('section','analytics-section'),speakerRows=el('div');speakers.append(el('h3','','Talk time'));if(data.total_speech_seconds)speakers.append(el('p','hint',shortDuration(data.total_speech_seconds)+' of diarized speech. Silence is excluded.'));speakers.append(speakerRows);speakerStats(speakerRows,data.speakers||[]);target.append(speakers);
+ const speakers=el('section','analytics-section'),speakerRows=el('div');speakers.append(el('h3','','Talk time'));if(data.total_speech_seconds)speakers.append(el('p','hint',shortDuration(data.total_speech_seconds)+' of diarized speech. Silence is excluded.'));
+ // Metric tiles (2026-12-18, Stitch): talk time, speakers and the largest share, by code from the saved analytics.
+ const timed=(data.speakers||[]).filter(row=>row.talk_seconds>0),total=data.total_speech_seconds||timed.reduce((sum,row)=>sum+row.talk_seconds,0);
+ if(timed.length&&total){const top=timed.reduce((a,b)=>b.talk_seconds>a.talk_seconds?b:a),tiles=el('div','analytics-tiles');
+  const tile=(label,value,note)=>{const box=el('div','today-tile');box.append(el('span','today-tile-label',label),el('strong','today-tile-value',value),el('span','today-tile-note',note));return box;};
+  tiles.append(tile('Talk time',shortDuration(total),'Silence excluded'),tile('Speakers',String(timed.length),'With diarized speech'),tile('Largest share',Math.round(top.talk_seconds/total*100)+'%',participantLabel(top.speaker)));speakers.append(tiles);}
+ speakers.append(speakerRows);speakerStats(speakerRows,data.speakers||[]);target.append(speakers);
  // Topic hits stay in saved analytics. Detected questions are no work queue: they show apart from the open questions of
  // the notes, closed and without actions (2026-12-16), because the two counts measure different things.
  const open=(detail.minutes?.open_questions||[]).filter(item=>item.text),possible=AtlantaTasks.possibleQuestions(data.questions);
@@ -3808,6 +3814,13 @@ function renderWeekly(){
  nav.append(actionBtn('secondary small-action','← Previous week',()=>openWeekly(shiftWeek(-7))),el('strong','weekly-range',date(data.start)+' – '+date(data.end)));
  if(data.week<data.this_week)nav.append(actionBtn('secondary small-action','Next week →',()=>openWeekly(shiftWeek(7))),actionBtn('quiet small-action','This week',()=>openWeekly('')));
  body.append(nav,el('p','hint','Atlanta finds these facts in your tasks, meetings and milestones. No AI reads them. Past due, blocked, review and next week list the tasks open now, with their dates compared to '+date(data.as_of)+'. Work created after that day is not here.'));
+ // Metric tiles (2026-12-18, Stitch): the main counts of the week, by code; a tile with a count leads to its section.
+ const tiles=el('div','weekly-tiles');
+ for(const [key,label,tone] of [['done','Done',''],['new','New tasks',''],['decisions','Decisions','decision'],['late','Past due','late'],['blocked','Blocked or waiting','late'],['meetings','Meetings','']]){
+  const count=data.counts[key]||0,tile=btn('weekly-tile '+(count?tone:''),'',()=>body.querySelector('.weekly-section[data-section="'+key+'"]')?.scrollIntoView({block:'start'}));
+  tile.disabled=!count;tile.append(el('span','today-tile-label',label),el('strong','today-tile-value',String(count)));tiles.append(tile);
+ }
+ body.append(tiles);
  // Priorities: what the person writes. Saved locally with a revision, so a second window cannot overwrite them.
  const form=el('form','weekly-priorities'),inputs=[0,1,2].map(i=>{const input=el('input');input.maxLength=200;input.placeholder='Priority '+(i+1);input.setAttribute('aria-label','Priority '+(i+1));input.value=data.review.priorities[i]||'';return input;});
  const note=el('textarea');note.rows=3;note.maxLength=4000;note.placeholder='A note for the week (optional)';note.setAttribute('aria-label','Weekly note');note.value=data.review.note||'';
@@ -3823,7 +3836,7 @@ function renderWeekly(){
  for(const [key,title] of WEEKLY_SECTIONS){
   const rows=data.sections[key]||[];if(!rows.length)continue;
   const box=el('section','weekly-section');box.dataset.section=key;
-  box.append(el('h3','',title+' · '+data.counts[key]));
+  const head=el('h3');head.append(el('span','',title),el('span','weekly-count',String(data.counts[key])));box.append(head);
   for(const row of rows){
    const line=el('div','weekly-row'),open=key==='meetings'?()=>openMeeting(row.id):['milestones','risks','reached'].includes(key)?null:()=>openTaskPanel(row.id);
    line.append(open?btn('quiet weekly-title',row.text,()=>perform(open)):el('span','weekly-title',row.text),el('span','hint',[row.owner,row.detail,row.date&&key!=='moved'?date(row.date):''].filter(Boolean).join(' · ')));

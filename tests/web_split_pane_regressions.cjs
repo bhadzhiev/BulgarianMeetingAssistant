@@ -55,5 +55,11 @@ assert.match(css,/:root:has\(dialog:modal\) #activity\{display:none\}/);
 assert.match(css,/#task-panel\.docked\{position:fixed;inset:0 0 0 auto;/);
 assert.match(css,/body\.task-docked main\{padding-right:calc\(var\(--task-dock\) \+ var\(--workspace-gutter\)\)\}/);
 assert(css.indexOf('/* Split pane (2026-12-18)')<css.indexOf('/* One button scale'),'the button scale stays the last word');
+// Beside the dock the list takes the narrow forms: one header row, the tabs on one row, the tools below them.
+assert.match(css,/body\.task-docked main:has\(#tasks:not\(\[hidden\]\)\) \.page-header>\.heading\{display:grid;grid-template-columns:minmax\(0,1fr\) auto auto;/);
+assert.match(css,/body\.task-docked main:has\(#tasks:not\(\[hidden\]\)\) \.page-header>\.heading>button\{grid-row:1\/3;grid-column:auto\}/,'each header button keeps its own column');
+assert.match(css,/body\.task-docked \.jump-trigger :is\(\.jump-label,kbd\)\{display:none\}/);
+assert.match(css,/body\.task-docked \.work-tabs-row\{flex-wrap:wrap\}body\.task-docked \.work-tools\{flex:1 1 100%\}/);
+assert(css.indexOf('body.task-docked .work-tabs-row')<css.indexOf('/* One button scale'));
 console.log('Split pane regression PASS: docked in wide My Work, modal elsewhere, edits kept across a switch, Escape closes.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

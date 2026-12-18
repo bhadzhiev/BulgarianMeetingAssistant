@@ -33,3 +33,14 @@ console.log('Review tiles PASS: weekly tiles lead to sections, section counts, a
  assert.match(css,/\.metric-grid \.metric\{display:flex;flex-direction:column-reverse;/,'the label stands above the number');
  console.log('Library Analytics tiles PASS: meetings, speech, speakers, speech per meeting.');
 }
+// Prepare me (2026-12-18, Stitch): four tiles outside the page heading, none for Before the daily; a count per section.
+{
+ const html=fs.readFileSync('web/index.html','utf8');
+ const prep=slice('function renderPrepare(','\nfunction ');
+ assert.match(prep,/\$\('prepare-tiles'\)\.hidden=daily\|\|!data\.meetings\.length;\$\('prepare-tiles'\)\.replaceChildren\(tile\('Meetings',data\.meetings\.length\),tile\('Open tasks',data\.tasks\.length\),tile\('Agenda items',data\.agenda\.length\),tile\('Points to raise',points\)\);/);
+ assert.match(prep,/head=el\('h3','',section\.title\);head\.append\(el\('span','prepare-count',String\(section\.items\.length\)\)\);/);
+ const heading=html.slice(html.indexOf('<section id="prepare"'),html.indexOf('<div id="prepare-scope-card"'));
+ assert.doesNotMatch(heading,/prepare-tiles/,'the tiles stay out of the heading that moves into the top bar');
+ assert.match(html,/<div id="prepare-tiles" class="prepare-tiles" hidden><\/div>\n    <div id="daily-before" hidden><\/div>/);
+ console.log('Prepare me tiles PASS: four tiles outside the heading, none for the daily, section counts.');
+}

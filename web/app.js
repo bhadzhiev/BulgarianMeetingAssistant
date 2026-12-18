@@ -3978,18 +3978,21 @@ function renderManagerAttention(data){
  }
  box.append(schedule);
  const select=el('select');select.setAttribute('aria-label','My profile');select.append(option('Choose my profile…',''),...(state.people||[]).map(p=>option(p.name,p.id)));select.value=data.person_id||'';
- select.onchange=()=>{managerSelf=select.value;store('manager-self',select.value);perform(loadTeam);};const ask=selfPrompt(()=>perform(loadTeam));if(ask)box.append(ask);box.append(select);
- // Empty groups share one line (2026-12-17), so the page starts with what needs the person.
- const quiet=[];
- for(const [key,title,none] of [['decisions','Waiting for a decision','No decision waits for you'],['help','I promised to help','no promise is open'],['checks','Results to check','no result to check']]){
+ select.onchange=()=>{managerSelf=select.value;store('manager-self',select.value);perform(loadTeam);};const ask=selfPrompt(()=>perform(loadTeam));if(ask)box.append(ask);
+ // The person and the counts in one row (2026-12-18, Stitch): the profile picker and a tile for each group. An empty group
+ // takes no section (2026-12-17), so the page still starts with what needs the person.
+ const GROUPS=[['decisions','Waiting for a decision','Decisions waiting'],['help','I promised to help','Promises open'],['checks','Results to check','Results to check']];
+ const me=el('div','attention-me'),pick=el('label','today-tile attention-pick');pick.append(el('span','today-tile-label','Showing for'),select);me.append(pick);
+ for(const [key,,label] of GROUPS){const count=(data.groups[key]||[]).length,tile=el('div','today-tile'+(count?key==='decisions'?' decision':' late':''));tile.append(el('span','today-tile-label',label),el('strong','today-tile-value',String(count)),el('span','today-tile-note',count?'See below':key==='checks'&&!data.person_id?'Choose a profile':'Nothing now'));me.append(tile);}
+ box.append(me);
+ for(const [key,title] of GROUPS){
   const section=el('section','card daily-panel'),rows=data.groups[key]||[];
-  if(!rows.length&&(key!=='checks'||data.person_id)){quiet.push(none);continue;}
+  if(!rows.length&&(key!=='checks'||data.person_id))continue;
   section.append(el('h2','',title+(rows.length?' · '+rows.length:'')));
   if(!rows.length)section.append(emptyNote('Choose your profile to see checks on tasks you own or follow.'));
   for(const row of rows)section.append(attentionLine(row));
   box.append(section);
  }
- if(quiet.length)box.append(el('p','hint attention-quiet',quiet.join(' · ').replace(/^./,letter=>letter.toUpperCase())+'.'));
 }
 
 function renderPrepare(data) {

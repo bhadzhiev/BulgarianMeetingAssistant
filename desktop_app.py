@@ -337,6 +337,10 @@ class Handler(BaseHTTPRequestHandler):
         assets = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css', '/ux.js': 'ux.js', '/task-model.js':'task-model.js', '/task-progress.js':'task-progress.js', '/status.js': 'status.js', '/date-picker.js': 'date-picker.js', '/forms.js': 'forms.js', '/draft-buffer.js': 'draft-buffer.js', '/prompt-editor.js':'prompt-editor.js', '/atlanta-icon.png': 'atlanta-icon.png'}
         if url.path in assets:
             return self.serve_file(PROJECT / 'web' / assets[url.path])
+        # The interface fonts ship with the app (2026-12-18): the page loads nothing from the network.
+        match = re.fullmatch(r'/fonts/([a-z0-9-]+\.woff2)', url.path)
+        if match:
+            return self.serve_file(PROJECT / 'web' / 'fonts' / match[1])
         self.respond(404, {'error': 'Not found'})
 
     def stream_events(self):

@@ -25,3 +25,11 @@ assert(!get('meeting-analytics-content').children[0].children.some(n=>n.classNam
 assert.match(html,/<p class="below-card prepare-source">Built from saved notes/);
 assert.match(css,/\.weekly-tiles,\.analytics-tiles\{display:grid;/);assert.match(css,/\.prepare-source\{display:flex;/);
 console.log('Review tiles PASS: weekly tiles lead to sections, section counts, analytics tiles by code, Prepare me source row.');
+// Library Analytics (2026-12-18, Stitch): four tiles counted by code, and the metric boxes styled as the shared tiles.
+{
+ const g=slice('function renderGlobalAnalytics(','function renderTrackers(');
+ assert.match(g,/const speakers=\(data\.speakers\|\|\[\]\)\.filter\(row=>row\.talk_seconds>0\)\.length,average=data\.meeting_count&&data\.total_speech_seconds\?shortDuration\(data\.total_speech_seconds\/data\.meeting_count\):'—';/);
+ assert.match(g,/replaceChildren\(metric\('Meetings',data\.meeting_count\),metric\('Diarized speech',speech\),metric\('Speakers',speakers\),metric\('Speech per meeting',average\)\);/);
+ assert.match(css,/\.metric-grid \.metric\{display:flex;flex-direction:column-reverse;/,'the label stands above the number');
+ console.log('Library Analytics tiles PASS: meetings, speech, speakers, speech per meeting.');
+}

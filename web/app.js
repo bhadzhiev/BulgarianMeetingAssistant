@@ -1747,7 +1747,10 @@ function renderGlobalAnalytics() {
  for(const [id,values,placeholder] of [['analytics-speaker',data.available_speakers,'All speakers'],['analytics-topic',data.available_topics,'All topics']]) {const select=$(id),current=select.value;select.replaceChildren(option(placeholder,''),...values.map(value=>option(value,value)));select.value=[...select.options].some(option=>option.value===current)?current:'';}
  const speech=data.total_speech_seconds?shortDuration(data.total_speech_seconds):'—';
  $('analytics-summary').textContent=data.meeting_count+(data.meeting_count===1?' meeting':' meetings')+(data.total_speech_seconds?' · '+speech+' diarized speech':'');
- $('analytics-overview').replaceChildren(metric('Meetings',data.meeting_count),metric('Diarized speech',speech));
+ // Four tiles (2026-12-18, Stitch), counted by code from the saved analytics: the meetings, the speech, the speakers with
+ // speech, and the speech of an average meeting.
+ const speakers=(data.speakers||[]).filter(row=>row.talk_seconds>0).length,average=data.meeting_count&&data.total_speech_seconds?shortDuration(data.total_speech_seconds/data.meeting_count):'—';
+ $('analytics-overview').replaceChildren(metric('Meetings',data.meeting_count),metric('Diarized speech',speech),metric('Speakers',speakers),metric('Speech per meeting',average));
  speakerStats($('analytics-speakers'),data.speakers,true);
  $('analytics-meetings').replaceChildren();if(!data.meetings.length)$('analytics-meetings').append(emptyNote('No generated analytics match these filters.'));
  for(const meeting of data.meetings){const row=el('div','analytics-meeting'),button=el('button','quiet tracked-source',meeting.title);button.onclick=()=>perform(async()=>{await openMeeting(meeting.id);switchTab('analytics');});row.append(button,el('span','',date(meeting.date)),el('span','',meeting.talk_seconds?shortDuration(meeting.talk_seconds):'No talk time'));$('analytics-meetings').append(row);}

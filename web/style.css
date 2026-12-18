@@ -1176,6 +1176,24 @@ body.task-docked main:has(#tasks:not([hidden])) .page-header>.heading>button{gri
 body.task-docked .jump-trigger{min-width:0;padding:0 9px}body.task-docked .jump-trigger :is(.jump-label,kbd){display:none}
 body.task-docked .work-tabs-row{flex-wrap:wrap}body.task-docked .work-tools{flex:1 1 100%}body.task-docked .work-tools>input[type=search]{flex:1 1 auto;width:auto}
 
+/* Live meeting pill (2026-12-18, Spatial Dock): the next meeting in the top bar. Emerald marks it, and the dot pulses
+   once the meeting is on. Below 1500px and beside the docked editor it keeps the time and Record only, so the page
+   header keeps its row; the title stays in the tooltip. */
+.next-meeting{display:inline-flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;max-width:300px;margin-left:12px;padding:3px 4px 3px 12px;font-size:12px;letter-spacing:0;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px}
+.next-meeting[hidden]{display:none}
+.next-meeting-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.next-meeting.live .next-meeting-dot{box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent);animation:next-meeting-pulse 1.6s ease-in-out infinite}
+@keyframes next-meeting-pulse{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 8%,transparent)}}
+@media(prefers-reduced-motion:reduce){.next-meeting.live .next-meeting-dot{animation:none}}
+.next-meeting-title{min-width:0;max-width:170px;padding:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px var(--sans);color:var(--ink);background:transparent;border:0;box-shadow:none}
+.next-meeting-title:hover{color:var(--green)}
+.next-meeting-when{flex:none;font:500 11px var(--mono);color:var(--ok)}
+.next-meeting-record{flex:none;padding:3px 10px;font-size:11px;font-weight:600;color:var(--on-accent-fill);background:var(--accent-fill);border:0;border-radius:999px;box-shadow:none}
+.next-meeting-record:hover:not(:disabled){background:var(--accent-fill-hover)}
+@media(max-width:1500px){.next-meeting-title{display:none}}
+@media(max-width:640px){.next-meeting{display:none}}
+body.task-docked .next-meeting-title{display:none}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

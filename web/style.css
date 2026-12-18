@@ -2691,7 +2691,19 @@ main:focus{outline:none}
 #team-workload-panel{overflow-x:auto}
 .attention-quiet{margin:4px 0 0}
 #team-attention-panel>select{width:auto;max-width:320px}
-.today-top{display:flex;flex-wrap:wrap;gap:8px}.today-weekly{margin-bottom:0}
+.today-top{display:flex;flex-wrap:wrap;gap:8px}
+/* Today at a glance and Up next (2026-12-18, Spatial Dock): the date in mono, the counts as quiet chips, and the next
+   meeting as the one prominent card. Amber marks urgency, emerald the meeting that is on now. */
+.today-glance{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.today-date{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
+.today-counts{display:flex;flex-wrap:wrap;gap:6px}
+.today-count{padding:3px 10px;font:500 12px var(--mono);color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:6px}
+.today-count.late{color:var(--warn-ink);background:var(--warn-soft);border-color:var(--warn-line)}
+.today-count.decision{color:var(--ok);background:var(--ok-soft);border-color:var(--ok-line)}
+.today-up-next{display:grid;gap:6px;padding:20px 24px}
+.today-up-next-when{justify-self:start;padding:3px 10px;font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ok);background:var(--ok-soft);border-radius:999px}
+.today-up-next-title{margin:6px 0 0;font-family:var(--display);font-size:20px;font-weight:700;color:var(--text-strong)}
+.today-up-next .hint{margin:0}.today-up-next .action-group{justify-content:flex-end;margin-top:8px}.today-weekly{margin-bottom:0}
 /* Task editor: what holds the task, then the update. In one column the owner, the state and the dates follow the title. */
 .task-now{margin:4px 0 0;padding:8px 12px;border-left:3px solid var(--line-strong);background:var(--field);border-radius:0 8px 8px 0}
 .task-now.blocked{border-left-color:var(--action-danger)}.task-now.waiting{border-left-color:var(--state-waiting)}.task-now.review{border-left-color:var(--state-done)}

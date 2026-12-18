@@ -716,7 +716,7 @@ function renderLibrary() {
  const signature=JSON.stringify([rows,selected,view]); if(signature===lastLibrary) return; lastLibrary=signature;
  $('library').replaceChildren();
  $('library').classList.toggle('empty',!rows.length);if(!rows.length) $('library').append(el('p','empty-library',query||filter?'No matching meetings.':'No recent meetings.'));
- for(const m of rows.slice(0,5)) { const button=el('button','meeting-item'+(m.id===selected&&view==='detail'?' current':''));if(m.id===selected&&view==='detail')button.setAttribute('aria-current','true'); button.append(el('strong','',m.title),el('small','',(m.title.includes(date(m.created))?'':date(m.created)+' · ')+(statusNames[m.status]||m.status)+(m.done?' · Done':''))); button.onclick=()=>perform(()=>openMeeting(m.id)); $('library').append(button); }
+ for(const m of rows.slice(0,5)) { const button=el('button','meeting-item'+(m.id===selected&&view==='detail'?' current':''));if(m.id===selected&&view==='detail')button.setAttribute('aria-current','true'); button.dataset.state=m.error?'error':m.status; button.append(el('strong','',m.title),el('small','',(m.title.includes(date(m.created))?'':date(m.created)+' · ')+(statusNames[m.status]||m.status)+(m.done?' · Done':''))); button.onclick=()=>perform(()=>openMeeting(m.id)); $('library').append(button); }
  const all=btn('quiet library-all','All meetings →');all.title='Open every meeting in the Library';all.onclick=()=>perform(openConversations);if(meetings.length)$('library').append(all);
 }
 // The page follows finished background work. A reload would discard open edits, so then only the notice shows (2026-12-16).

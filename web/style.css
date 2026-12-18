@@ -1437,6 +1437,27 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 #import-drop-status::before{content:'';width:34px;height:34px;background:var(--green);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E") center/contain no-repeat}
 .drop-active #import-drop-status{color:var(--text-strong);background:var(--accent-soft);border-color:var(--accent-fill)}
 
+/* Calendar (2026-12-19, Stitch): quiet day cells, a filled circle for today, the meeting count as a soft mono pill, and the
+   meetings of the chosen day as one timeline with a dot for each meeting. */
+#calendar-month{font-family:var(--display);font-weight:700;letter-spacing:-.2px}
+.calendar-weekdays{font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.calendar-day{background:transparent;border-color:var(--line-soft);transition:background var(--motion-state) ease-out,border-color var(--motion-state) ease-out}
+.calendar-day:hover{background:var(--surface);border-color:var(--line)}
+.calendar-day.outside{border-color:transparent;opacity:.55}
+.calendar-day:has(.calendar-density){background:var(--surface)}
+.calendar-day>span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-weight:600;font-variant-numeric:tabular-nums}
+.calendar-day.today{border-color:var(--line-soft)}
+.calendar-day.today>span{color:var(--on-accent-fill);background:var(--accent-fill)}
+.calendar-day[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-fill)}
+.calendar-density{padding:0 7px;font:500 10px/1.6 var(--mono);color:var(--green);background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent-fill) 30%,transparent);border-radius:999px}
+#calendar-day-title{font-family:var(--display);font-weight:700}
+#calendar-day-count{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#calendar-meetings:has(>.meeting-card){position:relative;margin-left:6px;padding-left:22px}
+#calendar-meetings:has(>.meeting-card)::before{content:'';position:absolute;left:0;top:14px;bottom:14px;width:2px;border-radius:1px;background:var(--line)}
+#calendar-meetings>.meeting-card{position:relative;overflow:visible}
+#calendar-meetings>.meeting-card::before{content:'';position:absolute;left:-27px;top:16px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--accent-fill)}
+#calendar-meetings .entity-time{font:500 12px var(--mono);color:var(--green)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

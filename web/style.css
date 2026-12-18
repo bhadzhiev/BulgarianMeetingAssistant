@@ -1471,6 +1471,16 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 @media(pointer:coarse){#questions-panel .meeting-question :is(.entity-top>.card-action,.card-tools){opacity:1}}
 #questions-panel :is(.meeting-question-candidates,.question-history)>summary{font:600 14px var(--display);color:var(--text-strong)}
 
+/* Search & ask (2026-12-19, Stitch): the field keeps the one field scale and gets a search mark, the result groups as mono labels, and result cards
+   that take the accent edge on hover. The mark is an inline SVG mask: nothing loads from the network. */
+#find-form .input-row{position:relative;align-items:center}
+#find-form .input-row::before{content:'';position:absolute;left:13px;top:50%;width:16px;height:16px;margin-top:-8px;pointer-events:none;background:var(--muted);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center/contain no-repeat}
+#find-query{padding-left:38px}
+.result-group>h2{margin:0 0 10px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#find-results .result-card{transition:border-color var(--motion-state) ease-out}
+#find-results .result-card:hover{border-color:color-mix(in srgb,var(--accent-fill) 40%,var(--line))}
+#find-results .result-card .change-kind{font-family:var(--mono)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

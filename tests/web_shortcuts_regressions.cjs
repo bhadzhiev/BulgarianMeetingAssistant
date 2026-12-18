@@ -18,6 +18,8 @@ const extract=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
   perform:fn=>Promise.resolve(fn()),
   openSettings:()=>calls.push('settings'),
   openFind:()=>calls.push('find'),
+  openJump:()=>calls.push('jump'),
+  toggleRail:()=>calls.push('rail'),
   view:'setup',
   navigator:{userAgent:'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko)'},
  });
@@ -28,7 +30,7 @@ const extract=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
  assert.equal(elements['new-meeting'].title,'New meeting (⌘N)','the desktop app shows the plain shortcut');
  assert.equal(elements['settings-open'].title,'Settings (⌘,)');
  assert.equal(elements['open-find'].title,'Search (⌘F)');
- const CODES={n:'KeyN',',':'Comma',f:'KeyF',x:'KeyX'};
+ const CODES={n:'KeyN',',':'Comma',f:'KeyF',x:'KeyX',k:'KeyK','\\':'Backslash'};
  const press=(key,opts={})=>c.__keys.keydown[0]({key,code:CODES[key],metaKey:true,ctrlKey:false,shiftKey:false,altKey:false,preventDefault:()=>calls.push('prevent'),...opts});
  press('n');await new Promise(setImmediate);
  assert.deepEqual(calls,['prevent','new'],'⌘N starts a new meeting');
@@ -37,6 +39,8 @@ const extract=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
  assert.deepEqual(calls,['prevent','find'],'⌘F opens find from another view');
  calls.length=0;vm.runInContext('view="find"',c);press('f');
  assert.deepEqual(calls,['prevent','focus','select'],'⌘F on the find view refocuses the query');
+ calls.length=0;press('k');await new Promise(setImmediate);assert.deepEqual(calls,['prevent','jump'],'⌘K opens Jump to');
+ calls.length=0;press('\\');assert.deepEqual(calls,['prevent','rail'],'⌘\\ folds or unfolds the sidebar');
  calls.length=0;press('x');assert.deepEqual(calls,[],'unrelated keys pass through');
  calls.length=0;press('f',{metaKey:false});assert.deepEqual(calls,[],'plain typing is untouched');
  // Option changes event.key on macOS: Option+N is a dead key, the physical key stays KeyN.
@@ -54,5 +58,5 @@ const extract=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
  calls.length=0;dialogOpen=true;ask({target:{closest:()=>null}});assert.deepEqual(calls,[],'a modal dialog keeps its focus');
  calls.length=0;elements['shortcuts-dialog'].open=false;elements['shortcuts-open'].onclick();assert.deepEqual(calls,['shortcuts'],'Settings → Help opens the same window');
  elements['shortcuts-dialog'].open=true;elements['shortcuts-close'].onclick();assert.deepEqual(calls,['shortcuts'],'the close button closes the window');
- console.log('Shortcuts regression PASS: ⌘N new meeting, ⌘, settings, ⌘F find, ? shortcuts window, dialogs and typing untouched.');
+ console.log('Shortcuts regression PASS: ⌘N new meeting, ⌘, settings, ⌘F find, ⌘K jump, ⌘\\ rail, ? shortcuts window, dialogs and typing untouched.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -4,7 +4,7 @@
 <body>
 <!-- tabindex="0" on every link: WebKit (the desktop app) leaves plain links out of the Tab order (2026-12-15). -->
 <a class="skip-link" href="#main-content" tabindex="0">Skip to content</a>
-<aside class="sidebar">
+<aside id="sidebar" class="sidebar">
   <a class="brand" href="/" aria-label="Atlanta home" tabindex="0"><span class="brand-icon has-image"><img src="/atlanta-icon.png" alt=""></span><span><strong>ATLANTA</strong><small>MEETING ASSISTANT</small></span></a>
   <button id="new-meeting" class="primary wide"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New meeting</button>
   <nav class="primary-navigation" aria-label="Primary navigation">
@@ -20,10 +20,10 @@
   <p class="search-label">Recent meetings</p><label class="recent-filter-label" for="project-filter">Filter recent meetings</label>
   <select id="project-filter" class="project-filter" aria-label="Filter recent meetings by project"></select>
   <nav id="library" aria-label="Meeting library"></nav>
-  <footer><span class="dot"></span> Saved on this Mac<button id="settings-open" class="quiet">Settings</button></footer>
+  <footer><span class="dot"></span> Saved on this Mac<button id="settings-open" class="quiet">Settings</button><button id="rail-toggle" class="quiet rail-toggle" type="button" aria-controls="sidebar" aria-expanded="true"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM9 4v16M15.5 9.5L13 12l2.5 2.5"/></svg>Collapse sidebar</button></footer>
 </aside>
 <main id="main-content" tabindex="-1">
-  <div class="topbar"><span class="topbar-left"><span class="history-buttons"><button id="history-back" class="quiet" type="button" title="Back (⌘[)" aria-label="Back">‹</button><button id="history-forward" class="quiet" type="button" title="Forward (⌘])" aria-label="Forward">›</button></span></span><div id="page-header" class="page-header" hidden></div><span id="connection" role="status" aria-atomic="true" title="Connecting…">Connecting…</span></div><div id="header-action-home" hidden><button id="header-import" class="secondary" type="button">Import…</button></div>
+  <div class="topbar"><span class="topbar-left"><span class="history-buttons"><button id="history-back" class="quiet" type="button" title="Back (⌘[)" aria-label="Back">‹</button><button id="history-forward" class="quiet" type="button" title="Forward (⌘])" aria-label="Forward">›</button></span><button id="jump-open" class="jump-trigger" type="button" aria-haspopup="dialog" aria-keyshortcuts="Meta+K" title="Jump to (⌘K)"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span class="jump-label">Jump to…</span><kbd>⌘K</kbd></button></span><div id="page-header" class="page-header" hidden></div><span id="connection" role="status" aria-atomic="true" title="Connecting…">Connecting…</span></div><div id="header-action-home" hidden><button id="header-import" class="secondary" type="button">Import…</button></div>
   <div id="task-evidence-context" class="notice task-evidence-context" hidden></div>
   <div id="library-tabs" class="tabs library-tabs" role="tablist" aria-label="Library" hidden><button type="button" role="tab" data-library="conversations">Conversations</button><button type="button" role="tab" data-library="calendar">Calendar</button><button type="button" role="tab" data-library="find">Search &amp; ask</button><button type="button" role="tab" data-library="analytics">Analytics</button></div>
   <div id="recording-bar" class="recording-bar" role="region" aria-label="Active recording" hidden>
@@ -576,11 +576,14 @@
 <div class="settings-panel" data-tab="backup" role="tabpanel" hidden><p class="hint">Archives include every meeting with its audio, transcripts, notes and versions, plus known speakers and topic trackers. A recording in progress is left out. Folder: <code id="backup-folder"></code></p><p class="hint">After each archive, the app restores it into a temporary folder, compares every file with its checksum and opens every meeting. Only an archive that passes is kept.</p><button id="backup-now" class="secondary" type="button">Archive library now</button><p id="backup-status" class="hint" role="status"></p><div id="backup-list" class="backup-list"></div><p class="hint">Restore adds missing meetings. If a metadata file needs recovery, choose an archive containing that file. Atlanta preserves the damaged original as a .corrupt-*.json copy before recovery. Healthy metadata keeps its existing entries.</p></div>
 </div>
 <div class="settings-footer"><div id="settings-privacy" class="notice"></div><p class="hint">Processing and retries use these settings. Active recordings keep the settings they started with.</p><div class="review-footer"><button id="settings-cancel" class="secondary dismiss-action" type="button">Cancel</button><button id="settings-save" class="primary" type="submit">Save settings</button></div></div></form></dialog>
+<dialog id="jump-dialog" class="jump-dialog" aria-label="Jump to"><div class="jump-head"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><input id="jump-query" type="text" aria-controls="jump-results" aria-describedby="jump-count" aria-label="Jump to" placeholder="Jump to a view, project, person, meeting or task" autocomplete="off" spellcheck="false"><button id="jump-close" class="dialog-close" type="button" aria-label="Close Jump to"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="jump-results" class="jump-results" role="group" aria-label="Results"></div><p class="hint jump-hint"><span id="jump-count" class="sr-only" role="status" aria-live="polite"></span><kbd>↑↓</kbd> move · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close · Atlanta looks only at what is already on this Mac.</p></dialog>
 <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title"><h2 id="shortcuts-title">Keyboard shortcuts</h2>
 <table class="shortcuts"><tbody>
 <tr><td><kbd>⌘N</kbd></td><td>New meeting <span class="hint">⌥⌘N in a browser</span></td></tr>
 <tr><td><kbd>⌘,</kbd></td><td>Settings</td></tr>
+<tr><td><kbd>⌘K</kbd></td><td>Jump to a view, project, person, meeting or task</td></tr>
 <tr><td><kbd>⌘F</kbd></td><td>Search &amp; ask</td></tr>
+<tr><td><kbd>⌘\</kbd></td><td>Collapse or expand the sidebar</td></tr>
 <tr><td><kbd>⌘[</kbd> <kbd>⌘]</kbd></td><td>Back and forward <span class="hint">or ⌥← ⌥→</span></td></tr>
 <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>While recording: Important, Decision, Check later</td></tr>
 <tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>In the Inbox: next and previous proposal</td></tr>

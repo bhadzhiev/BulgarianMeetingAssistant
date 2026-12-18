@@ -648,6 +648,8 @@ function appKeys(event){
  if(event.code==='KeyN'){event.preventDefault();perform(()=>$('new-meeting').onclick());}
  else if(event.code==='Comma'&&!event.altKey){event.preventDefault();openSettings();}
  else if(event.code==='KeyF'&&!event.altKey){event.preventDefault();if(view==='find'){$('find-query').focus();$('find-query').select();}else perform(()=>openFind());}
+ else if(event.code==='KeyK'&&!event.altKey){event.preventDefault();perform(openJump);}
+ else if(event.code==='Backslash'&&!event.altKey){event.preventDefault();toggleRail();}
 }
 document.addEventListener('keydown',appKeys);
 // The shortcuts are invisible otherwise: ? lists them, and Settings → Help links to the same window.
@@ -6409,6 +6411,7 @@ const dialogPolicies={
  'reprocess-dialog':{close:'reprocess-close',actions:['reprocess-run'],transient:true},
  'viewer-dialog':{close:'viewer-close',transient:true},
  'shortcuts-dialog':{close:'shortcuts-close',transient:true},
+ 'jump-dialog':{close:'jump-close',transient:true},
  'conversation-reader':{close:'conversation-reader-close',transient:true},
  'draft-review-dialog':{close:'draft-review-cancel',transient:true},
  'followup-dialog':{close:'followup-close',cancel:'followup-cancel'},
@@ -6539,6 +6542,63 @@ for(const button of document.querySelectorAll('.sidebar>button,.primary-navigati
 }
 for(const link of document.querySelectorAll('.primary-navigation a')){const navigate=link.onclick;link.onclick=event=>{if(event&&(event.button>0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey))return;event?.preventDefault();return navigate();};}
 $('header-import').onclick=()=>perform(openImport);
+// Slim rail (2026-12-18): the person folds the sidebar to its icons at any width, and the choice stays on this Mac.
+// Below 1000px the sidebar is a rail anyway, so the button hides there.
+function applyRail(collapsed){
+ document.body.classList.toggle('rail-collapsed',collapsed);
+ const button=$('rail-toggle'),label=collapsed?'Expand sidebar':'Collapse sidebar';
+ button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',label);button.title=label+' (⌘\\)';
+ const text=button.querySelector('.nav-label');if(text)text.textContent=label;
+}
+function toggleRail(){const collapsed=!document.body.classList.contains('rail-collapsed');store('rail-collapsed',collapsed?'1':'');applyRail(collapsed);}
+$('rail-toggle').onclick=toggleRail;applyRail(stored('rail-collapsed')==='1');
+// Jump to (2026-12-18): ⌘K opens one list of the views, actions, projects, people, meetings and tasks that are already on
+// this Mac. It sends no AI request; the last row hands the words to Search & ask, which searches the transcripts.
+let jumpEntries=[],jumpRows=[],jumpActive=0;
+function jumpSources(){
+ const go=(title,id)=>({group:'Go to',title,always:true,run:()=>$(id).onclick()});
+ const act=(title,run)=>({group:'Actions',title,always:true,run});
+ const projects=new Map(projectList().map(p=>[p.id,p.name]));
+ const openProject=id=>{const select=$('workspace-project');if(![...select.options].some(o=>o.value===id))select.append(option(id,id));select.value=id;workspaceSection='overview';workspaceWorkKind='';return $('open-projects').onclick();};
+ return [
+  go('Today','open-today'),go('My Work','open-tasks'),go('Team','open-team'),go('Library','open-conversations'),go('Projects','open-projects'),go('Prepare me','open-prepare'),go('Search & ask','open-find'),
+  act('New meeting',()=>$('new-meeting').onclick()),act('New task',()=>openManualTask()),act('Weekly review',()=>openWeekly('')),act('Settings',()=>openSettings()),act('Keyboard shortcuts',()=>openShortcuts()),
+  ...projectList().map(p=>({group:'Projects',title:p.name,detail:p.archived?'Archived':'Project',run:()=>openProject(p.id)})),
+  ...(state?.people||[]).map(p=>({group:'People',title:p.name,detail:'Person',run:()=>openTeamPerson(p.id)})),
+  ...(state?.meetings||[]).map(m=>({group:'Meetings',title:m.title,detail:[date(m.created),projects.get(m.project_id)].filter(Boolean).join(' · '),run:()=>openMeeting(m.id)})),
+  ...(itemsData?.items||[]).filter(i=>i.kind==='task'&&!i.dismissed&&i.acceptance_state!=='proposed'&&AtlantaTasks.isOpen(i)).map(i=>({group:'Tasks',title:i.text,detail:[AtlantaTasks.STATES[AtlantaTasks.workflow(i)],...(i.effective_project_ids||[]).map(id=>projects.get(id))].filter(Boolean).join(' · '),run:()=>openTaskPanel(i.id)})),
+ ];
+}
+function renderJump(){
+ const query=$('jump-query').value.trim(),box=$('jump-results');
+ jumpRows=AtlantaUX.jumpMatches(jumpEntries,query);
+ if(query)jumpRows.push({group:'Search',title:'Search everything for “'+query+'”',detail:'Search & ask',run:()=>openFind(query)});
+ jumpActive=Math.min(jumpActive,Math.max(0,jumpRows.length-1));box.replaceChildren();let group='';
+ jumpRows.forEach((row,index)=>{
+  if(row.group!==group){group=row.group;box.append(el('div','jump-group',group));}
+  // A group of buttons, as in the source lists (#300): the field keeps the focus, the arrow keys mark a row, and the
+  // marked row says so with aria-current.
+  const item=btn('jump-option'+(index===jumpActive?' active':''),'',()=>runJump(index));item.tabIndex=-1;if(index===jumpActive)item.setAttribute('aria-current','true');
+  item.append(el('span','jump-title',row.title));if(row.detail)item.append(el('span','jump-detail',row.detail));
+  item.onpointerdown=event=>event.preventDefault();box.append(item);
+ });
+ if(!jumpRows.length)box.append(emptyNote('Type to find a view, project, person, meeting or task.'));
+ $('jump-count').textContent=query?AtlantaUX.count(jumpRows.length,'result'):'';
+ box.querySelector('.jump-option.active')?.scrollIntoView?.({block:'nearest'});
+}
+function runJump(index){const row=jumpRows[index];if(!row)return;$('jump-dialog').close();perform(row.run);}
+async function openJump(){
+ const dialog=$('jump-dialog');if(dialog.open)return;
+ // Tasks come from the light list that the views share; a view that has not read it yet reads it once here.
+ if(!itemsData?.items)itemsData=await api('/api/items?light=1');
+ jumpEntries=jumpSources();jumpActive=0;$('jump-query').value='';renderJump();dialog.showModal();$('jump-query').focus();
+}
+$('jump-open').onclick=()=>perform(openJump);$('jump-close').onclick=()=>$('jump-dialog').close();
+$('jump-query').oninput=()=>{jumpActive=0;renderJump();};
+$('jump-query').onkeydown=event=>{
+ if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();if(!jumpRows.length)return;jumpActive=(jumpActive+(event.key==='ArrowDown'?1:-1)+jumpRows.length)%jumpRows.length;renderJump();}
+ else if(event.key==='Enter'&&!event.isComposing){event.preventDefault();runJump(jumpActive);}
+};
 const settingsGlyph=icon('gear');settingsGlyph.classList.add('settings-glyph');$('settings-open').prepend(settingsGlyph);
 
 

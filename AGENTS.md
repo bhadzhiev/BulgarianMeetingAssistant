@@ -146,6 +146,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   Normal priority shows no badge. Projects opens on cards, the ones that need attention first with the reason; a project shows Now,
   milestones, risks and open work before its closed Project settings. Open, accepted work opens the editor at its update.
   Project archive is reversible and preserves IDs, meetings, assignments and sources.
+- Navigation (2026-12-18): the sidebar folds to the icon rail at any width (⌘\, stored on this Mac). Jump to (⌘K) lists the
+  views, actions, projects, people, meetings and open tasks that the page already has, sends no AI request, and hands the
+  words to Search & ask in its last row. Its results are a group of buttons, not a listbox, as in the source lists.
 
 ## Workflow
 

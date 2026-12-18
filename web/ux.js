@@ -19,7 +19,22 @@
  function shiftMonth(day,amount){const d=parseISO(day);if(!d)return day;const wanted=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+amount);const end=new Date(d);end.setMonth(end.getMonth()+1,0);d.setDate(Math.min(wanted,end.getDate()));return d.getFullYear()>=1&&d.getFullYear()<=9999?iso(d):day;}
  function calendarMeetings(meetings,project){return meetings.filter(m=>!project||(project==='__none__'?!m.project_id:m.project_id===project)).map(m=>({...m,day:meetingDay(m)})).filter(m=>m.day).sort((a,b)=>(Date.parse(a.started_at||a.created)-Date.parse(b.started_at||b.created))||a.id.localeCompare(b.id));}
  function dirtyRegistry(){const entries=new Map();return {set(key,value){if(value)entries.set(key,true);else entries.delete(key);},has(){return entries.size>0;},clear(key){entries.delete(key);},keys(){return [...entries.keys()];}};}
- return {parseISO,iso,display,inputISO,date,dateTime,count,requests,dirtyRegistry,meetingDay,calendarDays,shiftDay,shiftMonth,calendarMeetings};
+ // Jump to (2026-12-18): the rows of the ⌘K list. Every word of the query must occur in the title or the detail. Groups keep
+ // their order; inside a group a title that starts with the query comes first, then a word that starts with it. An empty
+ // query shows every row marked always (the views and actions), with no limit.
+ function jumpMatches(entries,query,{perGroup=6}={}){
+  const fold=value=>String(value||'').toLocaleLowerCase();
+  const words=fold(query).trim().split(/\s+/).filter(Boolean),phrase=words.join(' '),groups=new Map();
+  entries.forEach((entry,index)=>{
+   if(!words.length&&!entry.always)return;
+   const title=fold(entry.title),text=title+' '+fold(entry.detail);
+   if(words.some(word=>!text.includes(word)))return;
+   const score=!words.length?0:title.startsWith(phrase)?0:title.split(/[\s·:—-]+/).some(part=>part.startsWith(words[0]))?1:title.includes(words[0])?2:3;
+   if(!groups.has(entry.group))groups.set(entry.group,[]);groups.get(entry.group).push({entry,score,index});
+  });
+  return [...groups.values()].flatMap(rows=>rows.sort((a,b)=>a.score-b.score||a.index-b.index).slice(0,words.length?perGroup:rows.length).map(row=>row.entry));
+ }
+ return {parseISO,iso,display,inputISO,date,dateTime,count,requests,dirtyRegistry,meetingDay,calendarDays,shiftDay,shiftMonth,calendarMeetings,jumpMatches};
 });
 
 /* One dismissal style and actual DOM order for desktop and narrow editors. */

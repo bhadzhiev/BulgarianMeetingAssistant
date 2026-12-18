@@ -20,6 +20,14 @@ assert.match(render,/toggle\.onclick=\(\)=>\{detail\.hidden=!detail\.hidden;togg
 assert.match(render,/btn\('quiet workload-task-title',task\.text,\(\)=>perform\(\(\)=>openTaskPanel\(task\.id\)\)\)/);
 assert.match(render,/AtlantaUX\.count\(data\.unowned,'open task'\)\+' with no owner\. Choose owners in My Work\.'/);
 assert.match(css,/\.workload-count\{text-align:right;font-variant-numeric:tabular-nums\}/);
+// State bars (2026-12-18, Stitch): counted by code, hidden from assistive technology (the numbers stay in their cells),
+// with a legend; a row with past-due work has an amber edge. Colours stand for states, never for a judgement of a person.
+assert.match(render,/if\(row\.open\)\{const bar=el\('span','workload-mix'\),known=\[\['in_progress',row\.in_progress\],\['waiting',row\.waiting\],\['review',row\.review\]\],rest=Math\.max\(0,row\.open-known\.reduce\(/);
+assert.match(render,/bar\.setAttribute\('aria-hidden','true'\)/);
+assert.match(render,/part\.style\.setProperty\('--share',String\(n\/row\.open\)\)/);
+assert.match(render,/if\(row\.overdue\)line\.classList\.add\('late'\);/);
+assert.match(render,/\[\['in_progress','In progress'\],\['waiting','Waiting or blocked'\],\['review','Ready for review'\],\['todo','To do'\]\]/);
+assert.match(css,/\.workload-mix i\{flex:var\(--share\) 1 0;min-width:4px\}/);
 assert.match(render,/task\.start_date&&task\.start_date>data\.today&&task\.state==='todo'\?'Starts '\+date\(task\.start_date\):''/);
 console.log('Workload table PASS: columns, no judgement, tasks on request, unowned count.');
 // Blocked is not late (2026-12-15): a past-due task that is Blocked or Waiting says so in the task list of a person.

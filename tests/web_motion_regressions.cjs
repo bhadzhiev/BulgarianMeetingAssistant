@@ -31,3 +31,11 @@ console.log('Motion and eyebrow PASS: one motion scale, entry motion, reduced mo
  assert.match(css,/main \.empty-note\{padding:10px 14px;border:1px dashed var\(--line\);border-radius:10px;/,'only the pages, not the dialogs');
  console.log('Sidebar and empty states PASS: state dots, a whole line, soft empty boxes in the pages.');
 }
+// Import (2026-12-18, Stitch): the drop line as a large dashed tile with an inline SVG mark; the accent while a file is dragged.
+{
+ const fs=require('node:fs'),assert=require('node:assert/strict'),css=fs.readFileSync('web/style.css','utf8');
+ assert.match(css,/#import-drop-status\{display:grid;justify-items:center;/);
+ assert.match(css,/#import-drop-status::before\{content:'';[^}]*-webkit-mask:url\("data:image\/svg\+xml,/,'the mark is inline: nothing loads from the network');
+ assert.match(css,/\.drop-active #import-drop-status\{color:var\(--text-strong\);background:var\(--accent-soft\);border-color:var\(--accent-fill\)\}/);
+ console.log('Import drop tile PASS: a large dashed tile, an inline mark, the accent while dragging.');
+}

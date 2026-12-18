@@ -1073,8 +1073,8 @@ button.is-busy::after{content:'';display:inline-block;width:.8em;height:.8em;mar
 button.is-done::after{content:'✓';display:inline-block;margin-left:.45em;font-weight:700;color:var(--ok)}
 button.primary.is-done::after{color:inherit}
 /* A modal dialog that the action opened owns the feedback while it is open. */
-:root:has(dialog[open]) #activity{display:none}
-:root:has(dialog[open]) :is(main,.sidebar) button.is-busy::after{display:none}
+:root:has(dialog:modal) #activity{display:none}
+:root:has(dialog:modal) :is(main,.sidebar) button.is-busy::after{display:none}
 
 /* Navigation polish: one line for the library link, the options label next to its arrow, room for three answers. */
 .library-all{display:block;width:100%;text-align:left;padding:10px 12px;white-space:nowrap;font-size:12px}
@@ -1155,6 +1155,17 @@ dialog.dialog-scrolls .dialog-foot{border-top:1px solid var(--line);padding-top:
 .jump-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jump-detail{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted)}
 .jump-results .empty-note{padding:16px 10px;margin:0}
 .jump-hint{margin:0;padding:8px 16px;border-top:1px solid var(--line);font-size:11px}
+
+/* Split pane (2026-12-18): Edit task docked beside the My Work list in a window at least 1360px wide. The pane is tall
+   and narrow, so the content comes first (open work opens at its update) and the parameters follow in two columns. */
+:root{--task-dock:clamp(440px,34vw,600px)}
+#task-panel.docked{position:fixed;inset:0 0 0 auto;z-index:20;width:var(--task-dock);height:100vh;max-height:none;margin:0;border-width:0 0 0 1px;border-radius:0;box-shadow:-12px 0 32px var(--shadow-strong)}
+body.task-docked main{padding-right:calc(var(--task-dock) + var(--workspace-gutter))}
+body.task-docked .recording-start-bar{right:calc(var(--task-dock) + var(--workspace-gutter))}
+#task-panel.docked .task-panel-layout{display:flex;flex-direction:column}
+#task-panel.docked .task-panel-side{padding:12px 0 0;margin-top:12px;border-left:0;border-top:1px solid var(--line)}
+#task-panel.docked .task-panel-side .task-core{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px}
+.tracked-task.task-tile.task-in-editor{border-color:var(--green);box-shadow:inset 3px 0 0 var(--green)}
 
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside

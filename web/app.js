@@ -547,7 +547,7 @@ function renderRecordingBar(){
  const missing=a.microphone_status&&a.microphone_status!=='connected',enabled=['recording','paused'].includes(a.status);
  bar.classList.toggle('paused',a.status!=='recording');bar.classList.toggle('alert',!!missing);
  $('bar-title').textContent=a.title||'Recording';$('bar-status').textContent=statusNames[a.status]||a.status;
- $('bar-timer').textContent=time(a.duration);$('bar-meter').value=a.level||0;
+ $('bar-timer').textContent=time(a.duration);showLevel('bar-meter',a.level||0);
  const warning=missing?'Microphone unavailable · retrying':(a.warnings||[]).join(' ');$('bar-warning').hidden=!warning;$('bar-warning').textContent=warning;
  $('bar-pause').disabled=$('bar-stop').disabled=!enabled;$('bar-pause').textContent=a.status==='paused'?'▶ Resume':'Ⅱ Pause';
 }
@@ -765,7 +765,7 @@ function renderState() {
  if([...backup.options].some(o=>o.value===previousBackup))backup.value=previousBackup;
  $('start').disabled=!!state.active||!state.devices.length||pending;
  $('check-mic').disabled=!!state.active||!state.devices.length;
- $('setup-meter').value=state.preview_level;
+ showLevel('setup-meter',state.preview_level);
  $('mic-hint').textContent=state.preview_active?'Listening for 10 seconds · nothing is saved':state.device_error||'Test your microphone before recording';
  renderReadiness();renderRecordMore();
  const s=state.settings;
@@ -4169,12 +4169,12 @@ async function refresh(changed) {
 }
 let lastLive=null;
 function showLive(values) {
- if(values.preview_level!==undefined){$('setup-meter').value=values.preview_level;return;}
+ if(values.preview_level!==undefined){showLevel('setup-meter',values.preview_level);return;}
  lastLive=values;
  if(!state?.active||state.active.id!==values.meeting_id) return;
  state.active.duration=Math.max(state.active.duration||0,values.duration); state.active.level=values.level;
  $('timer').textContent=time(state.active.duration); $('recording-meter').value=values.level||0;
- if(!$('recording-bar').hidden){$('bar-timer').textContent=$('timer').textContent;$('bar-meter').value=values.level||0;}
+ if(!$('recording-bar').hidden){$('bar-timer').textContent=$('timer').textContent;showLevel('bar-meter',values.level||0);}
 }
 function listen() {
  if(events||document.hidden) return;
@@ -4219,6 +4219,16 @@ document.querySelector('input[name=mode]:checked')?.onchange?.();
 for(const [id,key] of [['meeting-title','capture-setup'],['import-text','import-text'],['marker-note','marker-note']])$(id).addEventListener('input',()=>editorDirty.set(key,!!$(id).value.trim()));
 $('check-mic').onclick=()=>perform(async()=>{await api('/api/check-mic',{device:Number($('microphone').value),device_name:$('microphone').selectedOptions[0]?.textContent});toast('Microphone test started · 10 seconds');});
 $('microphone').onchange=()=>{captureWantedMic=null;renderState();};
+// The microphone test stands beside the readiness tiles (2026-12-18, Stitch), not only in the closed options.
+$('readiness-test-mic').onclick=()=>$('check-mic').click();
+// Level bars (2026-12-18, Stitch): the last 18 level values as bars, so the person sees the voice move. They draw the
+// values the app already reads, on this Mac; the <meter> keeps the value for assistive technology.
+const levelHistory={};
+function showLevel(id,value){
+ $(id).value=value;const boxes=document.querySelectorAll('.level-bars[data-meter="'+id+'"]');if(!boxes.length)return;
+ const history=levelHistory[id]??=Array(18).fill(0);history.push(Math.max(0,Math.min(1,Number(value)||0)));history.shift();
+ for(const box of boxes){if(box.children.length!==history.length)box.replaceChildren(...history.map(()=>el('i')));history.forEach((level,i)=>box.children[i].style.setProperty('--level',level.toFixed(3)));}
+}
 $('record-form').onsubmit=event=>{event.preventDefault();perform(async()=>{pending=true;$('start').disabled=true;editorDirty.clear('capture-setup');store('record-mode',document.querySelector('input[name=mode]:checked').value);store('record-mic',$('microphone').selectedOptions[0]?.textContent||'');try{const m=await api('/api/start',{title:$('meeting-title').value,mode:document.querySelector('input[name=mode]:checked').value,device:Number($('microphone').value),device_name:$('microphone').selectedOptions[0]?.textContent,fallback_device_name:$('fallback-microphone').value,transcription_timing:$('transcription-timing').value,project_id:$('record-project').value||null,series_id:$('record-series').value||null,meeting_type:$('record-type').value||null});selected=m.id;state.active=m;renderState();show('recording');}finally{pending=false;}});};
 async function importTranscript(text,filename,modified=null) {
  if(!(await approveImport(filename||'pasted transcript')))return;

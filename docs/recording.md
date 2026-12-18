@@ -57,7 +57,8 @@ disk space are ready. Import is under **Recorded elsewhere?**, below the form.
 
 1. Connect your iPhone as a macOS input device, or use the Mac microphone.
 2. Enter a name, select **In person**, and choose the microphone.
-3. Use **Test mic** for a ten-second level check. It does not save audio.
+3. Use **Test mic** for a ten-second level check. It stands under the readiness tiles and in the audio options;
+   bars show the last levels. It does not save audio.
 4. Choose **When to transcribe**: **After recording · no live captions** saves audio without
    running live Whisper, or **Live captions + final transcript after recording** shows a draft
    while you speak. Both modes use the full saved audio for the final pass; with Local transcription,

@@ -1261,6 +1261,17 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .team-card-action{flex:none;margin:0}
 .team-card:hover,.project-card:hover{border-color:color-mix(in srgb,var(--accent-fill) 35%,var(--line))}
 
+/* New meeting and recording (2026-12-18, Stitch): the readiness checks as tiles, the microphone test beside them, and
+   level bars from the last level values. The meter stays for assistive technology, out of sight. */
+.readiness{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.readiness .ready-chip{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:8px 12px;font-size:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.readiness .ready-chip.ok{border-color:var(--ok-line)}.readiness .ready-chip.bad{border-color:var(--danger-line);background:var(--danger-soft)}
+.mic-test{display:flex;align-items:center;gap:12px;margin:8px 0 0}.mic-test .hint{margin:0;font-size:12px}
+.level-bars{display:inline-flex;align-items:center;gap:2px;height:24px;flex:none}
+.level-bars i{width:3px;height:calc(3px + var(--level,0) * 21px);border-radius:2px;background:var(--ok);opacity:calc(.35 + var(--level,0) * .65);transition:height 90ms linear}
+#setup-meter,#bar-meter{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.recording-bar .level-bars{height:20px}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

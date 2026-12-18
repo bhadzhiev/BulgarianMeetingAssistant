@@ -1495,6 +1495,14 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 #attention .attention-head>strong{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--warn-ink)}
 #attention .attention-item{margin-top:6px;padding:10px 12px;border:0;border-radius:10px;background:var(--surface)}
 
+/* Transcript (2026-12-19, Stitch): no line between the turns; a turn takes a soft surface on hover and on keyboard focus, so
+   the eye can follow one speaker. An uncertain speaker keeps its dashed edge (655). */
+#transcript .dialogue-turn{max-width:none;padding:12px 12px 14px;border-bottom:0;border-radius:10px;transition:background var(--motion-state) ease-out}
+#transcript .dialogue-turn:is(:hover,:focus-within){background:var(--surface)}
+#transcript .dialogue-turn.uncertain{border-radius:0 10px 10px 0}
+#transcript .dialogue-turn+.dialogue-turn{margin-top:2px}
+#transcript .dialogue-text{font-size:15px;line-height:1.75}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

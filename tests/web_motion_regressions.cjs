@@ -21,3 +21,13 @@ console.log('Motion and eyebrow PASS: one motion scale, entry motion, reduced mo
  assert.match(css,/\.shortcuts kbd\{display:inline-block;min-width:26px;/);
  console.log('Dialogs PASS: a danger tone that resets, Cancel first, keys as tiles.');
 }
+// Sidebar and empty states (2026-12-18, Stitch): a state dot on each recent meeting, one line kept whole; empty lists as a soft box.
+{
+ const fs=require('node:fs'),assert=require('node:assert/strict'),app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
+ assert.match(app,/button\.dataset\.state=m\.error\?'error':m\.status;/);
+ assert.match(css,/\.sidebar \.meeting-item\[data-state="ready"\] small::before\{background:var\(--ok\)\}/);
+ assert.match(css,/\.sidebar \.meeting-item:is\(\[data-state="error"\],\[data-state="recording"\]\) small::before\{background:var\(--red\)\}/);
+ assert.match(css,/\.sidebar \.meeting-item small\{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis\}/,'the sans face keeps the line whole');
+ assert.match(css,/main \.empty-note\{padding:10px 14px;border:1px dashed var\(--line\);border-radius:10px;/,'only the pages, not the dialogs');
+ console.log('Sidebar and empty states PASS: state dots, a whole line, soft empty boxes in the pages.');
+}

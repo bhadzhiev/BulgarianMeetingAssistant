@@ -1422,6 +1422,15 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 /* A passed restore test is a status, so it takes the status colour, not the action colour of the palette. */
 .backup-list .backup-meta.ok{color:var(--ok)}
 
+/* Sidebar and empty states (2026-12-18, Stitch): a recent meeting shows a dot that says its state before its date and
+   status (the sans face keeps "Ready · Done" whole); an empty list in the pages is a soft dashed box, so it reads as empty, not as missing. */
+.sidebar .meeting-item small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sidebar .meeting-item small::before{content:'';display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;vertical-align:1px;background:var(--line-strong)}
+.sidebar .meeting-item[data-state="ready"] small::before{background:var(--ok)}
+.sidebar .meeting-item:is([data-state="processing"],[data-state="queued"],[data-state="transcribing"]) small::before{background:var(--info)}
+.sidebar .meeting-item:is([data-state="error"],[data-state="recording"]) small::before{background:var(--red)}
+main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:10px;background:transparent}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

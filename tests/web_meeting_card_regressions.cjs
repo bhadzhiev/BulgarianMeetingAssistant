@@ -12,7 +12,10 @@ assert.match(card,/if\(projects\.length===1&&projects\[0\]\.color\)\{card\.class
 // The … menu holds the rare actions; the participant count opens the names; Calendar does not repeat the date.
 assert.match(card,/menu\.append\(compactAction\(done,m\.done\?'restore':'check'\)\);if\(projects\.length\)menu\.append\(compactAction\(change,'gear'\)\)/);
 assert.match(card,/el\('summary','',AtlantaUX\.count\(participants\.length,'participant'\)\)/);
-assert.match(card,/if\(!compact\)facts\.push\('Meeting',dateTime\(/);
+// The day and the start stand in a mono column (2026-12-18); the facts keep the kind and the duration.
+assert.match(card,/if\(!compact\)facts\.push\('Meeting'\);/);
+assert.match(card,/else\{const at=m\.started_at\|\|m\.created\|\|m\.date,when=el\('div','entity-when'\);when\.append\(el\('span','entity-clock',clockTime\(at\)\),el\('span','entity-day',date\(at\)\)\);card\.append\(when\);\}/);
+assert.match(css,/\.meeting-card \.entity-when\{/);
 // Done is a manual mark: the menu toggles it through /done and the card shows a Done badge (2026-11-14).
 assert.match(card,/btn\('quiet',m\.done\?'Mark as not done':'Mark as done'/);
 assert.match(card,/api\('\/api\/meetings\/'\+m\.id\+'\/done',\{done:!m\.done\}\)/);

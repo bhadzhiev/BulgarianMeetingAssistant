@@ -5655,6 +5655,8 @@ function meetingCard(m,{variant='list',participants=null,select=null,onChange=nu
  if(select){const check=el('input','entity-check');check.type='checkbox';check.checked=select.checked;check.setAttribute('aria-label','Select '+m.title+' for a bulk change');check.onchange=()=>select.onchange(check);card.append(check);}
  const main=el('div','entity-main'),top=el('div','entity-top'),chips=el('div','entity-chips');
  if(compact)top.append(el('span','entity-time',clockTime(m.started_at||m.created||m.date)));
+ // A list row (2026-12-18, Stitch): the day and the start in a mono column of their own, so the rows scan like a timeline.
+ else{const at=m.started_at||m.created||m.date,when=el('div','entity-when');when.append(el('span','entity-clock',clockTime(at)),el('span','entity-day',date(at)));card.append(when);}
  top.append(openMeetingBtn(m.title,m.id,'entity-title'));
  for(const project of projects)chips.append(projectChip(project));
  // The project picker: "+ Add project" for a meeting without one, "Change project…" in the menu otherwise.
@@ -5668,7 +5670,7 @@ function meetingCard(m,{variant='list',participants=null,select=null,onChange=nu
  const done=btn('quiet',m.done?'Mark as not done':'Mark as done',()=>perform(async()=>{await api('/api/meetings/'+m.id+'/done',{done:!m.done});state=await api('/api/state');renderState();toast(m.done?'Meeting marked as not done':'Meeting marked as done');if(onChange)await onChange();}));
  const menu=el('div','card-tools');menu.append(compactAction(done,m.done?'restore':'check'));if(projects.length)menu.append(compactAction(change,'gear'));done.setAttribute('aria-pressed',String(!!m.done));
  const meta=el('div','entity-meta'),facts=[];
- if(!compact)facts.push('Meeting',dateTime(m.started_at||m.created||m.date));
+ if(!compact)facts.push('Meeting');
  if(m.duration)facts.push(shortDuration(m.duration));
  meta.append(el('span','',facts.join(' · ')));
  // The participant count is the control that shows their names.

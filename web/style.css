@@ -1365,6 +1365,14 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .daily-person-group .daily-review-row>strong{font-size:12px;font-weight:600;color:var(--muted)}
 .daily-person-group .daily-review-row>strong+p{margin-top:4px;font-size:14px;color:var(--text-strong)}
 
+/* Notes and Tasks & decisions (2026-12-18, Stitch): each statement as an inset row that keeps its review edge; Edit and
+   Delete show on hover and when the keyboard focus enters the row, and always on a touch screen. They stay in the Tab
+   order and for assistive technology. Create task and the moments always show. */
+:is(#notes,#outcomes) .note-item{margin:0 0 8px;padding:12px 14px;border-radius:0 10px 10px 0;background:var(--surface)}
+:is(#notes,#outcomes) :is(.note-item,.discussion-point) .card-action:is(:has(>[data-icon="edit"]),:has(>[data-icon="trash"])){opacity:0;transition:opacity var(--motion-state) ease-out}
+:is(#notes,#outcomes) :is(.note-item,.discussion-point):is(:hover,:focus-within) .card-action:is(:has(>[data-icon="edit"]),:has(>[data-icon="trash"])){opacity:1}
+@media(pointer:coarse){:is(#notes,#outcomes) :is(.note-item,.discussion-point) .card-action:is(:has(>[data-icon="edit"]),:has(>[data-icon="trash"])){opacity:1}}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

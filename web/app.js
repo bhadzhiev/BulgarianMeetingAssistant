@@ -539,6 +539,7 @@ async function leaveEdits() {
 // The active recording stays in reach from every view: status, time, level, a microphone warning,
 // Pause/Resume, Stop, and a way back to the live transcript.
 function renderRecordingBar(){
+ renderNextMeeting();
  const a=state?.active,bar=$('recording-bar');bar.hidden=!a||view==='recording';
  // The meeting tabs stick below the bar while a recording runs, so its height goes to CSS (2026-12-07).
  document.querySelector('main').style.setProperty('--bar-h',bar.hidden?'0px':bar.offsetHeight+'px');
@@ -550,6 +551,25 @@ function renderRecordingBar(){
  const warning=missing?'Microphone unavailable · retrying':(a.warnings||[]).join(' ');$('bar-warning').hidden=!warning;$('bar-warning').textContent=warning;
  $('bar-pause').disabled=$('bar-stop').disabled=!enabled;$('bar-pause').textContent=a.status==='paused'?'▶ Resume':'Ⅱ Pause';
 }
+// Live meeting pill (2026-12-18, Spatial Dock): the next calendar meeting in the top bar on every page, from two hours
+// before it starts until it ends, with Record. It reads the same 5-minute server cache as Today, so Google is asked no
+// more often; nothing goes to AI. It hides while a recording runs, because the recording bar shows that, and on the
+// pages that start one.
+let upcomingEvents=null;
+function setUpcoming(data){upcomingEvents=data?.enabled&&data.connected&&!data.error?data.events||[]:null;renderNextMeeting();}
+async function refreshUpcoming(){try{setUpcoming(await api('/api/calendar/upcoming'));}catch{setUpcoming(null);}}
+function nextMeeting(events,now){return (events||[]).find(event=>Date.parse(event.end)>now&&Date.parse(event.start)-now<=2*36e5)||null;}
+function renderNextMeeting(){
+ const box=$('next-meeting'),now=Date.now(),event=state?.active||['recording','setup'].includes(view)?null:nextMeeting(upcomingEvents,now);
+ box.hidden=!event;if(!event)return;
+ const minutes=Math.ceil((Date.parse(event.start)-now)/6e4);
+ box.classList.toggle('live',minutes<=0);
+ $('next-meeting-open').textContent=event.title;box.title=event.title+' · '+clockTime(event.start)+'–'+clockTime(event.end);
+ $('next-meeting-when').textContent=minutes<=0?'now':minutes<60?'in '+minutes+' min':'at '+clockTime(event.start);
+ $('next-meeting-record').onclick=()=>perform(()=>recordEvent(event));
+}
+$('next-meeting-open').onclick=()=>perform(openToday);
+setInterval(renderNextMeeting,30000);setInterval(refreshUpcoming,300000);refreshUpcoming();
 // Per-viewer conveniences: the last microphone and meeting type. Storage can be unavailable.
 function stored(key){try{return localStorage.getItem(key)||'';}catch{return '';}}
 function store(key,value){try{localStorage.setItem(key,value);}catch{}}
@@ -3792,7 +3812,7 @@ async function loadToday(){
  // The calendar is optional: when it fails, Today still shows the rest.
  const [attention,items,upcoming]=await Promise.all([api('/api/team/attention?'+new URLSearchParams({person:stored('manager-self')})),api('/api/items?light=1'),api('/api/calendar/upcoming').catch(problem=>({enabled:true,connected:true,events:[],error:problem.message}))]);
  if(sequence!==todaySequence||view!=='today')return;
- itemsData=items;renderToday(attention,upcoming);
+ itemsData=items;setUpcoming(upcoming);renderToday(attention,upcoming);
 }
 // One upcoming meeting: when, what, how many people; Record starts New meeting with its title.
 function upcomingLine(event,today){

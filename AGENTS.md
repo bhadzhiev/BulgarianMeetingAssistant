@@ -151,6 +151,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Navigation (2026-12-18): the sidebar folds to the icon rail at any width (⌘\, stored on this Mac). Jump to (⌘K) lists the
   views, actions, projects, people, meetings and open tasks that the page already has, sends no AI request, and hands the
   words to Search & ask in its last row. Its results are a group of buttons, not a listbox, as in the source lists.
+  The live meeting pill in the top bar shows the next calendar meeting from two hours before it until it ends, with
+  Record; it reads the 5-minute server cache that Today reads and hides while a recording runs.
 
 ## Workflow
 

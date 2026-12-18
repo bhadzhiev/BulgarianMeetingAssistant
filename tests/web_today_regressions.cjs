@@ -52,7 +52,7 @@ assert.ok(render.indexOf('Upcoming meetings')<render.indexOf("['Focus'"),'meetin
 const line=slice('function upcomingLine(','function renderToday(');
 assert.match(line,/AtlantaUX\.count\(event\.people,'person','people'\),event\.online&&'Online',event\.response==='needsAction'&&'Not answered yet'/);
 assert.match(line,/await \$\('new-meeting'\)\.onclick\(\);const title=\$\('meeting-title'\);title\.value=event\.title==='\(No title\)'\?'':event\.title;title\.dispatchEvent\(new Event\('input'\)\)/);
-assert.match(html,/<label class="checkbox"><input id="calendar-upcoming" type="checkbox"> Show my upcoming meetings in Today<\/label>/);
+assert.match(html,/<label class="checkbox"><input id="calendar-upcoming" type="checkbox"> Show my upcoming meetings in Today and the top bar<\/label>/);
 assert.equal((app.match(/calendar_upcoming:\$\('calendar-upcoming'\)\.checked/g)||[]).length,2);
 assert.match(app,/\$\('calendar-upcoming'\)\.checked=s\.calendar_upcoming!==false/);
 console.log('Today meetings PASS: connected and on only, error in place, Record with the title, the setting.');

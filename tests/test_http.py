@@ -65,6 +65,19 @@ class HTTPTests(unittest.TestCase):
     def test_arbitrary_files_cannot_be_downloaded(self):
         m=self.service.library.create('Meeting','online',{})
         self.assertEqual(self.request('/files/'+m['id']+'/meeting.json')[0],404)
+    def test_bundled_fonts_are_served_locally(self):
+        import re
+        css=(PROJECT/'web'/'style.css').read_text(encoding='utf-8')
+        urls=re.findall(r'url\((/fonts/[^)]+)\)',css)
+        self.assertGreaterEqual(len(urls),9)
+        # The page loads nothing from the network: every font face points to a file of the app.
+        self.assertNotRegex(css,r'@font-face[^}]*https?:')
+        for url in urls:
+            status,body,headers=self.request(url)
+            self.assertEqual(status,200,url);self.assertEqual(headers['Content-Type'],'font/woff2');self.assertEqual(body[:4],b'wOF2')
+        self.assertEqual(self.request('/fonts/missing.woff2')[0],404)
+        self.assertEqual(self.request('/fonts/OFL-Inter.txt')[0],404)
+        self.assertEqual(self.request('/fonts/..%2Fapp.js')[0],404)
     def test_static_assets_and_search(self):
         self.assertEqual(self.request('/app.js')[0],200)
         m=self.service.library.create('Българска среща','in_person',{})

@@ -333,9 +333,14 @@ Correction quality on real meeting audio has not been measured.
 
 ### Meeting notes and task tracking
 
-A saved meeting has four tabs: **Transcript**, **Tasks & decisions** (decisions, tasks,
-unresolved questions, agreed next steps), **Notes** (summary, questions for
-your decision, private observations), and **Analytics**. Generated notes contain these sections:
+A saved meeting has these tabs, in this order: **Summary**, **Notes** (summary, questions for
+your decision, private observations), **Team analysis**, **Transcript**, **Tasks & decisions** (decisions,
+tasks, unresolved questions, agreed next steps) and **Analytics**. A daily adds **After the daily** first.
+**Summary** (2026-12-18) reads the saved notes in two columns: the summary, decisions and unresolved questions
+on the left; the tasks of the meeting and the agreed next steps on the right. It has no Edit or Delete; a point
+keeps its moment, a task its round control and a note line its **Create task**. A meeting with notes opens on
+**Summary**, a meeting without notes on **Transcript**, and an address without a tab opens the same first tab.
+The transcript shows the time of each turn in a column of its own. Generated notes contain these sections:
 
 The **Notes** tab starts with an overview: the named speakers (**Present**) and the number of
 tasks, decisions and open questions (**Holds**). Click the numbers to open **Tasks & decisions**.

@@ -19,4 +19,4 @@ class WebDialogTests(unittest.TestCase):
         self.assertIn('id="tab-review"', page)
         self.assertIn('<div id="review-panel" class="card" role="tabpanel" hidden>', page)
         self.assertIn("['review','review-panel']", code)
-        self.assertIn("['review','daily','outcomes','notes','team','analytics'].includes(tab)", code)
+        self.assertIn("['review','daily','summary','outcomes','notes','team','analytics'].includes(tab)", code)

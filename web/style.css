@@ -1119,6 +1119,43 @@ dialog.dialog-scrolls .dialog-foot{border-top:1px solid var(--line);padding-top:
 #workspace-content>.empty-note{margin-top:14px}
 /* A background job can be opened: the status line leads to its meeting. */
 #activity-status.background{cursor:pointer;pointer-events:auto}
+/* Slim rail (2026-12-18): the person can fold the sidebar to the icon rail of narrow windows at any width. Below 1000px the
+   sidebar is that rail already, so the toggle hides there. The labels stay as tooltips and accessible names. */
+.sidebar footer{align-items:center;gap:4px}.sidebar footer #rail-toggle{margin-left:auto;padding:8px;border-radius:8px}
+.sidebar footer #rail-toggle .nav-label{display:none}.sidebar footer #rail-toggle .nav-icon{width:18px;height:18px}
+.sidebar footer #rail-toggle:hover{background:var(--side-hover);color:var(--side-ink)}
+@media(max-width:1000px){.sidebar footer #rail-toggle{display:none}}
+@media(min-width:1001px){
+ body.rail-collapsed{--rail-size:72px}
+ body.rail-collapsed .sidebar{padding:20px 10px;align-items:center}body.rail-collapsed .sidebar .brand{margin:0 0 18px}body.rail-collapsed .sidebar .brand-icon{width:40px;height:40px}
+ body.rail-collapsed .sidebar .nav-label,body.rail-collapsed .sidebar .brand>span:last-child,body.rail-collapsed .sidebar .search-label,body.rail-collapsed .sidebar .recent-filter-label,body.rail-collapsed .sidebar #project-filter,body.rail-collapsed .sidebar #library{display:none}
+ body.rail-collapsed .sidebar>button{width:48px;justify-content:center;padding:10px!important;margin:4px 0}body.rail-collapsed .sidebar .nav-icon{margin:0;width:22px;height:22px;flex:none}
+ body.rail-collapsed .sidebar .count-badge{position:absolute;right:2px;top:2px;font-size:9px}body.rail-collapsed .sidebar .count-badge .badge-word{display:none}body.rail-collapsed .sidebar #open-tasks{position:relative}
+ body.rail-collapsed .primary-navigation{gap:8px;margin:14px 0}body.rail-collapsed .sidebar .primary-navigation .sidebar-link{width:48px;height:44px;padding:10px;justify-content:center}
+ body.rail-collapsed .sidebar footer{display:flex!important;flex-direction:column;margin-top:auto;border:0;justify-content:center;padding-top:14px}
+ body.rail-collapsed .sidebar footer button{width:44px;height:44px;justify-content:center;padding:8px;margin:0}
+ body.rail-collapsed .sidebar footer #rail-toggle .nav-icon{transform:scaleX(-1)}
+}
+/* Jump to (2026-12-18): the ⌘K field of the top bar and its list. */
+.jump-trigger{display:inline-flex;align-items:center;gap:8px;height:32px;min-width:220px;margin-left:8px;padding:0 6px 0 10px;font-size:12px;letter-spacing:0;color:var(--muted);background:var(--field);border:1px solid var(--line);border-radius:8px;box-shadow:none}
+.jump-trigger:hover:not(:disabled){border-color:var(--line-strong);color:var(--ink)}.jump-trigger .icon{width:15px;height:15px;flex:none}
+.jump-trigger kbd,.jump-hint kbd{margin-left:auto;padding:1px 6px;font:500 10px/1.6 var(--mono);color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:4px}
+.jump-hint kbd{margin:0}
+@media(max-width:1200px){.jump-trigger{min-width:0;padding:0 9px}.jump-trigger .jump-label,.jump-trigger kbd{display:none}}
+.jump-dialog{width:min(640px,calc(100vw - 32px));max-height:min(560px,calc(100vh - 96px));margin-top:12vh;padding:0;overflow:hidden;flex-direction:column}
+.jump-dialog[open]{display:flex}
+.jump-head{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line)}.jump-head>.icon{width:18px;height:18px;color:var(--muted);flex:none}
+.jump-head input{flex:1;min-width:0;margin:0;padding:8px 0;font-size:15px;border:0;background:transparent;box-shadow:none;outline:none}
+/* The caret marks the focus: the field is the whole head of the dialog. */
+.jump-head input:focus,.jump-head input:focus-visible{outline:none;box-shadow:none;border:0}
+.jump-results{flex:1;min-height:0;overflow:auto;padding:6px 8px}
+.jump-group{padding:10px 8px 4px;font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.jump-option{display:flex;align-items:baseline;gap:10px;width:100%;margin:0;padding:8px 10px;border:0;border-radius:8px;background:transparent;box-shadow:none;text-align:left;font:inherit;cursor:pointer;color:var(--ink)}
+.jump-option.active{background:var(--accent-soft);color:var(--text-strong)}.jump-option:hover:not(.active){background:var(--surface)}
+.jump-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jump-detail{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted)}
+.jump-results .empty-note{padding:16px 10px;margin:0}
+.jump-hint{margin:0;padding:8px 16px;border-top:1px solid var(--line);font-size:11px}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.
@@ -2660,3 +2697,4 @@ main:focus{outline:none}
 #daily-panel .daily-topic .card-heading>:is(.daily-topic-people,.daily-topic-reason){margin:0}
 .daily-topic-reason{margin:0}
 .daily-topic-lines>summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;color:var(--muted);font-size:.85rem;padding:4px 0}
+

@@ -7,7 +7,7 @@
   the sidebar, from a project (**Projects → Prepare me**) or from the
   project chip of a meeting. Without a chosen project, it starts with the project of the newest meeting
   that has one, or asks you to choose.
-- **Keyboard shortcuts:** press **?** for the list (⌘N, ⌘,, ⌘F, ⌘[ and ⌘], 1 2 3 while recording,
+- **Keyboard shortcuts:** press **?** for the list (⌘N, ⌘,, ⌘F, ⌘K, ⌘\, ⌘[ and ⌘], 1 2 3 while recording,
   j k a s d r in the Inbox). Settings → Help opens the same window.
 - **Unsaved text:** a typed meeting name, a pasted transcript and a marker note count as edits, so
   leaving the view asks before they are lost.

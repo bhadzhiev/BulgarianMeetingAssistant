@@ -53,6 +53,8 @@ assert.doesNotMatch(app,/querySelector\('dialog\[open\]'\)\)return;/,'shortcuts 
 assert.equal((app.match(/document\.querySelector\('dialog:modal'\)/g)||[]).length,3);
 assert.match(css,/:root:has\(dialog:modal\) #activity\{display:none\}/);
 assert.match(css,/#task-panel\.docked\{position:fixed;inset:0 0 0 auto;/);
+// A dialog opened with show() gets no scroll from the browser, so the dock scrolls by itself (2026-12-19).
+assert.match(css,/#task-panel\.docked\{[^}]*;overflow-y:auto;overscroll-behavior:contain\}/,'the docked editor scrolls');
 assert.match(css,/body\.task-docked main\{padding-right:calc\(var\(--task-dock\) \+ var\(--workspace-gutter\)\)\}/);
 assert(css.indexOf('/* Split pane (2026-12-18)')<css.indexOf('/* One button scale'),'the button scale stays the last word');
 // Beside the dock the list takes the narrow forms: one header row, the tabs on one row, the tools below them.

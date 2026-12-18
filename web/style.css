@@ -1161,7 +1161,7 @@ dialog.dialog-scrolls .dialog-foot{border-top:1px solid var(--line);padding-top:
 /* Split pane (2026-12-18): Edit task docked beside the My Work list in a window at least 1360px wide. The pane is tall
    and narrow, so the content comes first (open work opens at its update) and the parameters follow in two columns. */
 :root{--task-dock:clamp(440px,34vw,600px)}
-#task-panel.docked{position:fixed;inset:0 0 0 auto;z-index:20;width:var(--task-dock);height:100vh;max-height:none;margin:0;border-width:0 0 0 1px;border-radius:0;box-shadow:-12px 0 32px var(--shadow-strong)}
+#task-panel.docked{position:fixed;inset:0 0 0 auto;z-index:20;width:var(--task-dock);height:100vh;max-height:none;margin:0;border-width:0 0 0 1px;border-radius:0;box-shadow:-12px 0 32px var(--shadow-strong);overflow-y:auto;overscroll-behavior:contain}
 body.task-docked main{padding-right:calc(var(--task-dock) + var(--workspace-gutter))}
 body.task-docked .recording-start-bar{right:calc(var(--task-dock) + var(--workspace-gutter))}
 #task-panel.docked .task-panel-layout{display:flex;flex-direction:column}

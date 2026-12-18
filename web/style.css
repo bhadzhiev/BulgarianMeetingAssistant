@@ -1531,6 +1531,10 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 .source-connect h3{font:700 18px/1.3 var(--display);letter-spacing:-.1px;color:var(--text-strong)}
 .source-connect .hint{line-height:1.6}
 
+/* A disabled primary button (2026-12-19): a soft accent tile with muted text in both themes. Before, the filled indigo at
+   half opacity left its label almost unreadable in the dark theme (Sync before a source is connected). */
+.primary:disabled{opacity:1;color:var(--muted);background:var(--accent-soft);border-color:transparent;box-shadow:none}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

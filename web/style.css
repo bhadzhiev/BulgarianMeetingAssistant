@@ -2721,7 +2721,16 @@ main:focus{outline:none}
 .today-up-next{display:grid;gap:6px;padding:20px 24px}
 .today-up-next-when{justify-self:start;padding:3px 10px;font:500 11px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--ok);background:var(--ok-soft);border-radius:999px}
 .today-up-next-title{margin:6px 0 0;font-family:var(--display);font-size:20px;font-weight:700;color:var(--text-strong)}
-.today-up-next .hint{margin:0}.today-up-next .action-group{justify-content:flex-end;margin-top:8px}.today-weekly{margin-bottom:0}
+.today-up-next .hint{margin:0}.today-up-next .action-group{justify-content:flex-end;margin-top:8px}
+/* Today in two columns (2026-12-18): the meetings of the day left and sticky, the work right, from a 1280px window. */
+.today-columns,.today-meetings,.today-work{display:grid;gap:12px;align-content:start;min-width:0}
+@media(min-width:1280px){
+ .today-body:has(.today-columns){max-width:1320px}
+ .today-columns{grid-template-columns:minmax(280px,360px) minmax(0,1fr);align-items:start;gap:16px}
+ .today-meetings{position:sticky;top:12px}
+ .today-meetings .today-up-next{padding:18px 20px}.today-meetings .today-up-next .action-group{justify-content:flex-start}
+ .today-meetings .today-meeting{flex-wrap:wrap;gap:6px 12px}
+}.today-weekly{margin-bottom:0}
 /* Task editor: what holds the task, then the update. In one column the owner, the state and the dates follow the title. */
 .task-now{margin:4px 0 0;padding:8px 12px;border-left:3px solid var(--line-strong);background:var(--field);border-radius:0 8px 8px 0}
 .task-now.blocked{border-left-color:var(--action-danger)}.task-now.waiting{border-left-color:var(--state-waiting)}.task-now.review{border-left-color:var(--state-done)}

@@ -23,3 +23,12 @@ assert.equal(panel.match(/box\.append\(taskFormLayout\(/g).length,1,'the editor 
 }
 assert.match(css,/#task-panel \.task-tab\[aria-selected=true\]\{color:var\(--green\);border-bottom-color:var\(--green\)\}/);
 console.log('Task editor tabs PASS: Details, Subtasks and History & activity, counts, errors open their tab, arrow keys.');
+// Task history as one timeline (2026-12-18, Stitch): a line down the list, a dot per event, the newest filled, mono dates.
+{
+ const fs=require('node:fs'),assert=require('node:assert/strict'),css=fs.readFileSync('web/style.css','utf8');
+ assert.match(css,/\.task-timeline::before\{content:'';position:absolute;left:0;/);
+ assert.match(css,/\.task-timeline \.task-timeline-event::before\{content:'';position:absolute;/);
+ assert.match(css,/\.task-timeline \.task-timeline-event:first-child::before\{background:var\(--accent-fill\)\}/);
+ assert.match(css,/\.task-timeline \.task-timeline-event>small\{margin:0;font:500 11px var\(--mono\)/);
+ console.log('Task history timeline PASS: one line, dots, the newest filled, mono dates.');
+}

@@ -43,7 +43,9 @@ console.log('Projects PASS: cards by attention with reasons, stages and search, 
 assert.match(app,/update\.autofocus=!area\.autofocus&&innerWidth>900;/);assert.match(css,/#task-panel \.task-panel-side\{order:1;/,'in one column the fields follow the title');
 // Today and Needs me: no empty sections.
 assert.match(app,/if\(!groups\.focus\.length\)top\.append\(actionBtn\('quiet small-action','Choose focus tasks'/);assert.match(app,/action:'Review result'/);
-assert.match(slice('function renderManagerAttention(','\n}\n'),/\{quiet\.push\(none\);continue;\}/);
+// An empty group takes no section; its tile shows the 0 (2026-12-18).
+assert.match(slice('function renderManagerAttention(','\n}\n'),/if\(!rows\.length&&\(key!=='checks'\|\|data\.person_id\)\)continue;/);
+assert.match(slice('function renderManagerAttention(','\n}\n'),/el\('strong','today-tile-value',String\(count\)\)/);
 // Before the daily: the known series waits behind one button; another preparation shows its fields again.
 assert.match(html,/<div id="prepare-scope-card" class="card prepare-scope">/);assert.match(slice('async function loadPrepare(','function renderPrepare('),/\$\('prepare-scope-card'\)\.hidden=false;/);assert.match(app,/'Change series…'/);
 console.log('Editor, Today and daily PASS: the blocker first, no empty sections, a known series stays closed.');

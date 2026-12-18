@@ -19,7 +19,10 @@ c.state.google.account='';delete saved['manager-self-declined'];assert.equal(c.l
 c.state.google.account='nobody@example.test';assert.equal(c.likelySelf(),null);
 // My Work shows it above the task views; Team's Needs me above its profile select.
 assert.match(app,/const prompt=\$\('self-prompt'\),ask=itemKind==='task'\?selfPrompt\(renderTasks\):null;/);
-assert.match(app,/const ask=selfPrompt\(\(\)=>perform\(loadTeam\)\);if\(ask\)box\.append\(ask\);box\.append\(select\);/);
+// The prompt stands above the row of the profile select and its counts (2026-12-18).
+assert.match(app,/const ask=selfPrompt\(\(\)=>perform\(loadTeam\)\);if\(ask\)box\.append\(ask\);/);
+assert.match(app,/pick=el\('label','today-tile attention-pick'\);pick\.append\(el\('span','today-tile-label','Showing for'\),select\);me\.append\(pick\);/);
+assert(app.indexOf('if(ask)box.append(ask);')<app.indexOf('box.append(me);'));
 // Questions: the empty state counts the questions from notes and opens them.
 assert.match(app,/' from meeting notes '\+\(fromNotes===1\?'waits':'wait'\)\+' below: track the ones that still need an answer\.'/);
 assert.match(app,/candidates\.open=!open\.length;/);

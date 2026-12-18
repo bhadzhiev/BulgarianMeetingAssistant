@@ -1381,6 +1381,16 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .shortcuts td:first-child{width:150px;white-space:nowrap}
 .shortcuts kbd{display:inline-block;min-width:26px;margin:0 2px 0 0;padding:2px 7px;font:500 12px/1.5 var(--mono);text-align:center;color:var(--text-strong);background:var(--surface);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:6px}
 
+/* Task history (2026-12-18, Stitch): one line down the list, a dot for each event, the date in mono; the approved editor
+   layout (2026-11-20) stays as it is. */
+.task-timeline{position:relative;margin:8px 0 0 6px}
+.task-timeline::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:1px;background:var(--line)}
+.task-timeline .task-timeline-event{position:relative;gap:2px;margin:0;padding:8px 0 10px 22px;border-left:0}
+.task-timeline .task-timeline-event::before{content:'';position:absolute;left:-4px;top:12px;width:10px;height:10px;border-radius:50%;background:var(--card);border:2px solid var(--accent-fill)}
+.task-timeline .task-timeline-event:first-child::before{background:var(--accent-fill)}
+.task-timeline .task-timeline-event>small{margin:0;font:500 11px var(--mono);color:var(--muted)}
+.task-timeline .task-timeline-event>strong{margin:0}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

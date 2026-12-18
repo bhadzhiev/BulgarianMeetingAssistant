@@ -1354,6 +1354,17 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .increment-strip .increment-state{position:relative;z-index:1;font:500 10px var(--mono);letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--card);box-shadow:0 0 0 2px var(--card)}
 .increment-thread .increment-chip{font:500 10px var(--mono);color:var(--muted);background:transparent;border-color:var(--line-soft)}
 
+/* After the daily (2026-12-18, Stitch): each person as a card with the avatar, the name and a mono count; each line as an
+   inset row. */
+.daily-person-group{margin:12px 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.daily-person-group>h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-family:var(--display);font-size:15px;color:var(--text-strong)}
+.daily-person-group>h3 .speaker-badge{flex:none;width:26px;height:26px;font-size:10px}
+.daily-person-count{margin-left:auto;padding:1px 8px;font:500 11px var(--mono);color:var(--muted);background:var(--surface);border-radius:999px}
+.daily-person-group .daily-review-row{margin:8px 0 0;padding:12px 14px;border:1px solid transparent;border-radius:10px;background:var(--surface)}
+.daily-person-group .daily-review-row:hover{border-color:color-mix(in srgb,var(--accent-fill) 30%,var(--line))}
+.daily-person-group .daily-review-row>strong{font-size:12px;font-weight:600;color:var(--muted)}
+.daily-person-group .daily-review-row>strong+p{margin-top:4px;font-size:14px;color:var(--text-strong)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

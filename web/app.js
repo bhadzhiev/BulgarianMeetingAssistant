@@ -3765,7 +3765,9 @@ function renderDailyAfter(meeting,busy){
    const entries=groups.get(person);if(!entries?.length)continue;
    const group=el('section','daily-person-group');
    entries.sort((a,b)=>(a.topic||'').localeCompare(b.topic||''));
-   group.append(el('h3','',person||'Shared and unassigned'),...entries.map(draw));container.append(group);
+   // A person card (2026-12-18, Stitch): the avatar, the name and the count of lines in the head.
+   const title=el('h3','',person||'Shared and unassigned');if(person)title.prepend(avatar(person));title.append(el('span','daily-person-count',String(entries.length)));
+   group.append(title,...entries.map(draw));container.append(group);
   }
  }
  // Rows that ask for an action come first: commitments, blockers, decisions and updates that name an open task.

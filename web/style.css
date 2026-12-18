@@ -1413,6 +1413,15 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 #prepare-sections .note-section>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .prepare-count{padding:1px 8px;font:500 11px var(--mono);color:var(--muted);background:var(--surface);border-radius:999px}
 
+/* Backup (2026-12-18, Stitch): tiles for the archives, and each archive as an inset row with its date in mono. */
+.backup-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:4px 0 12px}
+.backup-list .backup-row{margin:0 0 8px;padding:12px 14px;border:0;border-radius:10px;background:var(--surface)}
+.backup-list .backup-row strong{font:600 13px var(--mono)}
+.backup-list .backup-row .backup-meta{display:block;margin-top:2px}
+.backup-tiles .today-tile-value{font-size:22px}
+/* A passed restore test is a status, so it takes the status colour, not the action colour of the palette. */
+.backup-list .backup-meta.ok{color:var(--ok)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

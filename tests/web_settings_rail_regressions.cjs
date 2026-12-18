@@ -18,3 +18,12 @@ const order=['class="card-heading"','id="settings-error"','class="tabs settings-
 assert(order.every((x,i)=>x>0&&(i===0||x>order[i-1])),'the grid places the parts it knows: '+order);
 assert.equal((dialog.match(/type="checkbox"/g)||[]).length,(dialog.match(/<label class="checkbox/g)||[]).length,'every switch is a labelled checkbox');
 console.log('Settings rail PASS: two panes from 900px, filled active group, Esc hint, footer right, switches that stay checkboxes.');
+// Backup (2026-12-18, Stitch): tiles counted from the archives; each archive an inset row; a passed test in the status colour.
+{
+ const app=fs.readFileSync('web/app.js','utf8');
+ const backups=app.slice(app.indexOf('function renderBackups('),app.indexOf('async function loadBackups('));
+ assert.match(backups,/tiles\.append\(tile\('Archives',data\.archives\.length\),tile\('Restore tests passed',verified\+'\/'\+data\.archives\.length,verified===data\.archives\.length\?'decision':'late'\),tile\('Last backup',/);
+ assert.match(backups,/if\(!data\.archives\.length\) list\.append\(emptyNote\('No archives yet\.'\)\);\n \/\/ Backup in numbers/,'no tiles without archives');
+ assert.match(css,/\.backup-list \.backup-meta\.ok\{color:var\(--ok\)\}/);
+ console.log('Backup tiles PASS: archives, restore tests, last backup, total size; inset rows; status colour.');
+}

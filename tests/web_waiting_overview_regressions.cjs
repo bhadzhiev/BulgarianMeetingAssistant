@@ -18,13 +18,19 @@ assert.match(app,/waitingOnName\(\{\.\.\.task,workflow_state:task\.state\}\)&&'W
 console.log('Waiting on PASS: name or text, only while waiting, the editor, the card, Today and Workload.');
 // Project Now: the next milestone, then Requires attention and the last 7 days; nothing without an overview.
 const nodes=[];function el(tag,cls,text){const n={tag,cls,text:text||'',children:[],append(...k){this.children.push(...k);return this;}};nodes.push(n);return n;}
-const d=vm.createContext({el,date:v=>v.split('-').reverse().join('.'),statusBadge:b=>el('span','badge',b.label),MILESTONE_STATES:{at_risk:['warn','At risk']}});
+const d=vm.createContext({el,btn:(c,l,f)=>el('button',c,l),date:v=>v.split('-').reverse().join('.'),statusBadge:b=>el('span','badge',b.label),MILESTONE_STATES:{at_risk:['warn','At risk']}});
 vm.runInContext(slice('function projectNowBlock(','function healthBlock(')+';this.projectNowBlock=projectNowBlock;',d);
 assert.equal(d.projectNowBlock({}),null);
 const box=d.projectNowBlock({overview:{next_milestone:{name:'XML contract',target_date:'2026-12-18',state:'at_risk',done:1,total:3},recent_days:7,
  attention:[{key:'blocked',text:'2 tasks blocked or waiting · on SAP consultants'}],recent:[]}});
 const text=n=>typeof n==='string'?n:(n.text||'')+(n.children||[]).map(text).join('');
-assert.equal(text(box),'NowNext milestone: XML contract · Due 18.12.2026 · 1 of 3 tasks done At riskRequires attention2 tasks blocked or waiting · on SAP consultantsLast 7 daysNo recorded changes.');
+// Metric tiles come first (2026-12-18): the next milestone, attention and the recent changes, counted by code.
+assert.equal(text(box),'NowNext milestone1/3XML contractNeeds attention1See the list belowLast 7 days0No changesNext milestone: XML contract · Due 18.12.2026 · 1 of 3 tasks done At riskRequires attention2 tasks blocked or waiting · on SAP consultantsLast 7 daysNo recorded changes.');
+const none=d.projectNowBlock({overview:{next_milestone:null,recent_days:7,attention:[],recent:[]}});
+assert.equal(text(none),'NowNext milestone–No open milestoneNeeds attention0Nothing nowLast 7 days0No changesRequires attentionNothing needs attention.Last 7 daysNo recorded changes.','no milestone is said once');
+// The numbered jump row names the sections that the overview shows (2026-12-18).
+assert.match(app,/milestoneBlock\(current\),riskBlock\(current\)\);addProjectJump\(box\);\}/);
+assert.match(app,/nav\.append\(btn\('quiet project-jump-item',String\(i\+1\)\.padStart\(2,'0'\)\+' '\+title,\(\)=>section\.scrollIntoView\(\{block:'start'\}\)\)\);/);
 assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 assert.match(css,/\.project-now-grid\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(240px,1fr\)\)/);
 console.log('Project Now PASS: next milestone, attention, the last 7 days, above Health.');

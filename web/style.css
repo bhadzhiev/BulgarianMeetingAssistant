@@ -1324,6 +1324,13 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .workload-legend span{display:inline-flex;align-items:center;gap:6px}.workload-legend i{width:10px;height:10px;border-radius:3px}
 .mix-in_progress{background:var(--info)}.mix-waiting{background:var(--warn)}.mix-review{background:var(--accent-fill)}.mix-todo{background:var(--line-strong)}
 
+/* Project overview (2026-12-18, Stitch): metric tiles in Now, the sections as cards, and a numbered jump row. */
+.project-now-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:4px 0 12px}
+.project-now,.project-health,.project-milestones,.project-risks{margin:12px 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.project-jump{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 4px}
+.project-jump-item{padding:4px 0;font:500 12px var(--mono);letter-spacing:.02em;color:var(--muted);background:transparent;border:0;box-shadow:none}
+.project-jump-item:hover:not(:disabled){color:var(--green);background:transparent}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

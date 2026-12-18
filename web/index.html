@@ -30,7 +30,7 @@
   <div id="recording-bar" class="recording-bar" role="region" aria-label="Active recording" hidden>
     <span class="bar-dot" aria-hidden="true"></span>
     <button id="bar-open" class="bar-title" type="button" title="Open the recording and its live transcript"><strong id="bar-title"></strong><span id="bar-status"></span></button>
-    <span id="bar-timer" class="bar-timer">00:00:00</span><meter id="bar-meter" min="0" max="1" value="0" aria-label="Microphone level"></meter>
+    <span id="bar-timer" class="bar-timer">00:00:00</span><meter id="bar-meter" min="0" max="1" value="0" aria-label="Microphone level"></meter><span class="level-bars" data-meter="bar-meter" aria-hidden="true"></span>
     <span id="bar-warning" class="bar-warning" role="alert" hidden></span>
     <button id="bar-pause" class="secondary" type="button">Ⅱ Pause</button><button id="bar-stop" class="bar-stop" type="button">■ Stop</button>
   </div>
@@ -43,7 +43,7 @@
 </div><div>      <label for="record-type">Meeting type</label><select id="record-type" aria-describedby="record-type-help"></select><p id="record-type-help" class="visually-hidden"></p>
 </div><div><label for="record-project">Project</label><select id="record-project" aria-label="Project"></select></div></div>
       <details class="record-series-options"><summary id="record-series-summary">Series and preparation</summary><div class="input-row scope-select"><select id="record-series" aria-label="Series"></select><button id="record-prepare" type="button" class="secondary" disabled>Prepare me</button></div></details>
-      <p id="capture-setup-status" class="notice warning" role="status" hidden></p><div id="readiness" class="readiness" aria-live="polite"></div>
+      <p id="capture-setup-status" class="notice warning" role="status" hidden></p><div id="readiness" class="readiness" aria-live="polite"></div><div class="mic-test"><button id="readiness-test-mic" type="button" class="secondary small-action">Test mic</button><span class="level-bars" data-meter="setup-meter" aria-hidden="true"></span><span class="hint">10 seconds, on this Mac only.</span></div>
       <details id="record-more" class="record-more"><summary><span>Audio &amp; recording options</span><span id="record-more-summary" class="record-more-summary"></span></summary>
       <fieldset><legend>Where are you meeting?</legend><div class="mode-options">
         <label class="mode"><input type="radio" name="mode" value="in_person" checked><span class="mode-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><strong>In person</strong><small>iPhone or Mac microphone</small></label>
@@ -51,7 +51,7 @@
       </div></fieldset>
       <div id="mode-help" class="hint">Place your iPhone near the centre of the table, or use your Mac microphone.</div>
       <label for="microphone">Microphone</label><div class="input-row"><select id="microphone" required><option value="">Loading microphones…</option></select><button id="check-mic" type="button" class="secondary">Test mic</button></div>
-      <div class="meter-row"><meter id="setup-meter" min="0" max="1" value="0" aria-label="Microphone level"></meter><span id="mic-hint">Test your microphone before recording</span></div>
+      <div class="meter-row"><meter id="setup-meter" min="0" max="1" value="0" aria-label="Microphone level"></meter><span class="level-bars" data-meter="setup-meter" aria-hidden="true"></span><span id="mic-hint">Test your microphone before recording</span></div>
       <label for="fallback-microphone">Backup microphone (optional)</label><select id="fallback-microphone"><option value="">Retry the selected microphone only</option></select><p class="hint">If the selected microphone disconnects, use only the backup you choose here. Missing audio stays a marked gap. For a wireless iPhone, keep it locked; unlocking or answering a call can pause its microphone.</p>
       <label for="transcription-timing">When to transcribe</label><select id="transcription-timing" aria-describedby="transcription-timing-help"><option value="after">After recording · no live captions</option><option value="live">Live captions + final transcript after recording</option></select><p id="transcription-timing-help" class="hint"></p>
       <div class="processing-summary"><span class="small-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg></span><div><strong id="processing-name">Local transcription</strong><p id="privacy-copy">Audio and transcripts stay on this Mac.</p></div><button type="button" id="settings-inline" class="quiet">Change</button></div>

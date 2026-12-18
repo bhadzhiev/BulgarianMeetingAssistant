@@ -604,7 +604,7 @@ const LIBRARY_VIEWS=['conversations','calendar','find','analytics'];
 let routing=false,meetingTab='transcript';
 function currentRoute(){
  const q=new URLSearchParams();
- if(view==='detail'&&selected){q.set('meeting',selected);if(meetingTab!=='transcript')q.set('tab',meetingTab);}
+ if(view==='detail'&&selected){q.set('meeting',selected);if(meetingTab!==defaultMeetingTab(detail))q.set('tab',meetingTab);}
  else if(view==='today')q.set('view','today');
  // New meeting has its own address, because the start page is Today (2026-12-14).
  else if(view==='setup')q.set('view','new');
@@ -629,7 +629,8 @@ async function applyRoute(){
  try{
   if(meeting&&/^[a-f0-9]{32}$/.test(meeting)){
    try{await openMeeting(meeting);}catch(e){if(e.status!==404)throw e;await openConversations();error('This meeting is no longer on this Mac. It may have been deleted.');return;}
-   const tab=q.get('tab');if(view==='detail'&&['review','daily','outcomes','notes','team','analytics'].includes(tab))switchTab(tab);}
+   // No tab in the address means the meeting's own first tab, so a link and a reload open what a click opens.
+   const tab=q.get('tab');if(view==='detail')switchTab(['review','daily','summary','outcomes','notes','team','analytics'].includes(tab)||tab==='transcript'?tab:defaultMeetingTab(detail));}
   else if(target==='work'){if(q.get('tab')==='suggested')await openTaskInbox();else{if(WORK_PANELS[q.get('tab')])workTab=q.get('tab');await $('open-tasks').onclick();}const source=q.get('source');if(workTab==='gmail'&&source)await openMail(source);else if(workTab==='chat'&&source){chatSpace=source;await loadChat();}else if(workTab==='github'){if(q.get('section')==='reports'){showGitHubSection('reports');if(q.get('report'))await openRepoReport(q.get('report'));}else if(source&&/^\d+$/.test(source))await openGitHubItem(Number(source));}}
   else if(target==='projects'){
    const project=q.get('project')||'',select=$('workspace-project');
@@ -729,10 +730,12 @@ async function openMeeting(id,force=false) {
  if(state.active?.id===id){selected=id;show('recording');renderState();return true;}
  const fresh=await api('/api/meetings/'+id);
  if(sequence!==meetingLoadSequence||!readers.current(request)||(!force&&hasEdits()))return false;
- if(detail?.id!==id){notesEditing=false;if(!routing)meetingTab=fresh.daily_review?.status==='ready'?'daily':fresh.minutes?'outcomes':'transcript';}
+  if(detail?.id!==id){notesEditing=false;if(!routing)meetingTab=defaultMeetingTab(fresh);}
  selected=id;detail=fresh;dirtyTranscript=dirtyNotes=false;detailChangedWhileEditing=false;
  lastFingerprint=JSON.stringify(fresh);renderDetail();show('detail');switchTab(meetingTab);renderLibrary();return true;
 }
+// The workspace opens on Summary once a meeting has notes (2026-12-18); a ready daily review still comes first.
+function defaultMeetingTab(d){return d?.daily_review?.status==='ready'?'daily':d?.minutes?'summary':'transcript';}
 function renderState() {
  // The meetings changed: the job registry gives the new state of their processing.
  if(typeof refreshJobs==='function')refreshJobs();
@@ -916,7 +919,7 @@ function wireTablist(bar,panelFor){
 function switchTab(name) {
  if(name==='review'&&!meetingReviewCount(detail))name='outcomes';
  if(name==='daily'&&!detail?.daily_review)name='outcomes';
- for(const [tab,panel] of [['review','review-panel'],['daily','daily-panel'],['transcript','transcript-panel'],['outcomes','outcomes-panel'],['notes','notes-panel'],['team','team-analysis-panel'],['analytics','meeting-analytics-panel']]) { const yes=tab===name; $(panel).hidden=!yes; $('tab-'+tab).classList.toggle('selected',yes); $('tab-'+tab).setAttribute('aria-selected',String(yes)); }
+ for(const [tab,panel] of [['review','review-panel'],['daily','daily-panel'],['summary','summary-panel'],['transcript','transcript-panel'],['outcomes','outcomes-panel'],['notes','notes-panel'],['team','team-analysis-panel'],['analytics','meeting-analytics-panel']]) { const yes=tab===name; $(panel).hidden=!yes; $('tab-'+tab).classList.toggle('selected',yes); $('tab-'+tab).setAttribute('aria-selected',String(yes)); }
  const changed=meetingTab!==name;
  meetingTab=name;syncRoute(true);
  if(detail&&view==='detail'){placeActions(detail);if(changed)renderMeetingTab();}
@@ -969,6 +972,14 @@ function transcriptSegmentTools(d,index,textarea,busy){
  merge.onclick=()=>perform(async()=>{const first=d.transcript[index],next=d.transcript[index+1];if(!next)return;if(first.speaker!==next.speaker&&!(await ask('Merge both segments under '+(first.speaker||'Unidentified speaker')+'? Confirm the voice by listening first.',{ok:'Merge and keep this speaker'})))return;d.transcript.splice(index,2,{...first,end:Math.max(first.end,next.end),text:first.text.trim()+' '+next.text.trim()});markTranscript();renderTranscript(d,busy);});
  tools.append(split,merge);return tools;
 }
+// The facts line of the workspace (2026-12-18): date, the time range of a recording, duration, participants and the kind
+// of meeting. An import keeps no time range, because its saved time is the import, not the meeting.
+function meetingFacts(d){
+ const recorded=!['imported','audio'].includes(d.mode),start=Date.parse(d.created);
+ const range=recorded&&Number.isFinite(start)?clockTime(d.created)+(d.duration?'–'+clockTime(new Date(start+d.duration*1000).toISOString()):''):'';
+ const people=new Set((d.transcript||[]).map(s=>s.speaker).filter(Boolean)).size;
+ return [date(d.created),range,d.duration&&shortDuration(d.duration),people&&AtlantaUX.count(people,'participant'),d.mode==='online'?'Online meeting':d.mode==='imported'?'Imported transcript':d.mode==='audio'?'Imported audio':'In-person meeting'].filter(Boolean).join(' · ');
+}
 function renderDetail() {
  $('tab-review').hidden=!meetingReviewCount(detail);
  $('tab-daily').hidden=!detail.daily_review;
@@ -977,7 +988,7 @@ function renderDetail() {
  $('detail-refresh-notice').hidden=!detailChangedWhileEditing;
  const d=detail, busy=['starting','recording','paused','stopping','processing'].includes(d.status);
  $('meeting-add-task').disabled=busy;
- $('detail-title').textContent=d.title;$('detail-title').title=d.title; $('detail-date').textContent=date(d.created)+' · '+(d.mode==='online'?'Online meeting':d.mode==='imported'?'Imported transcript':d.mode==='audio'?'Imported audio':'In-person meeting')+(d.duration?' · '+shortDuration(d.duration):''); $('detail-status').textContent=d.status==='ready'?(d.notes_need_refresh?'Notes need update':d.minutes_proposal?'Review notes':d.minutes?(meetingReviewCount(d)?'Items to review':'Ready'):'Transcript ready'):statusNames[d.status]||d.status;
+ $('detail-title').textContent=d.title;$('detail-title').title=d.title; $('detail-date').textContent=meetingFacts(d); $('detail-status').textContent=d.status==='ready'?(d.notes_need_refresh?'Notes need update':d.minutes_proposal?'Review notes':d.minutes?(meetingReviewCount(d)?'Items to review':'Ready'):'Transcript ready'):statusNames[d.status]||d.status;
  const titleMessages={pending:'AI title pending',generating:'Generating AI title…',generated:'AI-generated title',waiting:'AI title waiting for a transcript',manual:'',error:'AI title could not be generated'};
  const titleNote=d.title_status==='generated'&&!d.title_error;if(titleNote)$('detail-date').textContent+=' · AI title';
  $('title-status').textContent=titleNote?'':(titleMessages[d.title_status]||'')+(d.title_error?' · '+d.title_error:'');$('title-status').hidden=!$('title-status').textContent;
@@ -1039,6 +1050,7 @@ function renderMeetingTab(){
   $('detail-markers').hidden=!d.markers?.length;$('detail-markers').replaceChildren();
   if(d.markers?.length){$('detail-markers').append(el('h3','','Moments you marked'));const list=el('div','marker-list');renderMarkerList(list,d.markers,true);$('detail-markers').append(list);}
  }else if(meetingTab==='notes'||meetingTab==='outcomes')renderNotes(busy);
+ else if(meetingTab==='summary')renderSummary(busy);
  else if(meetingTab==='team')renderTeamAnalysis(busy);
  else if(meetingTab==='analytics')renderMeetingAnalytics(busy);
  else if(meetingTab==='daily')renderDailyAfter(d,busy);
@@ -1423,6 +1435,24 @@ function meetingTaskEmailButton(busy=false){
   save.onclick=()=>perform(async()=>{if(save.disabled)return;save.disabled=true;try{await openTaskEmail([...selected],detail.id);$('meeting-email-dialog').close();}finally{update();}});
   update();$('meeting-email-dialog').showModal();
  };return button;
+}
+// Summary (2026-12-18, meeting workspace): the summary, decisions and open questions left, the tasks of this meeting and
+// the next steps right. It reads the saved notes with the renderers of Notes and Tasks & decisions, so a point keeps its
+// moment, a task its round control and a note line its Create task. It sends nothing to AI; edits stay in those tabs.
+function renderSummary(busy=false){
+ const box=$('summary');box.replaceChildren();const minutes=detail.minutes;
+ if(!minutes){box.append(emptyNote('Generate meeting notes to see the summary, decisions and tasks of this meeting.'));return;}
+ if(notesEditing){box.append(emptyNote('Save or cancel your note edits in Notes first.'));return;}
+ const main=el('div','summary-main'),side=el('div','summary-side');
+ if(detail.minutes_proposal||detail.notes_need_refresh||detail.notes_refresh_error)box.append(detail.minutes_proposal?proposalBanner(busy):transcriptRefreshBanner(busy));
+ main.append(noteSection(minutes,'summary','Summary',busy),noteSection(minutes,'decisions','Decisions',busy),noteSection(minutes,'open_questions','Unresolved questions',busy));
+ const tasks=el('section','note-section summary-tasks'),shown=AtlantaTasks.meetingGroups(minutes.tasks||[]).filter(({task})=>!detail.items?.[task.item_id]?.dismissed);
+ tasks.append(el('h3','',meetingType(detail).task_title));
+ for(const {task,index,mentions} of shown)tasks.append(taskRow(task,index,busy,mentions));
+ if(!shown.length)tasks.append(emptyNote('These notes have no tasks.'));
+ tasks.append(btn('quiet small-action','Open Tasks & decisions',()=>switchTab('outcomes')));
+ side.append(tasks,noteSection(minutes,'next_steps','Agreed next steps',busy));
+ box.append(main,side);
 }
 function renderNotes(busy=false) {
  $('notes').replaceChildren();$('outcomes').replaceChildren();
@@ -4115,7 +4145,7 @@ async function refresh(changed) {
    const fresh=await api('/api/meetings/'+key);const fingerprint=JSON.stringify(fresh);
    if(view!=='detail'||selected!==key||generation!==meetingLoadSequence||!readers.current(request))return;
    if(hasEdits()){if(fingerprint!==lastFingerprint){detailChangedWhileEditing=true;$('detail-refresh-notice').hidden=false;}return;}
-   if(fingerprint!==lastFingerprint){const firstNotes=!detail.minutes&&!!fresh.minutes&&fresh.status==='ready'&&meetingTab==='transcript';detail=fresh;lastFingerprint=fingerprint;if(notesEditing)notesBase=structuredClone(fresh.minutes);renderDetail();if(firstNotes)switchTab(fresh.daily_review?.status==='ready'?'daily':'outcomes');}
+   if(fingerprint!==lastFingerprint){const firstNotes=!detail.minutes&&!!fresh.minutes&&fresh.status==='ready'&&meetingTab==='transcript';detail=fresh;lastFingerprint=fingerprint;if(notesEditing)notesBase=structuredClone(fresh.minutes);renderDetail();if(firstNotes)switchTab(defaultMeetingTab(fresh));}
   }
  } catch(e) { setConnection(disconnectedMessage()); }
  finally { refreshing=false; if(refreshPending){const next=pendingChanged;refreshPending=false;pendingChanged=[];refresh(next);} }
@@ -4214,7 +4244,7 @@ for(const name of ['notes','outcomes']) {
  $('cancel-'+name).onclick=()=>perform(async()=>{if(dirtyNotes&&!(await ask('Discard your changes to the notes?',{ok:'Discard',cancel:'Keep editing',danger:true})))return;notesEditing=false;await openMeeting(selected,true);});
 }
 $('reanalyze').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;await api('/api/meetings/'+selected+'/reanalyze',{});dirtyTranscript=dirtyNotes=false;toast('Analytics queued');await openMeeting(selected,true);});
-for(const tab of ['review','daily','transcript','outcomes','notes','team','analytics']) $('tab-'+tab).onclick=()=>switchTab(tab);
+for(const tab of ['review','daily','summary','transcript','outcomes','notes','team','analytics']) $('tab-'+tab).onclick=()=>switchTab(tab);
 $('team-analysis-run').onclick=()=>perform(runTeamAnalysis);
 $('settings-open').onclick=()=>openSettings();$('settings-inline').onclick=()=>openSettings('recording');
 for(const tab of document.querySelectorAll('.settings-tabs button')) tab.onclick=()=>showSettingsTab(tab.dataset.tab);

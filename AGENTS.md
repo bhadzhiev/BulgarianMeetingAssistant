@@ -142,7 +142,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   to change facts; do not restore inline task fields. Edit task and New task share one form layout (approved
   2026-11-20): the project, task ID and close mark in the head; content on the left (Edit task: Details, Subtasks and History &
   activity tabs); task parameters on the right. In My Work, a window at least 1360px wide docks Edit task beside the list (2026-12-18):
-  the same form, not modal, with the content first and the parameters after it; another card asks before it drops edits. Decisions, questions and uncreated
+  the same form, not modal, with the content first and the parameters after it; another card asks before it drops edits.
+  The meeting workspace (2026-12-18) opens on a read-only Summary once a meeting has notes (`defaultMeetingTab`, also for
+  links without a tab); Team analysis stays right after Notes (2026-11-13). Decisions, questions and uncreated
   meeting-note suggestions keep their own shared patterns. Project Work opens on Open tasks, with
   searchable Completed history. My Work has up to three locally selected Focus tasks.
   Work comes first (2026-12-17): in My Work the filters, Focus and the bulk tools open on request and an active filter is a chip; a

@@ -44,7 +44,7 @@ shows its own progress.
 
 **Create or link** can add the saved evidence to an existing accepted task while preserving its wording, owner, projects and state. Meeting proposals can use **Link to existing task**; the old proposal remains as skipped history and only the target counts as active work. Source, evidence, task fields, routing and the retry receipt commit together. Every create request carries an operation ID: repeating the same capture returns the same ID; changing an uncertain request is refused.
 
-The first notes produced for the meeting being viewed open **Tasks & decisions**, provided the user has no unsaved edits and is still on Transcript. Explicitly selected other tabs are preserved.
+The first notes produced for the meeting being viewed open **Summary** (or **After the daily** when its review is ready), provided the user has no unsaved edits and is still on Transcript. Explicitly selected other tabs are preserved.
 
 ## Stage 3: managing the list
 

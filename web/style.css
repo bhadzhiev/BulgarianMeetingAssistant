@@ -1339,6 +1339,12 @@ dialog[open]::backdrop{animation:backdrop-enter var(--motion-enter) var(--ease-e
 .prepare-source.info{justify-content:flex-start;max-width:none;text-align:left;color:var(--info);background:var(--info-soft);border-radius:12px}
 .prepare-source.info::before{flex:none;background:var(--info)}
 
+/* Metric boxes (2026-12-18, Stitch): Library Analytics and the increment report use the tiles of the other pages, the label
+   in mono above the number. */
+.metric-grid .metric{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.metric-grid .metric span{margin:0;font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.metric-grid .metric strong{font:700 26px/1.15 var(--display);color:var(--text-strong);font-variant-numeric:tabular-nums}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

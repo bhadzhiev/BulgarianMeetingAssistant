@@ -1512,6 +1512,19 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 .trace-card .trace-node:hover{background:var(--card)}
 .trace-card>.trace-missing{font:500 11px var(--mono);background:transparent;border-top-color:var(--line-soft)}
 
+/* Summary → Planned tasks (2026-12-19, Stitch): in the narrow side column each task is an inset row, and its parts stack:
+   the stage, the title at full width, the owner and the moment, then Create task. Before, the button kept a grid column of
+   its own and the title wrapped after a few words. */
+.meeting-summary .summary-tasks>.tracked-task{margin:0 0 8px;padding:12px 14px;border:1px solid transparent;border-radius:10px;background:var(--surface)}
+.meeting-summary .summary-tasks>.tracked-task:hover{border-color:color-mix(in srgb,var(--accent-fill) 30%,var(--line))}
+.meeting-summary .summary-tasks>.tracked-task .tracked-main{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.meeting-summary .summary-tasks>.tracked-task .tracked-main>.meeting-task-stage{order:1;flex-wrap:wrap;gap:4px 8px;margin:0;padding:0}
+.meeting-summary .summary-tasks>.tracked-task .meeting-task-stage>.hint{margin:0;font-size:12px}
+.meeting-summary .summary-tasks>.tracked-task .tracked-main>.tracked-text{order:2;width:auto;margin:0;font-weight:600}
+.meeting-summary .summary-tasks>.tracked-task .tracked-main>.tracked-meta{order:3;flex-wrap:wrap}
+.meeting-summary .summary-tasks>.tracked-task .tracked-main>.card-expansions{order:4}
+.meeting-summary .summary-tasks>.tracked-task .tracked-main>.task-item-actions{order:5;align-self:flex-start;margin:4px 0 0}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

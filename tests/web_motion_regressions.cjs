@@ -12,3 +12,12 @@ assert(css.indexOf('/* Page eyebrow and entry motion')<css.indexOf('/* One butto
 assert.match(app,/slot\.append\(pageEyebrow\(\),heading\);/);
 assert.doesNotMatch(app.slice(app.indexOf('function todayGlance('),app.indexOf('function renderToday(')),/today-date/,'Today shows the date once');
 console.log('Motion and eyebrow PASS: one motion scale, entry motion, reduced motion respected, one eyebrow per page head.');
+// Dialogs (2026-12-18, Stitch): a dangerous question has its own tone; keyboard keys are tiles.
+{
+ const fs=require('node:fs'),assert=require('node:assert/strict'),app=fs.readFileSync('web/app.js','utf8'),css=fs.readFileSync('web/style.css','utf8');
+ assert.match(app,/dialog\.classList\?\.toggle\('ask-danger',danger\);dialog\.classList\?\.toggle\('ask-multiline',multiline\);/,'every question sets the tone again');
+ assert.match(app,/if\(value===null\) \$\(danger\?'ask-cancel':'ask-ok'\)\.focus\(\);/,'a dangerous question still starts on Cancel');
+ assert.match(css,/#ask-dialog\.ask-danger\{box-shadow:inset 0 3px 0 var\(--red\)/);
+ assert.match(css,/\.shortcuts kbd\{display:inline-block;min-width:26px;/);
+ console.log('Dialogs PASS: a danger tone that resets, Cancel first, keys as tiles.');
+}

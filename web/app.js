@@ -4012,9 +4012,13 @@ function renderPrepare(data) {
  const type=typeOf(data.meeting_type), label=type.id==='general'||data.title.toLocaleLowerCase().includes(type.label.toLocaleLowerCase())?'':' · '+type.label;
  $('prepare-summary').textContent=data.meetings.length?data.title+label+' · '+data.meetings.length+(data.meetings.length===1?' meeting':' meetings')+' · last: '+withDate(last.title,last.date):data.title+label+' · no meetings yet';
  $('prepare-content').hidden=daily;
+ // The preparation in numbers (2026-12-18, Stitch): meetings, open tasks, agenda items and the points of its sections, by
+ // code from the saved notes. Before the daily has its own page and no tiles.
+ const points=(data.sections||[]).reduce((sum,section)=>sum+section.items.length,0),tile=(label,value)=>{const t=el('div','today-tile');t.append(el('span','today-tile-label',label),el('strong','today-tile-value',String(value)));return t;};
+ $('prepare-tiles').hidden=daily||!data.meetings.length;$('prepare-tiles').replaceChildren(tile('Meetings',data.meetings.length),tile('Open tasks',data.tasks.length),tile('Agenda items',data.agenda.length),tile('Points to raise',points));
  const sources=list=>{const box=el('div','item-meetings');for(const source of list.filter(Boolean))box.append(sourceChip(source),sourceListen(source));return box;};
  $('prepare-sections-card').hidden=!data.sections?.length;
- $('prepare-sections').replaceChildren(...(data.sections||[]).map(section=>{const box=el('section','note-section');box.append(el('h3','',section.title),...section.items.map(entry=>{const row=el('div','prepare-question');row.append(el('p','',entry.text),sources([entry.source]));return row;}));return box;}));
+ $('prepare-sections').replaceChildren(...(data.sections||[]).map(section=>{const box=el('section','note-section'),head=el('h3','',section.title);head.append(el('span','prepare-count',String(section.items.length)));box.append(head,...section.items.map(entry=>{const row=el('div','prepare-question');row.append(el('p','',entry.text),sources([entry.source]));return row;}));return box;}));
  $('prepare-tasks-title').textContent=type.id==='incident'?'Open corrective actions':type.id==='daily'?'Open tasks by person':'Open tasks';
  $('prepare-agenda').replaceChildren(...data.agenda.map(entry=>{const item=el('li');item.append(el('span','agenda-title',entry.title));if(entry.sources.length)item.append(sources(entry.sources));return item;}));
  const today=state.task_summary?.today||new Date().toISOString().slice(0,10);

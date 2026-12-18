@@ -1525,6 +1525,12 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 .meeting-summary .summary-tasks>.tracked-task .tracked-main>.card-expansions{order:4}
 .meeting-summary .summary-tasks>.tracked-task .tracked-main>.task-item-actions{order:5;align-self:flex-start;margin:4px 0 0}
 
+/* Sources (2026-12-19, Stitch): a source that is not connected shows its invitation as a soft dashed tile inside the card,
+   as the import drop tile, with the title in the display face. */
+.disconnected .source-connect{margin:20px;padding:32px 24px;border:2px dashed var(--line);border-radius:14px;background:var(--surface)}
+.source-connect h3{font:700 18px/1.3 var(--display);letter-spacing:-.1px;color:var(--text-strong)}
+.source-connect .hint{line-height:1.6}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

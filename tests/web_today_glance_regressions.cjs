@@ -33,7 +33,7 @@ const task=(id,extra)=>({id,kind:'task',status:'open',acceptance_state:'accepted
 c.itemsData={items:[task('1',{due_date:'2000-01-01'}),task('2'),task('3',{dismissed:true}),task('4',{acceptance_state:'proposed'}),task('5',{status:'done',workflow_state:'done'}),task('6',{owner_person_id:'me'})]};
 const glance=(attention,upcoming)=>text(c.todayGlance(attention,upcoming,today,new Set()));
 let out=glance({groups:{decisions:[{},{}]}},{enabled:true,connected:true,events:[{start:later},{start:'2000-01-01T10:00:00Z'}]});
-assert.match(out,/ · Week \d+\|/);
+assert.doesNotMatch(out,/Week \d+/,'the date moved to the page eyebrow (2026-12-18)');
 assert.match(out,/meetings? today/);assert.match(out,/3 open tasks/,'hidden, proposed and done tasks stay out');
 assert.match(out,/1 overdue/);assert.match(out,/2 decisions waiting/);
 out=glance({groups:{}},{enabled:true,connected:true,error:'offline',events:[]});

@@ -4832,10 +4832,12 @@ function renderWorkspace(){
   box.append(el('h2','','Sources linked through project work'),el('p','hint','Accept or link a proposal in My Work, then assign its item to a project. This view keeps the original source and its evidence.'));
   const sourceList=el('div','entity-list');for(const source of data.graph.sources||[])if(ids.has(source.id))sourceList.append(sourceCard(source));box.append(sourceList);if(!sourceList.children.length)box.append(emptyNote('No sources are linked through project work yet.'));
  }else if(['work','task','decision','question'].includes(workspaceSection)){
-  if(data.project_id&&data.project_id!=='__none__'&&!data.projects.find(p=>p.id===data.project_id)?.archived)box.append(actionBtn('primary','New task in this project',()=>openManualTask()));
+  // The tools of the Work tab stand in one row (2026-12-19, Stitch): New task, the kind and the task state.
+  const tools=el('div','workspace-work-tools');box.append(tools);
+  if(data.project_id&&data.project_id!=='__none__'&&!data.projects.find(p=>p.id===data.project_id)?.archived)tools.append(actionBtn('primary','New task in this project',()=>openManualTask()));
   const filter=el('select');filter.setAttribute('aria-label','Work kind');filter.append(option('All work',''),...Object.entries(kinds).map(([key,title])=>option(title,key)));
   filter.value=workspaceSection==='work'?workspaceWorkKind:workspaceSection;filter.hidden=!visible.length;
-  filter.onchange=()=>{workspaceSection='work';workspaceWorkKind=filter.value;workspaceTaskStatus='open';workspaceHistoryQuery='';workspaceHistoryLimit=20;renderWorkspace();syncRoute(true);};box.append(filter);
+  filter.onchange=()=>{workspaceSection='work';workspaceWorkKind=filter.value;workspaceTaskStatus='open';workspaceHistoryQuery='';workspaceHistoryLimit=20;renderWorkspace();syncRoute(true);};tools.append(filter);
   const rows=visible.filter(i=>!filter.value||i.kind===filter.value);
   if(!filter.value||filter.value==='task'){
    const tasks=rows.filter(i=>i.kind==='task'&&i.acceptance_state!=='proposed');
@@ -4847,7 +4849,7 @@ function renderWorkspace(){
    if(cancelled.length)options.push(['cancelled','Cancelled · '+cancelled.length]);
    if(!options.some(([status])=>status===workspaceTaskStatus))workspaceTaskStatus='open';
    segmentedChoice(choices,options,workspaceTaskStatus,value=>{workspaceTaskStatus=value;workspaceHistoryLimit=20;workspaceHistoryQuery='';renderWorkspace();});
-   box.append(choices);
+   tools.append(choices);
    const history=workspaceTaskStatus==='completed'?completed:cancelled;
    function draw(){
     const query=workspaceHistoryQuery.trim().toLocaleLowerCase();

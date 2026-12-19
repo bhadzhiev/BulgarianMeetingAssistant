@@ -69,7 +69,8 @@ class HTTPTests(unittest.TestCase):
         import re
         css=(PROJECT/'web'/'style.css').read_text(encoding='utf-8')
         urls=re.findall(r'url\((/fonts/[^)]+)\)',css)
-        self.assertGreaterEqual(len(urls),9)
+        # Inter (4 subsets) and JetBrains Mono (3); Plus Jakarta Sans left with the typography standard (2026-12-19).
+        self.assertGreaterEqual(len(urls),7)
         # The page loads nothing from the network: every font face points to a file of the app.
         self.assertNotRegex(css,r'@font-face[^}]*https?:')
         for url in urls:

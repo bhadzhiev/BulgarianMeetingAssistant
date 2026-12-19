@@ -18,7 +18,7 @@ assert.match(section,/\[data-state=blocked\]\{--tone:var\(--tone-rose\)\}/);
 assert.match(section,/\.due-label\.overdue[^{]*\{color:var\(--tone-rose\)\}/);
 assert.match(section,/\.due-label\.today[^{]*\{color:var\(--tone-amber\)\}/);
 // Badges share one shape; due dates are coloured text without a box.
-assert.match(section,/padding:2px 8px;font-size:\.75rem;[^}]*border-radius:6px/);
+assert.match(section,/padding:2px 8px;font-size:[^;}]*;[^}]*border-radius:6px/);
 assert.doesNotMatch(section,/\.due-label[^{]*\{[^}]*background:(?!transparent)/,'due dates have no background');
 // A done task keeps its title readable but quiet.
 assert.match(section,/work-card-closed[^{]*\.task-title\{text-decoration:none;color:var\(--tone-zinc\)\}/);

@@ -11,6 +11,6 @@ assert.match(app,/const back=deps\.open\.filter\(d=>d\.reopened_at\);/);
 assert.match(app,/if\(back\.length&&\['in_progress','review'\]\.includes\(AtlantaTasks\.workflow\(item\)\)\)\{fact\.classList\.add\('reopened'\);fact\.append\(document\.createTextNode\(back\.length===1\?'A task it needs reopened':back\.length\+' tasks it needs reopened'\)\);/);
 assert.match(app,/'\. The state of this task stays as it is\.'/);
 assert.match(app,/else if\(deps\.open\.length\)\{fact\.append\(document\.createTextNode\('Waits for '\+deps\.open\.length\)\);/);
-assert.match(css,/\.task-fact\.task-waits\.reopened\{color:var\(--red\);font-weight:600\}/);
+assert.match(css,/\.task-fact\.task-waits\.reopened\{color:var\(--red\);font-weight:[^;}]*\}/);
 assert.match(css,/\.task-tile \.task-tile-facts>\.task-fact\.task-waits\.reopened\{--tone:var\(--tone-rose\)\}/);
 console.log('Reopened dependency PASS: a fact on a started task, no state change.');

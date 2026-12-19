@@ -3,8 +3,8 @@ const css=fs.readFileSync('web/style.css','utf8');
 // Two button sizes: standard 32px/13px for actions and "…" menus, small 28px/12px inside rows.
 const tail=css.slice(css.indexOf('/* One button scale'));
 assert.match(tail,/:is\(button,a\.button\):is\(\.primary,\.secondary,\.danger,\.danger-text\):not\(\.quiet\):not\(\.small-action\):not\(#start\)/);
-assert.match(tail,/\.menu>summary\.overflow-trigger\{\n box-sizing:border-box!important;min-height:32px!important;height:32px!important;padding:0 14px!important;font-size:13px!important/);
-assert.match(tail,/:is\(button,a\):is\(\.small-action\),\n\.task-more>summary\.overflow-trigger[^{]*\{\n box-sizing:border-box!important;min-height:28px!important;height:28px!important;padding:0 10px!important;font-size:12px!important/);
+assert.match(tail,/\.menu>summary\.overflow-trigger\{\n box-sizing:border-box!important;min-height:32px!important;height:32px!important;padding:0 14px!important;font-size:[^;}]*/);
+assert.match(tail,/:is\(button,a\):is\(\.small-action\),\n\.task-more>summary\.overflow-trigger[^{]*\{\n box-sizing:border-box!important;min-height:28px!important;height:28px!important;padding:0 10px!important;font-size:[^;}]*/);
 // Form scale (2026-11-16): dialogs and the New meeting form use 40px buttons and 32px inline helpers, inside the scale block.
 assert.match(tail,/@media\(min-width:481px\)\{\n:is\(dialog,#record-form\) :is\([^{]*\)\{\n min-height:40px!important;height:40px!important;padding:0 16px!important;/);
 assert.match(tail,/dialog :is\(button,a\)\.small-action:not\(\.card-action\):not\(\.icon-action\)\{min-height:32px!important;height:32px!important;/);

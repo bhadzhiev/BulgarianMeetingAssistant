@@ -131,8 +131,11 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Comments in this repo explain **why** (product decisions, invariants), not what. A comment
   citing a dated decision is intentional — keep it current when the code changes.
 - CSS: single `style.css`, section comments, themed via `var(--…)` (dark/light). No frameworks. The Spatial Dock palette
-  and fonts (2026-12-18): indigo actions, emerald status, amber urgency; Plus Jakarta Sans, Inter and JetBrains Mono ship
-  in `web/fonts` (SIL OFL), because the page loads nothing from the network.
+  (2026-12-18): indigo actions, emerald status, amber urgency. Typography (2026-12-19, supersedes the Spatial Dock
+  typography): Inter for all interface text, JetBrains Mono only for code and technical identifiers; four sizes (11, 12,
+  14, 16 px; 12 default), three weights (400, 500, 600) and four text darknesses, all as tokens; no uppercase labels. See
+  `docs/typography.md`; `tests/web_typography_regressions.cjs` enforces it. Both fonts ship in `web/fonts` (SIL OFL),
+  because the page loads nothing from the network.
 - Reuse the shared renderer for each item kind. Persistent tasks use compact bordered cards in My Work
   and project views (approved 2026-11-21): source icons, the created and due dates (coloured text)
   and the tools on top; the title alone; the last update; then state, priority, the owner avatar and

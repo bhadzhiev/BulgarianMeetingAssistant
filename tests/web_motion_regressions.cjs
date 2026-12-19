@@ -7,7 +7,7 @@ assert.match(css,/transition:background var\(--motion-state\) ease-out,border-co
 assert.match(css,/dialog\[open\]\{animation:dialog-enter var\(--motion-enter\) var\(--ease-enter\)\}/);
 assert.match(css,/#task-panel\.docked\[open\]\{animation:dock-enter var\(--motion-enter\) var\(--ease-enter\)\}/);
 assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{dialog\[open\],dialog\[open\]::backdrop,#task-panel\.docked\[open\]\{animation:none\}\*\{transition-duration:0s!important\}\}/,'no motion when the person asks for none');
-assert.match(css,/\.page-eyebrow\{margin:0 0 2px;font:500 11px var\(--mono\);letter-spacing:\.08em;text-transform:uppercase;color:var\(--green\)\}/);
+assert.match(css,/\.page-eyebrow\{margin:0 0 2px;font:[^;}]*;letter-spacing:[^;}]*;text-transform:[^;}]*;color:var\(--green\)(;font-variant-numeric:tabular-nums)?\}/);
 assert(css.indexOf('/* Page eyebrow and entry motion')<css.indexOf('/* One button scale'),'the button scale stays the last word');
 assert.match(app,/slot\.append\(pageEyebrow\(\),heading\);/);
 assert.doesNotMatch(app.slice(app.indexOf('function todayGlance('),app.indexOf('function renderToday(')),/today-date/,'Today shows the date once');

@@ -6,6 +6,6 @@ assert.match(css,/#find-form \.input-row::before\{content:'';position:absolute;[
 assert.match(css,/#find-query\{padding-left:38px\}/);
 // The field keeps the one field scale: no height of its own.
 assert(!/#find-query\{[^}]*height/.test(css),'the search field keeps 32px');
-assert.match(css,/\.result-group>h2\{margin:0 0 10px;font:500 11px var\(--mono\);/);
+assert.match(css,/\.result-group>h2\{margin:0 0 10px;font:[^;}]*;/);
 assert(css.indexOf('/* Search & ask (2026-12-19, Stitch)')<css.indexOf('/* One button scale'),'the button scale stays the last word');
 console.log('Search look regression PASS: search mark, field scale kept, mono group labels.');

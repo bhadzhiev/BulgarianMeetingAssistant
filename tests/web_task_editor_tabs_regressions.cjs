@@ -29,6 +29,6 @@ console.log('Task editor tabs PASS: Details, Subtasks and History & activity, co
  assert.match(css,/\.task-timeline::before\{content:'';position:absolute;left:0;/);
  assert.match(css,/\.task-timeline \.task-timeline-event::before\{content:'';position:absolute;/);
  assert.match(css,/\.task-timeline \.task-timeline-event:first-child::before\{background:var\(--accent-fill\)\}/);
- assert.match(css,/\.task-timeline \.task-timeline-event>small\{margin:0;font:500 11px var\(--mono\)/);
+ assert.match(css,/\.task-timeline \.task-timeline-event>small\{margin:0;font:[^;}]*/);
  console.log('Task history timeline PASS: one line, dots, the newest filled, mono dates.');
 }

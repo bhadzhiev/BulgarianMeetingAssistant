@@ -127,7 +127,10 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   open everywhere; Answered comes only with an answer; a partial answer keeps the question open or asked. `answerQuestion`
   opens a notes question from every entry point; an untracked one is a draft until Save. A `blocks` relationship (question →
   task or decision) counts only while the question is open or asked; an answer never changes the task (`WorkGraph.unblock`,
-  `make_decision`: an accepted decision with `made_from: question`, listed also without AI meeting items).
+  `make_decision`: an accepted decision with `made_from: question`, listed also without AI meeting items). Possible
+  answers (`app/possible_answers.py`, `/api/questions/possible-answers`) are found by code on request, never answer a
+  question by themselves, and a skipped one (`possible_answers_dismissed`) never returns; a possible answer keeps a
+  question unresolved in Prepare me and the daily review.
 - Task hierarchy: `parent_task_id` links one level of subtasks; `app/task_hierarchy.py` owns revision-checked, idempotent grouping. Detaching preserves tasks, deleting a parent detaches its children, and email drafts include only explicitly selected tasks.
 
 ## Code conventions

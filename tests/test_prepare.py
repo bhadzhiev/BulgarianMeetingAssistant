@@ -83,8 +83,10 @@ class PrepareTests(unittest.TestCase):
         self.assertEqual(questions['Дали ще сменим доставчика на интернет?']['maybe_answered_by']['text'], 'Сменяме доставчика на интернет с оптика от Виваком')
         self.assertEqual([a['title'] for a in result['agenda']], [
             'Overdue: Провери VPN failover (Иван)', 'Decide: Кой плаща лиценза за VPN',
+            # A question that a decision may answer stays on the agenda until the person confirms (2026-12-19).
+            'Discuss: Дали ще сменим доставчика на интернет?',
             'Give an owner and a date to 1 open task', 'Check: Бюджет за UPS', 'New tasks, owners and dates'])
-        self.assertEqual(result['agenda'][3]['sources'][0], dict(meeting_id=second, meeting_title='Weekly 2', meeting_date='2026-10-23T10:00:00+03:00', timestamp='00:01:15'))
+        self.assertEqual(result['agenda'][4]['sources'][0], dict(meeting_id=second, meeting_title='Weekly 2', meeting_date='2026-10-23T10:00:00+03:00', timestamp='00:01:15'))
         self.assertIn('1. Overdue: Провери VPN failover (Иван)', result['markdown'])
         self.assertIn('- [ ] Купи UPS за сървърното — Weekly 1 00:00:00', result['markdown'])
 
@@ -159,16 +161,19 @@ class PrepareEdgeTests(unittest.TestCase):
         result = self.service.prepare(project_id=self.service.library.get(meeting_id)['project_id'])
         [question] = result['questions']
         self.assertEqual(question['maybe_answered_by']['text'], 'Сменяме доставчика на интернет с оптика')
-        self.assertNotIn('Decide:', ' '.join(a['title'] for a in result['agenda']))
-        self.assertNotIn('## Questions without a decision', result['markdown'])
+        # A possible answer is no answer (2026-12-19): the question stays on the agenda until the person confirms one.
+        self.assertIn('Decide: Дали ще сменим доставчика на интернет?', ' '.join(a['title'] for a in result['agenda']))
+        self.assertIn('## Questions without a decision', result['markdown'])
         self.assertIn('## Questions that a decision may answer', result['markdown'])
 
-    def test_answered_questions_leave_the_unresolved_markdown_section(self):
+    def test_possibly_answered_questions_stay_in_the_unresolved_markdown_section(self):
+        # Changed 2026-12-19: a decision that may answer a question is a hint, not an answer.
         _, _, project_id, _ = self.scenario()
         markdown = self.service.prepare(project_id=project_id)['markdown']
         unresolved = markdown.split('## Questions without a decision')[1].split('##')[0]
         self.assertIn('Кой плаща лиценза за VPN', unresolved)
-        self.assertNotIn('Дали ще сменим доставчика', unresolved)
+        self.assertIn('Дали ще сменим доставчика', unresolved)
+        self.assertIn('## Questions that a decision may answer', markdown)
 
     def test_renames_keep_project_and_series_names_unique(self):
         alpha = self.service.projects.ensure_project({'name': 'Alpha'})

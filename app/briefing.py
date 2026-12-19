@@ -110,7 +110,8 @@ def build(meetings: list[dict], minutes: dict, registry: list[dict], markers: di
     agenda = []
     add = lambda text, entries: agenda.append(dict(title=text, sources=entries))
     owner = lambda task: f' ({task["owner"]})' if task['owner'] else ''
-    open_questions = [q for q in questions if not q['maybe_answered_by']]
+    # A possible answer is no answer (2026-12-19, questions PR 6): the question stays open until the person confirms one.
+    open_questions = list(questions)
     for task in [t for t in tasks if t['overdue']]:
         add('Overdue: ' + task['text'] + owner(task), [task['source']])
     # Overdue says more than a missed start, so an overdue task is not repeated here.
@@ -256,7 +257,7 @@ def markdown(title, today, agenda, tasks, questions, decisions, sections=()) -> 
         lines += [f'- [ ] {t["text"]}' + (f' · {t["owner"]}' if t['owner'] else '') + (f' · starts {t["start_date"]}' if t['start_date'] else '')
                   + (f' · due {t["due_date"]}' if t['due_date'] else '')
                   + _cite(t['source']) for t in tasks]
-    unresolved = [q for q in questions if not q['maybe_answered_by']]
+    unresolved = list(questions)
     if unresolved:
         lines += ['', '## Questions without a decision']
         lines += [f'- {q["text"]}' + _cite(q['source']) for q in unresolved]

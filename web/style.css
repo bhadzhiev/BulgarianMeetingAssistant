@@ -1915,6 +1915,14 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .question-block-rows{display:grid;gap:4px}
 .question-block-rows>.hint{margin:0}
 .question-blocks .answer-source-add>input[type=text]{flex:1 1 220px;min-width:0}
+/* Possible answers (2026-12-19, questions PR 6): each candidate with its evidence and two actions; a soft row, because it
+   is a proposal, not an answer. */
+.possible-answers{display:grid;gap:6px;margin:0}
+.possible-answers>.hint{margin:0}
+.possible-answer{display:grid;gap:4px;padding:8px 12px;border:1px dashed var(--line-strong);border-radius:8px;background:var(--card)}
+.possible-answer>p{margin:0}
+.possible-answer>.action-group{display:flex;gap:6px}
+#task-panel label.answer-partial{display:flex;grid-template-columns:none;align-items:center;gap:8px}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

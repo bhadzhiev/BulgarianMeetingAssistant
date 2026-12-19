@@ -532,6 +532,12 @@ that is tracked already opens instead, so one meeting line is one question.
 or Not needed ends the wait and never changes the task; a reopen starts it again. Each step stays in the task timeline.
 **Make decision…** writes an accepted decision from a saved answer. The decision keeps a link to its question and
 shows also while AI meeting items are off, because the person made it.
+
+**Possible answers** (2026-12-19) show in the question panel when code finds a later meeting line (decisions, summary,
+updates, next steps), an accepted decision or a saved source quote that shares enough words with the question. There
+is no AI request. Each one shows its original evidence. **Use as answer** puts it into the answer field with its meeting
+moment; only **Save** answers the question. **Skip** is kept on Save, and a skipped one never returns. A question with a
+possible answer stays unresolved in Prepare me and in the daily review until the person confirms an answer.
 **Edit** and **Delete** work on every question, task and
 decision, also on items with saved sources. Delete removes the links to other items; the saved source
 quotes stay. Proposal Link adds sources without merging away IDs or history.

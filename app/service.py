@@ -3365,6 +3365,36 @@ class MeetingService:
                 revision=record['revision'],text=record['text']),
                 [dict(kind='task',text=title,quote=message['body'][:10000],locator=dict(thread_id=key,message_id=message_id))],after=after)
 
+    def possible_answers(self, body):
+        """Possible answers to a tracked question or to a question of the notes, by code (2026-12-19, questions PR 6)."""
+        from . import possible_answers
+        if not isinstance(body, dict):
+            raise ValueError('Invalid question')
+        with self.lock:
+            self._refresh_items()
+            with self.items.lock:
+                if body.get('id') is not None:
+                    found = self.items.items.get(body['id']) if isinstance(body['id'], str) else None
+                    if not found or found['kind'] != 'question':
+                        raise ValueError('This question is no longer available.')
+                    question = copy.deepcopy(found)
+                else:
+                    source = body.get('source')
+                    if (not isinstance(body.get('text'), str) or not body['text'].strip() or len(body['text']) > 10000
+                            or not isinstance(source, dict) or set(source) - {'meeting_id', 'evidence_timestamp'}
+                            or not isinstance(source.get('meeting_id'), str) or not re.fullmatch(r'[a-f0-9]{32}', source['meeting_id'])
+                            or source.get('evidence_timestamp') is not None and not (isinstance(source['evidence_timestamp'], str)
+                            and re.fullmatch(r'\d{2}:\d{2}:\d{2}', source['evidence_timestamp']))):
+                        raise ValueError('Invalid question')
+                    question = dict(text=body['text'], origin=dict(source))
+                registry = copy.deepcopy(list(self.items.items.values()))
+                evidence = copy.deepcopy(list(self.items.data.get('source_evidence', {}).values()))
+                sources = copy.deepcopy(self.items.data.get('sources', {}))
+            meetings = self.library.list()
+            minutes = {meeting['id']: self._minutes(meeting['id']) for meeting in meetings}
+        return dict(candidates=possible_answers.find(question, meetings, minutes, registry, evidence, sources,
+                                                     question.get('possible_answers_dismissed', [])))
+
     def work_graph_action(self, action, body):
         # The same service/registry lock order as meeting edits and backup snapshots.
         with self.lock, self.items.lock:

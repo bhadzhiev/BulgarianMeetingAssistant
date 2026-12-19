@@ -422,7 +422,7 @@ class WorkGraph:
     def question_meta(self, item_id, revision, changes):
         """The lifecycle of a question (2026-12-19, questions PR 3): Open, Asked (to a person, a name or an email),
         Not needed (with a reason), who raised it and when it is due. Answered comes only with an answer."""
-        if not isinstance(changes, dict) or not changes or set(changes) - {'state', 'asked_to', 'raised_by', 'due_date', 'reason'}:
+        if not isinstance(changes, dict) or not changes or set(changes) - {'state', 'asked_to', 'raised_by', 'due_date', 'reason', 'dismiss_answers'}:
             raise ValueError('Invalid question changes')
         state = changes.get('state')
         if state is not None and state not in ('open', 'asked', 'not_needed'):
@@ -435,6 +435,9 @@ class WorkGraph:
                 raise ValueError('Invalid due date')
             dt.date.fromisoformat(due)
         reason = text(changes['reason'], 'reason', 500) if changes.get('reason') is not None else None
+        dismiss = changes.get('dismiss_answers', [])
+        if not isinstance(dismiss, list) or len(dismiss) > 50 or any(not isinstance(key, str) or not re.fullmatch(r'[a-f0-9]{24}', key) for key in dismiss):
+            raise ValueError('Invalid possible answers')
         fields = ('status', 'asked_to', 'raised_by', 'due_date', 'not_needed_reason')
         def apply(data):
             item = data['items'].get(item_id)
@@ -447,6 +450,11 @@ class WorkGraph:
                 item['raised_by'] = raised_by
             if due is not ...:
                 item['due_date'] = due
+            # A dismissed possible answer is never suggested again (2026-12-19, questions PR 6).
+            if dismiss:
+                known = item.setdefault('possible_answers_dismissed', [])
+                known.extend(key for key in dismiss if key not in known)
+                del known[:-500]
             target = state
             if target is None and asked_to is not ... and item['status'] in ('open', 'asked'):
                 target = 'asked' if asked_to else 'open'
@@ -469,6 +477,8 @@ class WorkGraph:
             item.setdefault('manual', []).extend(name for name in ('status',) if name not in item['manual'])
             changed = {name: [before[name], item.get(name)] for name in fields if before[name] != item.get(name) and (before[name] or item.get(name))}
             if not changed:
+                if dismiss:
+                    self._activity(data, 'question_changed', item_id=item['id'], status=item['status'])
                 return item
             item['history'].append(dict(at=now(), event='question_updated', by='user', changes=changed, meeting_id=None))
             self._activity(data, 'question_changed', item_id=item['id'], status=item['status'])

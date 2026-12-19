@@ -1774,6 +1774,16 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .finding-card:is(:hover,:focus-within) .action-group{opacity:1}
 @media(pointer:coarse){.finding-card .action-group{opacity:1}}
 
+/* Increment work (2026-12-19, Stitch): the latest state colours the card edge, the name uses the display face, and Waiting on
+   is an inset amber row with a dot. */
+.entity-card.increment-thread{border-left:3px solid var(--line-strong)}
+.entity-card.increment-thread[data-state=done]{border-left-color:var(--ok)}
+.entity-card.increment-thread:is([data-state=waiting],[data-state=blocked]){border-left-color:var(--warn)}
+.entity-card.increment-thread:is([data-state=started],[data-state=continues]){border-left-color:var(--info)}
+.increment-thread .entity-title{font:700 15px/1.35 var(--display);color:var(--text-strong)}
+.increment-thread .increment-waiting{display:flex;align-items:center;gap:8px;width:fit-content;margin:8px 0 0;padding:6px 12px;border-radius:8px;background:var(--warn-soft);color:var(--warn-ink);font-size:13px}
+.increment-thread .increment-waiting::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--warn)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

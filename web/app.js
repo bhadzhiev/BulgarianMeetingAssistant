@@ -5133,6 +5133,8 @@ function incrementThread(thread){
  for(const name of thread.systems)meta.append(el('span','increment-chip',name));
  const strip=el('div','increment-strip');strip.setAttribute('aria-label','States in date order');
  for(const row of thread.mentions){const mark=el('span','increment-state state-'+row.state,INCREMENT_STATES[row.state]||row.state);mark.title=date(row.date)+' · '+(row.person||'Unknown speaker');strip.append(mark);}
+ // The latest state marks the card edge (2026-12-19, Stitch), so done, waiting and blocked work stand apart at a glance.
+ card.dataset.state=thread.mentions.at(-1)?.state||'';
  main.append(top,meta,strip);
  if(thread.waiting.length)main.append(el('p','increment-waiting','Waiting on: '+thread.waiting.join(', ')));
  if(thread.mentions.some(row=>row.stale))main.append(el('p','hint','A daily changed after it was read. Read the dailies again to update this work.'));

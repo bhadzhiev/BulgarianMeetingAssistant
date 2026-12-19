@@ -1722,6 +1722,26 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .sidebar #library.empty{flex:none}
 .sidebar #library .empty-library{margin:4px 0 0;border:1px dashed var(--side-line);border-radius:8px}
 
+/* Collected evidence (2026-12-19): a diff with a colour for each kind of line, the old and new sides of an edit in the edit
+   tone, and a legend; a description as rendered Markdown under its label line. */
+.report-diff-wrap{display:grid;gap:6px}
+.diff-legend{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.diff-key{padding:1px 8px;border-radius:999px;font:500 11px var(--mono)}
+.report-diff{padding:8px 0}
+.report-diff .diff-line{display:block;padding:0 12px;font-family:var(--mono);border-left:3px solid transparent}
+.diff-hunk{color:var(--info);background:var(--info-soft)}
+.report-diff .diff-meta{font-size:11px;color:var(--muted)}
+.diff-add,.diff-key.diff-add{color:var(--ok);background:var(--ok-soft)}
+.report-diff .diff-add{border-left-color:var(--ok)}
+.diff-del,.diff-key.diff-del{color:var(--danger-ink);background:var(--danger-soft)}
+.report-diff .diff-del{border-left-color:var(--red)}
+.diff-edit-del,.diff-edit-add,.diff-key.diff-edit{color:var(--warn-ink);background:var(--warn-soft)}
+.report-diff .diff-edit-del{border-left-color:var(--warn);opacity:.8}
+.report-diff .diff-edit-add{border-left-color:var(--warn)}
+.report-description{white-space:normal;font-family:var(--sans)}
+.report-description-head{margin:0 0 8px;font:500 11px var(--mono);color:var(--muted)}
+.report-description .markdown{font-size:13px}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

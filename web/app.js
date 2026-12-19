@@ -2835,9 +2835,32 @@ function renderRepoReport(){
   }
  }
  const sources=el('details','report-sources');sources.append(el('summary','','Collected evidence · '+r.evidence.length));
- for(const ev of r.evidence){const entry=el('details');entry.append(el('summary','',ev.filename||ev.kind),el('pre','report-source',ev.text));const link=reportLink(ev.url,'Open on GitHub');if(link)entry.append(link);sources.append(entry);}box.append(sources);for(const node of box.querySelectorAll('details'))if(expanded.has(node.querySelector('summary')?.textContent))node.open=true;if(activeId)document.getElementById(activeId)?.focus({preventScroll:true});
+ for(const ev of r.evidence){const entry=el('details');entry.append(el('summary','',ev.filename||ev.kind),evidenceSource(ev));const link=reportLink(ev.url,'Open on GitHub');if(link)entry.append(link);sources.append(entry);}box.append(sources);for(const node of box.querySelectorAll('details'))if(expanded.has(node.querySelector('summary')?.textContent))node.open=true;if(activeId)document.getElementById(activeId)?.focus({preventScroll:true});
 }
 
+// Collected evidence of a repository report (2026-12-19): a diff marks added, removed and edited lines by colour; a run of
+// removed lines that added lines follow at once is an edit, so both sides take the edit tone. A description renders its
+// Markdown after the label lines, which say that it is intent, not proof. All text goes in as text or through renderMarkdown.
+function diffKinds(lines){
+ const kinds=lines.map(line=>line.startsWith('@@')?'hunk':line.startsWith('+')&&!line.startsWith('+++')?'add':line.startsWith('-')&&!line.startsWith('---')?'del':'ctx');
+ // The label lines that the collector writes before the first hunk (the change, File, Status) are not file content.
+ const first=kinds.indexOf('hunk');for(let i=0;i<first;i++)if(kinds[i]==='ctx')kinds[i]='meta';
+ for(let i=0;i<kinds.length;){if(kinds[i]!=='del'){i++;continue;}let j=i;while(kinds[j]==='del')j++;let k=j;while(kinds[k]==='add')k++;
+  if(k>j)for(let n=i;n<k;n++)kinds[n]=n<j?'edit-del':'edit-add';i=k>j?k:j;}
+ return kinds;
+}
+function diffBlock(text){
+ const lines=String(text||'').replace(/\n$/,'').split('\n'),kinds=diffKinds(lines),box=el('div','report-diff-wrap'),pre=el('pre','report-source report-diff');
+ lines.forEach((line,i)=>pre.append(el('span','diff-line diff-'+kinds[i],line+'\n')));
+ const legend=el('p','diff-legend');for(const [kind,label] of [['add','Added'],['del','Removed'],['edit','Edited']])if(kinds.some(k=>k===kind||k.startsWith(kind+'-')))legend.append(el('span','diff-key diff-'+kind,label));
+ box.append(...(legend.children.length?[legend]:[]),pre);return box;
+}
+function descriptionBlock(text){
+ const lines=String(text||'').split('\n'),at=lines.findIndex(line=>/\(intent, not proof\):\s*$/.test(line)),box=el('div','report-source report-description');
+ if(at<0){box.append(markdownBlock(text));return box;}
+ box.append(el('p','report-description-head',lines.slice(0,at+1).join(' · ').replace(/:\s*$/,'')),markdownBlock(lines.slice(at+1).join('\n')));return box;
+}
+function evidenceSource(ev){return ev.kind==='diff'?diffBlock(ev.text):ev.kind==='description'?descriptionBlock(ev.text):el('pre','report-source',ev.text);}
 // A long saved quote shows a few lines first; the full text is one click away.
 function evidenceQuote(quote){const block=el('blockquote','',quote);if(quote.length<=320)return[block];
  const clamp=()=>{block.textContent=quote.slice(0,320).replace(/\s+\S*$/,'')+'…';};clamp();

@@ -5,7 +5,7 @@
 - **Sidebar:** New meeting, then four groups. **Personal** has Today and My Work. **Workspace** has Projects
   and Team. **Meetings** has Library, Calendar, Prepare me and Search & ask. **Sources** has Gmail, Google Chat,
   GitHub and AgentMail. Settings is at the bottom. The folded rail keeps the order and shows thin lines
-  between the groups. **Library** opens Conversations and holds Calendar, Search & ask and Analytics as tabs. **Prepare me** opens from
+  between the groups. **Library** opens Conversations, with the recent meetings at the top, and has an Analytics tab. **Prepare me** opens from
   the sidebar, from a project (**Projects → Prepare me**) or from the
   project chip of a meeting. Without a chosen project, it starts with the project of the newest meeting
   that has one, or asks you to choose.

@@ -601,6 +601,8 @@ function renderRecordMore(){
 }
 // Library: one place for finding past conversations. Its views keep their own sections and loaders.
 const LIBRARY_VIEWS=['conversations','calendar','find','analytics'];
+// Calendar and Search & ask have their own sidebar entries (2026-12-19), so the Library tabs and Import stay with the other two.
+const LIBRARY_TABS=['conversations','analytics'];
 // Each view and tab has its own address: Back and Forward work, and a reload keeps the place.
 let routing=false,meetingTab='transcript';
 function currentRoute(){
@@ -692,7 +694,7 @@ function syncPageHeader(which){
  const compact=['setup','importing','prepare','today','weekly','tasks','team','projects',...LIBRARY_VIEWS].includes(which),home=$(which),heading=compact?home.querySelector('.heading'):null;
  slot.hidden=!heading;document.querySelector('main').classList.toggle('compact-header',!!heading);
  if(!heading)return;
- const action=which==='projects'?$('workspace-new'):LIBRARY_VIEWS.includes(which)?$('header-import'):null,actionHome=action?.parentElement;
+ const action=which==='projects'?$('workspace-new'):LIBRARY_TABS.includes(which)?$('header-import'):null,actionHome=action?.parentElement;
  slot.append(pageEyebrow(),heading);if(action)heading.append(action);mountedPageHeader={view:which,heading,home,action,actionHome};
 }
 // The eyebrow of every page head (2026-12-18, Studio OS): the day and the ISO week in mono above the title, made new
@@ -703,7 +705,7 @@ function setConnection(message){const node=$('connection');if(node.textContent==
 function show(which) {const changed=view!==which;if(which!=='tasks'&&$('task-panel').open&&$('task-panel').classList.contains('docked'))$('task-panel').close();if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
  // Calendar has its own rail entry (2026-12-18), so the Library entry is current for the other Library pages only.
  const library=LIBRARY_VIEWS.includes(which)&&!['find','calendar'].includes(which); for(const id of ['setup','recording','detail','today','weekly','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-today').classList.toggle('current',which==='today'); $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);$('open-calendar').classList.toggle('current',which==='calendar');
- syncPageHeader(which);for(const [id,on] of [['open-today',which==='today'],['open-tasks',which==='tasks'&&!SOURCE_TABS.includes(workTab)],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library],['open-calendar',which==='calendar']]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}markSourceLinks();if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute();
+ syncPageHeader(which);for(const [id,on] of [['open-today',which==='today'],['open-tasks',which==='tasks'&&!SOURCE_TABS.includes(workTab)],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library],['open-calendar',which==='calendar']]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}markSourceLinks();if(LIBRARY_TABS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_TABS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute();
  // A view change is a page change for the keyboard and the screen reader: the new heading takes the focus (2026-12-07).
  // The compact views keep their heading in the top bar, so it is looked up there first.
  if(changed&&document.activeElement){const heading=$('page-header')?.querySelector?.('h1')||$(which)?.querySelector?.('h1');if(heading){heading.tabIndex=-1;heading.focus?.({preventScroll:true});}} }
@@ -717,7 +719,6 @@ function renderLibrary() {
  $('library').replaceChildren();
  $('library').classList.toggle('empty',!rows.length);if(!rows.length) $('library').append(el('p','empty-library',query||filter?'No matching meetings.':'No recent meetings.'));
  for(const m of rows.slice(0,5)) { const button=el('button','meeting-item'+(m.id===selected&&view==='detail'?' current':''));if(m.id===selected&&view==='detail')button.setAttribute('aria-current','true'); button.dataset.state=m.error?'error':m.status; button.append(el('strong','',m.title),el('small','',(m.title.includes(date(m.created))?'':date(m.created)+' · ')+(statusNames[m.status]||m.status)+(m.done?' · Done':''))); button.onclick=()=>perform(()=>openMeeting(m.id)); $('library').append(button); }
- const all=btn('quiet library-all','All meetings →');all.title='Open every meeting in the Library';all.onclick=()=>perform(openConversations);if(meetings.length)$('library').append(all);
 }
 // The page follows finished background work. A reload would discard open edits, so then only the notice shows (2026-12-16).
 async function reloadMeeting(id){
@@ -5863,7 +5864,7 @@ $('conversation-reader-close').onclick=()=>$('conversation-reader').close();
 $('conversation-reader').addEventListener('close',()=>{if(moment.player===moment.audio)stopMoment();});
 $('open-conversations').onclick=()=>perform(openConversations);
 $('open-calendar').onclick=()=>perform(()=>openCalendar());
-for(const b of $('library-tabs').querySelectorAll('button'))b.onclick=()=>b.dataset.library==='calendar'?perform(openCalendar):b.dataset.library==='conversations'?perform(openConversations):$('open-'+b.dataset.library).click();
+for(const b of $('library-tabs').querySelectorAll('button'))b.onclick=()=>b.dataset.library==='conversations'?perform(openConversations):$('open-'+b.dataset.library).click();
 // Prepare me belongs to a project: it opens for the project on screen.
 $('workspace-prepare').onclick=()=>perform(()=>openPrepare(['','__none__'].includes($('workspace-project').value)?'':$('workspace-project').value,''));
 $('conversation-source').onchange=()=>{conversationOffset=0;selectedConversations.clear();perform(loadConversations);};

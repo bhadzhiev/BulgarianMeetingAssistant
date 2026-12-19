@@ -161,7 +161,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   section of the ⋯ menu (2026-12-19, supersedes the closed section at the end), and the project selector stays in the page header.
   Settings (2026-12-19) has one vertical tree rail: Recording (Transcription, Vocabulary), AI (Notes, Prompts, Trackers),
   People & sources (Speakers, Calendar), Workspace (Projects, Meeting types) and Advanced (Backup, Help); narrow windows
-  show it as one scrolling row. Open, accepted work opens the editor at its update.
+  show it as one scrolling row. Record lists load while you scroll (2026-12-19, `loadOnScroll`): no page numbers,
+  Previous/Next or Show more; the batches stay internal, and search covers the whole data set. Open, accepted work opens the editor at its update.
   Project archive is reversible and preserves IDs, meetings, assignments and sources.
 - Navigation (2026-12-18): the sidebar folds to the icon rail at any width (⌘\, stored on this Mac). The sidebar has four
   groups (2026-12-19): Personal (Today, My Work), Workspace (Projects, Team), Meetings (Library, Calendar, Prepare me,

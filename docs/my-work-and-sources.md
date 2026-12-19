@@ -132,8 +132,8 @@ the task card or remove it from Focus.
 
 Projects uses the same task cards as My Work. **Overview** previews up to five
 items of each kind. **Work** starts with **Open** tasks. **Completed** lists the most
-recent completions first, with search across all matching history and **Show more**
-for the next groups of tasks. Cancelled tasks have their own view. **Delete** and other rare actions of a task, a decision or a
+recent completions first, with search across all matching history. The next tasks load
+while you scroll. Cancelled tasks have their own view. **Delete** and other rare actions of a task, a decision or a
 notes line are in its **...** menu, so the row keeps its main action in view.
 
 The Gmail, Chat and GitHub tabs use the same layout. The bar on top shows the connection and the sync

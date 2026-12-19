@@ -2804,7 +2804,8 @@ function renderRepoReport(){
  const r=repoReport,box=$('repo-report-detail'),expanded=new Set([...box.querySelectorAll('details[open]')].map(node=>node.querySelector('summary')?.textContent));const activeId=document.activeElement?.id;box.replaceChildren();if(!r)return;
  const busy=!!repoJob.running,head=el('div','card-heading');head.append(el('h3','',r.repository+' · '+r.branch));
  const remove=btn('quiet danger-text','Delete report');remove.disabled=busy;remove.onclick=()=>perform(async()=>{if(await ask('Delete this local report and its cached code? Saved work item source quotes and existing archives remain.',{ok:'Delete report',danger:true})){await api('/api/github/reports/delete',{id:r.id});repoReportId='';await loadRepoReports();}});head.append(remove);box.append(head);
- box.append(el('p','hint',date(r.period.start)+' → '+date(r.period.end)+' · Europe/Sofia · '+r.status));
+ // The period, the zone and the state as one mono line; the state is a chip in its tone (2026-12-19, Stitch).
+ const meta=el('p','report-meta');meta.append(el('span','',date(r.period.start)+' → '+date(r.period.end)),el('span','','Europe/Sofia'),el('span','report-status report-status-'+String(r.status||'').replace(/[^a-z_]/g,''),r.status));box.append(meta);
  if(r.head){const link=reportLink('https://github.com/'+r.repository+'/commit/'+r.head,'Pinned branch head '+r.head.slice(0,8));if(link)box.append(link);}
  if(r.error)box.append(el('p','notice',r.error));
  const actions=el('div','work-actions');
@@ -2813,6 +2814,8 @@ function renderRepoReport(){
  const inbox=btn('quiet','Open Inbox');inbox.onclick=()=>perform(openTaskInbox);actions.append(inbox);box.append(actions);
  const coverage=el('details','report-coverage'),omitted=r.coverage?.omitted||[],warnings=r.coverage?.warnings||[];
  const count=Object.values(r.changes||{}).filter(c=>!c.skipped).length,partial=omitted.length||warnings.length||r.evidence.length>80;
+ // The counts of the coverage line as tiles above it (2026-12-19, Stitch); the line keeps the details.
+ const tiles=el('div','report-tiles');for(const [label,value,note] of [['Logical changes',count,''],['Files',r.coverage?.files||0,''],['Evidence parts',r.evidence.length,r.evidence.length>80?'AI reads the first 80':''],['Coverage',partial?'Partial':'Collected','']]){const tile=el('div','today-tile'+(label==='Coverage'&&partial?' late':''));tile.append(el('span','today-tile-label',label),el('strong','today-tile-value',String(value)));if(note)tile.append(el('span','today-tile-note',note));tiles.append(tile);}box.append(tiles);
  coverage.append(el('summary','',(partial?'Partial coverage':'Collected coverage')+' · '+count+' logical changes · '+(r.coverage?.files||0)+' files · '+r.evidence.length+' evidence parts'));
  coverage.append(el('p','hint','PRs use merge time; other commits use committer time. Historic push times and complete branch history are not reconstructed. File context is bounded. CI and deployment status are not collected; AI findings are not proof of completed work.'));
  if(r.evidence.length>80)coverage.append(el('p','notice','AI reads the first 80 parts. '+(r.evidence.length-80)+' collected parts are excluded from analysis.'));

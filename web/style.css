@@ -1742,6 +1742,17 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .report-description-head{margin:0 0 8px;font:500 11px var(--mono);color:var(--muted)}
 .report-description .markdown{font-size:13px}
 
+/* Repository report head (2026-12-19, Stitch): the repository in the display face, the period, zone and state as one mono
+   line with the state as a chip in its tone, and the coverage counts as tiles. */
+#repo-report-detail>.card-heading>h3{font:700 17px/1.3 var(--display);color:var(--text-strong)}
+.report-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:4px 0 8px;font:500 12px var(--mono);color:var(--muted)}
+.report-status{padding:1px 8px;border-radius:999px;background:var(--surface);color:var(--muted)}
+.report-status-complete,.report-status-collected,.report-status-reused{color:var(--ok);background:var(--ok-soft)}
+.report-status-interrupted{color:var(--warn-ink);background:var(--warn-soft)}
+.report-status-error{color:var(--danger-ink);background:var(--danger-soft)}
+.report-status-collecting,.report-status-queued{color:var(--info);background:var(--info-soft)}
+.report-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 0}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

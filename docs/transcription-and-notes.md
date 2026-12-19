@@ -504,6 +504,12 @@ panel has the layout of Edit task and docks beside the list in a wide window. It
 meeting it comes from, the saved quotes and the history; the project, the status and the tasks made from it stand
 right. **Save** writes only what changed. An answer marks the question answered, and an empty answer opens it again.
 **Make task** and **Reopen** stay in the panel footer.
+
+The answer is Markdown (2026-12-19): **Write** and **Preview** switch over the field. **Answered by** takes a person of
+People, a name or an email address; no profile is needed. **Recorded by** is the person of **This is me**, and Atlanta
+leaves it empty when nobody is chosen. **Sources** are meeting moments and links, up to ten; an answer may have none.
+Every saved answer stays under **Answer versions** with its time, people and sources. A reopen keeps the versions, and an
+answer from before the versions is the first version, without a time. The card shows a plain excerpt of the answer.
 **Edit** and **Delete** work on every question, task and
 decision, also on items with saved sources. Delete removes the links to other items; the saved source
 quotes stay. Proposal Link adds sources without merging away IDs or history.

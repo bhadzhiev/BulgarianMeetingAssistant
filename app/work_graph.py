@@ -305,28 +305,98 @@ class WorkGraph:
             item['origin'] = dict(source)
         return item
 
-    def question(self, value, *, item_id=None, revision=None, answer=None, source=None):
+    @staticmethod
+    def answer_person(value, name):
+        """Who gave or recorded an answer: a person of People, a name or an email address. Never invented by code."""
+        if value is None:
+            return None
+        if not isinstance(value, dict) or not value or set(value) - {'person_id', 'name', 'email'}:
+            raise ValueError(f'Invalid {name}')
+        person = {}
+        if value.get('person_id') is not None:
+            if not isinstance(value['person_id'], str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', value['person_id']):
+                raise ValueError(f'Invalid {name}')
+            person['person_id'] = value['person_id']
+        if value.get('name') is not None:
+            person['name'] = text(value['name'], name, 200)
+        if value.get('email') is not None:
+            email = text(value['email'], name, 320)
+            if not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
+                raise ValueError(f'Invalid {name}')
+            person['email'] = email
+        if not person:
+            raise ValueError(f'Invalid {name}')
+        return person
+
+    @staticmethod
+    def answer_sources(value):
+        """Where an answer comes from: meeting moments and links, up to ten. An answer may have none."""
+        if value is None:
+            return []
+        if not isinstance(value, list) or len(value) > 10:
+            raise ValueError('Invalid answer sources')
+        sources = []
+        for entry in value:
+            if not isinstance(entry, dict) or entry.get('kind') not in ('meeting', 'link'):
+                raise ValueError('Invalid answer source')
+            if entry['kind'] == 'meeting':
+                if set(entry) - {'kind', 'meeting_id', 'timestamp'} or not isinstance(entry.get('meeting_id'), str) \
+                        or not re.fullmatch(r'[a-f0-9]{32}', entry['meeting_id']) or entry.get('timestamp') is not None \
+                        and not (isinstance(entry['timestamp'], str) and re.fullmatch(r'\d{2}:\d{2}:\d{2}', entry['timestamp'])):
+                    raise ValueError('Invalid answer source')
+                source = dict(kind='meeting', meeting_id=entry['meeting_id'])
+                if entry.get('timestamp'):
+                    source['timestamp'] = entry['timestamp']
+            else:
+                if set(entry) - {'kind', 'url', 'title'} or not isinstance(entry.get('url'), str) or len(entry['url']) > 2000 \
+                        or not re.fullmatch(r'https?://[^\s]+', entry['url']):
+                    raise ValueError('Invalid answer source')
+                source = dict(kind='link', url=entry['url'])
+                if entry.get('title') is not None:
+                    source['title'] = text(entry['title'], 'answer source', 200)
+            if source not in sources:
+                sources.append(source)
+        return sources
+
+    def question(self, value, *, item_id=None, revision=None, answer=None, source=None, answered_by=None, answer_sources=None, recorded_by=None):
         # A question from meeting notes keeps its meeting and moment, without a meeting link: new notes never remove it.
         if source is not None and (not isinstance(source, dict) or set(source) - {'meeting_id', 'evidence_timestamp'}
                 or not isinstance(source.get('meeting_id'), str) or not re.fullmatch(r'[a-f0-9]{32}', source['meeting_id'])
                 or source.get('evidence_timestamp') is not None and not (isinstance(source['evidence_timestamp'], str)
                 and re.fullmatch(r'\d{2}:\d{2}:\d{2}', source['evidence_timestamp']))):
             raise ValueError('Invalid question source')
+        written = text(answer, 'answer', 10000) if answer is not None else None
+        by, sources, recorder = self.answer_person(answered_by, 'answered by'), self.answer_sources(answer_sources), self.answer_person(recorded_by, 'recorded by')
+        fields = ('status', 'answer', 'answered_by', 'answer_sources')
+        def record(item):
+            # Answer versions (2026-12-19, questions PR 2): every saved answer stays, with who gave it and who recorded it.
+            # An answer from before the versions becomes the first version, without a time it never had. A reopen keeps them.
+            if written is None:
+                item.update(status='open', answer=None, answered_by=None, answer_sources=[])
+                return
+            versions = item.setdefault('answers', [])
+            if not versions and item.get('answer'):
+                versions.append(dict(answer=item['answer'], answered_by=item.get('answered_by'), sources=item.get('answer_sources') or [],
+                                     recorded_by=None, at=None, earlier=True))
+            item.update(status='answered', answer=written, answered_by=by, answer_sources=sources, answered_at=now(), answer_recorded_by=recorder)
+            last = versions[-1] if versions else None
+            if not last or (last.get('answer'), last.get('answered_by'), last.get('sources')) != (written, by, sources):
+                versions.append(dict(answer=written, answered_by=by, sources=sources, recorded_by=recorder, at=item['answered_at']))
         def apply(data):
             if item_id:
                 item = data['items'].get(item_id)
                 if not item or item['kind'] != 'question' or type(revision) is not int or revision != item.get('revision'):
                     raise WorkItemConflict('This question changed. Reload My Work.')
-                before = {name: item.get(name) for name in ('status', 'answer')}
-                item.update(status='answered' if answer is not None else 'open', answer=text(answer, 'answer', 10000) if answer is not None else None)
+                before = {name: item.get(name) for name in fields}
+                record(item)
                 item.setdefault('manual', []).extend(name for name in ('status', 'answer') if name not in item['manual'])
             else:
                 item = self.new_question(value, source)
                 key = item['id']
-                if answer is not None:
-                    item.update(status='answered', answer=text(answer, 'answer', 10000))
+                if written is not None:
+                    record(item)
                 data['items'][key] = item
-            changes = {name: [before[name], item.get(name)] for name in before if before[name] != item.get(name)} if item_id else {}
+            changes = {name: [before[name], item.get(name)] for name in before if before[name] != item.get(name) and (before[name] or item.get(name))} if item_id else {}
             item['history'].append(dict(at=now(), event='question_updated' if item_id else 'created', by='user', changes=changes, meeting_id=None))
             self._activity(data, 'question_changed', item_id=item['id'], status=item['status'])
             return item

@@ -702,7 +702,7 @@ function syncPageHeader(which){
 function pageEyebrow(){const now=new Date();return el('p','page-eyebrow',now.toLocaleDateString('en-GB',{weekday:'long'})+' · '+date(AtlantaUX.iso(now))+' · Week '+AtlantaUX.isoWeek(now));}
 // The status line is a live region: write it only when the message changes, so a state event does not repeat it (2026-12-07).
 function setConnection(message){const node=$('connection');if(node.textContent===message)return;node.textContent=message;node.title=message;node.dataset.status=/disconnected|stopped|failed/i.test(message)?'error':/recording/i.test(message)?'recording':/connecting/i.test(message)?'pending':'connected';}
-function show(which) {const changed=view!==which;if(which!=='tasks'&&$('task-panel').open&&$('task-panel').classList.contains('docked'))$('task-panel').close();if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
+function show(which) {const changed=view!==which;if(which!=='tasks'&&$('task-panel').open&&$('task-panel').classList.contains('docked'))$('task-panel').close();if(changed&&view==='conversations')conversationScroll=window.scrollY;if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
  // Calendar has its own rail entry (2026-12-18), so the Library entry is current for the other Library pages only.
  const library=LIBRARY_VIEWS.includes(which)&&!['find','calendar'].includes(which); for(const id of ['setup','recording','detail','today','weekly','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-today').classList.toggle('current',which==='today'); $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);$('open-calendar').classList.toggle('current',which==='calendar');
  syncPageHeader(which);for(const [id,on] of [['open-today',which==='today'],['open-tasks',which==='tasks'&&!SOURCE_TABS.includes(workTab)],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library],['open-calendar',which==='calendar']]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}markSourceLinks();if(LIBRARY_TABS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_TABS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute();
@@ -4927,7 +4927,7 @@ function renderWorkspace(){
     const page=workspaceTaskStatus==='open'?matched:AtlantaTasks.historyPage(matched,workspaceHistoryLimit);
     results.replaceChildren(...renderTaskTree(page,today,{select:false}));
     if(!page.length)results.append(emptyNote('No tasks match this view.'));
-    if(page.length<matched.length)results.append(btn('secondary','Show more · '+page.length+' of '+matched.length,()=>{workspaceHistoryLimit+=20;draw();}));
+    if(page.length<matched.length){const end=el('p','hint scroll-sentinel',page.length+' of '+matched.length+' · loading more…');results.append(end);loadOnScroll(end,()=>{workspaceHistoryLimit+=20;draw();});}
    }
    if(workspaceTaskStatus!=='open'){
     const search=el('input');search.type='search';search.placeholder='Search task history';search.setAttribute('aria-label','Search task history');search.value=workspaceHistoryQuery;
@@ -5679,7 +5679,12 @@ wireTablist($('detail-tabs'),tab=>$({review:'review-panel',daily:'daily-panel',t
 wireTablist(document.querySelector('.settings-tree'),tab=>document.querySelector('.settings-panel[data-tab="'+tab.dataset.tab+'"]'));
 
 const CONVERSATION_LABELS={meeting:'Meeting',excerpt:'Transcript excerpt',gmail:'Gmail',google_chat:'Google Chat',attached:'Saved snapshot'};
-let conversationPage=null,conversationOffset=0,conversationSequence=0;
+// Automatic loading (2026-12-19): a record list loads its next batch when its end comes into view. There are no page
+// numbers and no Show more buttons; the batches stay internal. One watch per end mark, so a new render replaces the old one.
+function loadOnScroll(mark,more){mark.__scrollWatch?.disconnect();if(typeof IntersectionObserver!=='function'){queueMicrotask(more);return;}
+ const watch=new IntersectionObserver(entries=>{if(mark.hidden){watch.disconnect();return;}if(!mark.isConnected)return;if(entries.some(entry=>entry.isIntersecting)){watch.disconnect();more();}},{rootMargin:'0px 0px 400px 0px'});mark.__scrollWatch=watch;watch.observe(mark);}
+// conversationOffset is the number of rows that were shown: a refresh or a return loads that many again, in batches of 50.
+let conversationPage=null,conversationOffset=0,conversationSequence=0,conversationLoadingMore=false,conversationScroll=0;
 const selectedConversations=new Map();
 function syncConversationFilters(){
  fillProjects($('conversation-project'),$('conversation-project').value,'All projects',[option('Unassigned','__none__')]);
@@ -5689,17 +5694,28 @@ function syncConversationFilters(){
 }
 async function openConversations(){
  if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;show('conversations');syncConversationFilters();if(!conversationPage){try{const saved=JSON.parse(sessionStorage.getItem('atlanta-library-filters')||'null');if(saved){for(const id of ['query','source','project','from','to','done'])$('conversation-'+id).value=saved[id]|| (id==='source'?'meeting':'');syncConversationFilters();$('conversation-participant').replaceChildren(option(saved.participant||'All participants',saved.participant||''));$('conversation-series').value=saved.series||'';conversationOffset=saved.offset||0;}}catch{}}await loadConversations();renderLibrary();
+ // A return to Library keeps the place in the list: the rows load again in batches, then the scroll position follows.
+ if(conversationScroll&&view==='conversations'){const y=conversationScroll;requestAnimationFrame(()=>window.scrollTo(0,y));}
 }
 function rememberConversationFilters(){const values={offset:conversationOffset};for(const id of ['query','source','project','series','participant','from','to','done'])values[id]=$('conversation-'+id).value;try{sessionStorage.setItem('atlanta-library-filters',JSON.stringify(values));}catch{};renderConversationFilterChips();}
 function renderConversationFilterChips(){const box=$('conversation-filter-chips');box.replaceChildren();let extra=0;for(const [id,label,empty] of [['query','Search',''],['project','Project',''],['from','From',''],['to','Through',''],['source','Source','meeting'],['series','Series',''],['participant','Participant',''],['done','Status','']]){const control=$('conversation-'+id);if(control.value===empty)continue;const value=id==='from'||id==='to'?date(control.value):control.selectedOptions?.[0]?.textContent||control.value;const remove=btn('quiet',label+': '+value+' ×');remove.onclick=()=>{control.value=empty;if(id==='project')fillSeries($('conversation-series'),'','','All series');conversationOffset=0;selectedConversations.clear();perform(loadConversations);};box.append(remove);if(id!=='query')extra++;}$('conversation-filter-count').textContent=extra?'('+extra+')':'';}
+function conversationQuery(offset){return new URLSearchParams({q:$('conversation-query').value,source:$('conversation-source').value,project:$('conversation-project').value,series:$('conversation-series').value,participant:$('conversation-participant').value,from:$('conversation-from').value,to:$('conversation-to').value,done:$('conversation-done').value,offset:String(offset)});}
+function mergeConversationRows(rows,more){const seen=new Set(rows.map(row=>row.provider+':'+row.external_id));return [...rows,...more.filter(row=>!seen.has(row.provider+':'+row.external_id))];}
 async function loadConversations(){
  rememberConversationFilters();
- const sequence=++conversationSequence,query=new URLSearchParams({q:$('conversation-query').value,source:$('conversation-source').value,project:$('conversation-project').value,series:$('conversation-series').value,participant:$('conversation-participant').value,from:$('conversation-from').value,to:$('conversation-to').value,done:$('conversation-done').value,offset:String(conversationOffset)});
- const result=await api('/api/conversations?'+query);if(sequence!==conversationSequence||view!=='conversations')return;
- conversationPage=result;const select=$('conversation-participant'),old=select.value,names=result.participants;
+ const sequence=++conversationSequence;let result=null,rows=[];
+ do{const batch=await api('/api/conversations?'+conversationQuery(rows.length));if(sequence!==conversationSequence||view!=='conversations')return;result=batch;rows=mergeConversationRows(rows,batch.rows);if(!batch.rows.length)break;}while(rows.length<conversationOffset&&rows.length<result.total);
+ conversationPage={...result,rows,offset:0};const select=$('conversation-participant'),old=select.value,names=result.participants;
  select.replaceChildren(option('All participants',''),...names.map(name=>option(name,name)),...(old&&!names.includes(old)?[option(old,old)]:[]));select.value=old;
  $('conversation-notices').textContent=result.notices.join(' ')+(result.rows.some(row=>['gmail','google_chat'].includes(row.provider))?' External conversations show the locally cached messages only. Attachments and full remote history are not fetched.':'');
  renderConversations();
+}
+async function loadMoreConversations(){
+ const page=conversationPage;if(!page||conversationLoadingMore||page.rows.length>=page.total)return;
+ conversationLoadingMore=true;const sequence=conversationSequence;
+ try{const batch=await api('/api/conversations?'+conversationQuery(page.rows.length));if(sequence!==conversationSequence||view!=='conversations'||conversationPage!==page)return;
+  const rows=mergeConversationRows(page.rows,batch.rows);conversationPage={...page,rows,total:rows.length===page.rows.length?rows.length:batch.total};conversationOffset=rows.length;rememberConversationFilters();renderConversations();}
+ finally{conversationLoadingMore=false;}
 }
 function conversationProjectChoices(ids=[]){
  const box=el('div','conversation-project-choices'),choices=[];
@@ -5752,10 +5768,9 @@ function renderConversations(){
  const hasFilters=['query','project','series','participant','from','to','done'].some(id=>$('conversation-'+id).value)||$('conversation-source').value!=='meeting';
  const emptyLibrary=!result.total&&!state.meetings.length&&!hasFilters;
  $('conversation-empty').hidden=!emptyLibrary;$('conversation-filters').hidden=emptyLibrary;$('conversation-notices').hidden=emptyLibrary;
- $('conversation-count').textContent=AtlantaUX.count(result.total,'conversation')+(result.total>result.rows.length?' · '+(result.offset+1)+'–'+Math.min(result.offset+result.rows.length,result.total):'');
- $('conversation-count').parentElement.hidden=!result.total;document.querySelector('.conversation-pagination').hidden=result.total<=50;
+ $('conversation-count').textContent=AtlantaUX.count(result.total,'conversation')+(result.total>result.rows.length?' · '+result.rows.length+' shown':'');
+ $('conversation-count').parentElement.hidden=!result.total;
  $('conversation-selection').textContent=AtlantaUX.count(selectedConversations.size,'meeting')+' selected';$('conversation-move').disabled=!selectedConversations.size;$('conversation-move').closest('.conversation-bulk').hidden=!selectedConversations.size;
- $('conversation-prev').disabled=!result.offset;$('conversation-next').disabled=result.offset+result.rows.length>=result.total;
  for(const row of result.rows){
   if(row.provider==='meeting'){list.append(meetingCard({...row,id:row.external_id},{participants:row.participants,onChange:loadConversations,select:{checked:selectedConversations.has(row.external_id),onchange:check=>{if(check.checked){if(selectedConversations.size>=200){check.checked=false;toast('Select up to 200 meetings');return;}selectedConversations.set(row.external_id,{id:row.external_id,revision:row.scope_revision});}else selectedConversations.delete(row.external_id);$('conversation-selection').textContent=AtlantaUX.count(selectedConversations.size,'meeting')+' selected';$('conversation-move').disabled=!selectedConversations.size;$('conversation-move').closest('.conversation-bulk').hidden=!selectedConversations.size;}}}));continue;}
   list.append(conversationCard(row,{onChange:loadConversations}));
@@ -5769,6 +5784,7 @@ function renderConversations(){
   if(filtered&&query)actions.append(actionBtn('secondary small-action','Clear all',()=>resetConversationFilters({all:true})));
   if(actions.childNodes.length)box.append(actions);list.append(box);
  }
+ const more=$('conversation-more');more.hidden=result.rows.length>=result.total;if(!more.hidden)loadOnScroll(more,()=>perform(loadMoreConversations));
 }
 // One meeting card for Library, Projects and Calendar: what it is, its project, its state and what to do.
 // A status shows only when a meeting needs something; a plain ready meeting has none.
@@ -5887,8 +5903,6 @@ function resetConversationFilters({all=false}={}){
 $('conversation-reset').onclick=()=>resetConversationFilters();$('conversation-clear-all').onclick=()=>resetConversationFilters({all:true});
 $('conversation-select-page').onclick=()=>{for(const row of conversationPage?.rows||[])if(row.provider==='meeting'&&selectedConversations.size<200)selectedConversations.set(row.external_id,{id:row.external_id,revision:row.scope_revision});renderConversations();};
 $('conversation-clear').onclick=()=>{selectedConversations.clear();renderConversations();};
-$('conversation-prev').onclick=()=>{conversationOffset=Math.max(0,conversationOffset-50);perform(loadConversations);};
-$('conversation-next').onclick=()=>{conversationOffset+=50;perform(loadConversations);};
 $('conversation-move').onclick=()=>perform(async()=>{if(!selectedConversations.size)return;const project=$('conversation-bulk-project').value;if(!(await ask('Move '+AtlantaUX.count(selectedConversations.size,'meeting')+' to '+(projectList().find(p=>p.id===project)?.name||'No project')+'? Manual work item assignments stay unchanged.',{ok:'Move meetings'})))return;await api('/api/conversations/bulk',{meetings:[...selectedConversations.values()],project_id:project||null,series_id:$('conversation-bulk-series').value||null});selectedConversations.clear();state=await api('/api/state');lastLibrary='';renderState();syncConversationFilters();await loadConversations();});
 function openExcerpt(){
  if(hasEdits()){error('Save transcript corrections before selecting an excerpt.');return;}
@@ -6165,8 +6179,8 @@ function renderTaskProgress(box,progress,item,{alive,dirty,editing,setWorkflow,o
    const mid=event.meeting_id||event.locator?.meeting_id;if(mid){const open=btn('quiet small-action','Open meeting evidence');open.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('task-panel').close();await openMeeting(mid);if(event.timestamp)showSeconds(stampSeconds(event.timestamp));else if(event.locator?.start!=null)showSeconds(event.locator.start);});row.append(open);if(event.timestamp||event.locator?.start!=null)row.append(listenButton(mid,event.locator?.start??stampSeconds(event.timestamp),{label:'Play evidence',until:event.locator?.end??null}));}
    if(event.source_id){const source=itemsData.graph?.sources?.find(s=>s.id===event.source_id);if(source){const open=actionBtn('quiet small-action','Open saved source',()=>openSource(source));row.append(open);}}
    if(event.url){const open=el('a','','Open in GitHub ');open.append(icon('external'));open.href=event.url;open.target='_blank';open.rel='noopener noreferrer';row.append(open);}list.append(row);}
-  more.hidden=limit>=events.length;};
- const more=btn('quiet','Show more timeline events');more.onclick=()=>{limit+=60;draw();};draw();box.append(list,more);
+  more.hidden=limit>=events.length;if(!more.hidden)loadOnScroll(more,()=>{limit+=60;draw();});};
+ const more=el('p','hint scroll-sentinel','Loading more timeline events…');box.append(list,more);draw();
  if(progress.revision!==item.revision)box.prepend(el('p','notice','The task changed since this editor opened. Reopen it before saving; your current text has been kept.'));
 }
 // The changes that bring a saved task back to how it was before an Edit task save. A progress update is history

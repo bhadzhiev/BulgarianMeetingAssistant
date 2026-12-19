@@ -139,7 +139,8 @@ task history records it. A restored backup keeps the milestones and their IDs.
 **Conversations** is the full browser. Its **Recent meetings** card shows the five newest
 meetings; its **Project** list limits them to one project. Search saved transcript text or titles and
 filter by project, series, participant and inclusive Europe/Sofia dates. Results
-are paginated, 50 per page. Meeting speaker names come from the current saved
+load while you scroll, 50 at a time; search and filters cover every conversation. A return to Library keeps the
+loaded rows, the scroll position, the selection and the filters. Meeting speaker names come from the current saved
 transcript (draft captions are used only when no final transcript exists).
 
 Select up to 200 meetings and move them to a project together. Scope revisions

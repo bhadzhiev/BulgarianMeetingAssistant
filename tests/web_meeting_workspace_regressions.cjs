@@ -48,7 +48,7 @@ assert.match(app,/else if\(meetingTab==='summary'\)renderSummary\(busy\);/);
 assert.match(app,/for\(const tab of \['review','daily','summary','transcript','outcomes','notes','team','analytics'\]\) \$\('tab-'\+tab\)\.onclick=\(\)=>switchTab\(tab\);/,'the Summary tab answers a click');
 assert.match(html,/<button id="tab-daily"[^>]*>After the daily<\/button><button id="tab-summary" role="tab" aria-selected="false">Summary<\/button><button id="tab-notes"[^>]*>Notes<\/button><button id="tab-team"[^>]*>Team analysis<\/button><button id="tab-transcript"[^>]*>Transcript<\/button><button id="tab-outcomes"[^>]*>Tasks &amp; decisions<\/button><button id="tab-analytics"[^>]*>Analytics<\/button>/);
 assert.match(html,/<div id="summary-panel" class="card summary-panel" role="tabpanel" hidden><div id="summary" class="meeting-summary"><\/div><\/div>/);
-assert.match(html,/<div class="detail-strip"><details id="processing-details"[\s\S]*?<div id="playback" class="card playback-card">[\s\S]*?<\/audio><p id="audio-unavailable"[^>]*>[^<]*<\/p><\/div><\/div>/);
+assert.match(html,/<div class="detail-strip"><button id="cancel-processing"[\s\S]*?<div id="playback" class="card playback-card">[\s\S]*?<\/audio><p id="audio-unavailable"[^>]*>[^<]*<\/p><\/div><\/div>/);
 assert.doesNotMatch(slice('function renderSummary(','function renderNotes('),/api\(/,'no request and no AI');
 assert.match(css,/#transcript \.dialogue-heading \.dialogue-time\{order:-1;flex:none;width:96px;/);
 assert.match(css,/@media\(min-width:1100px\)\{\.meeting-summary\{grid-template-columns:minmax\(0,7fr\) minmax\(0,5fr\)\}/);

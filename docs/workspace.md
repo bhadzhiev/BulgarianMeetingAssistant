@@ -8,8 +8,8 @@ meetings, tasks, decisions, questions and linked source evidence together.
 
 **Projects** opens on the project cards (2026-12-17). The projects that need attention come first, with the reason,
 the next milestone and the owner. Choose a stage above the cards, or search by name or other name in every stage. A
-project opens with **Now**, its milestones, risks and open work. **Project settings** at the end has the setup, the
-owner and dates, the repositories and the archive. A project without work opens its settings by itself.
+project opens with **Now**, its milestones, risks and open work. **⋯ → Project settings** has the setup, the owner and
+dates, the repositories and the archive (`section=settings`). A project without work shows a note that leads there.
 
 Each project has a **Stage**: Planning, Active, On hold, Completed or Cancelled. The stage is your
 choice. It is separate from the health, which Atlanta calculates, and from the archive, which only hides
@@ -447,8 +447,8 @@ opens its own view. **Library** starts with Search and closed Filters, with chip
 active filters and an explicit Apply action. Empty Library and My Work views show the
 next useful action instead of unused controls.
 
-Projects use **Overview, Work, Meetings, Timeline**. Sources and Conversations are in
-**More**; Work includes its kind filter. The **Recent meetings** project filter in Library is
+Projects use **Overview, Work, Meetings, Conversations, Timeline**. Project settings and Sources are in
+**⋯**; Work includes its kind filter. The project selector stays in the page header, after the title, on every tab. The **Recent meetings** project filter in Library is
 separate from the project workspace, and full search is **Search & ask** in the sidebar. Below 1000 px navigation becomes an icon rail; phones use a compact top bar.
 
 Meeting detail has one next primary action. Transcript editing is in its header; Save

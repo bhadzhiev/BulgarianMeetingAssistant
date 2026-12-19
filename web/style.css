@@ -1832,6 +1832,14 @@ h1,h2,h3,h4,dialog h2,dialog h3,.entity-title,.task-title,.tracked-text,.next-me
 .detail-facts>:not([hidden])+:not([hidden])::before{content:'·';align-self:center;margin-right:10px;line-height:1;color:var(--text-muted)}
 .calendar-ok-chip{color:var(--ok);font-weight:var(--weight-medium);text-decoration:none}
 a.calendar-ok-chip:hover{text-decoration:underline}
+/* Projects (2026-12-19): the project selector keeps one place in the page header, right after the title, on every tab.
+   Project settings are a section of the ⋯ menu, so they need no rule line above them. */
+main:has(#projects:not([hidden])) .page-header>.heading h1{flex:0 1 auto}
+.page-header>.heading>#workspace-project{flex:0 1 280px;min-width:160px;width:auto;margin:0 auto 0 0}
+section.project-settings{margin-top:0;border-top:0;padding-top:0}
+.project-settings-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-bottom:12px}
+.project-settings-head h2{margin:0}
+.project-setup-note{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

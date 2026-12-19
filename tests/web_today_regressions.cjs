@@ -3,13 +3,13 @@ const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.h
 const T=require('../web/task-model.js');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 // Today is the first entry of the navigation and the start page; New meeting keeps its own address.
-assert.match(html,/<nav class="primary-navigation" aria-label="Primary navigation">\n  <a href="\/\?view=today" id="open-today" class="tasks-link sidebar-link" tabindex="0">/);
+assert.match(html,/<nav class="primary-navigation" aria-label="Primary navigation">\n  <p class="nav-group">Personal<\/p>\n  <a href="\/\?view=today" id="open-today" class="tasks-link sidebar-link" tabindex="0">/);
 assert.match(html,/<section id="today" hidden>\n    <div class="heading"><h1>Today<\/h1>/);
 assert.match(app,/else if\(target==='today'\)await perform\(openToday\);/);
 assert.match(app,/else if\(target==='new'\)\{if\(view!=='setup'&&view!=='recording'\)await \$\('new-meeting'\)\.onclick\(\);else syncPageHeader\(view\);\}/);
 assert.match(app,/else if\(view!=='recording'\)await perform\(openToday\);/);
 assert.match(app,/ else if\(view==='today'\)q\.set\('view','today'\);\n \/\/ New meeting has its own address, because the start page is Today \(2026-12-14\)\.\n else if\(view==='setup'\)q\.set\('view','new'\);/);
-assert.match(app,/\['open-today',which==='today'\],\['open-tasks',which==='tasks'\]/);
+assert.match(app,/\['open-today',which==='today'\],\['open-tasks',which==='tasks'&&!SOURCE_TABS\.includes\(workTab\)\]/);
 assert.match(app,/\$\('open-today'\)\.onclick=\(\)=>perform\(openToday\);/);
 console.log('Today route PASS: first nav entry, start page, New meeting keeps its address.');
 // It reads the saved list and Needs me only: no AI request and no data of its own.

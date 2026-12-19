@@ -1784,6 +1784,11 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .increment-thread .increment-waiting{display:flex;align-items:center;gap:8px;width:fit-content;margin:8px 0 0;padding:6px 12px;border-radius:8px;background:var(--warn-soft);color:var(--warn-ink);font-size:13px}
 .increment-thread .increment-waiting::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--warn)}
 
+/* Source list tags (2026-12-19, Stitch): a tag is a small mono label. Needs reply asks the person to act, so it takes the soft
+   accent; red stays for errors. Waiting keeps amber. */
+.row-tag{font:500 10px/1.6 var(--mono);letter-spacing:.06em;text-transform:uppercase;border-radius:999px}
+.row-tag.needs_reply{background:var(--accent-soft);color:var(--green)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

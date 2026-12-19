@@ -1612,6 +1612,16 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 #team-attention-panel .daily-panel>.daily-row>span{font-weight:600;color:var(--text-strong)}
 #team-attention-panel .daily-panel>.daily-row>.action-group{margin:0}
 
+/* Notes at a glance (2026-12-19, Stitch): one soft card; each label is a mono column head, and a hairline parts the rows.
+   The first row (the outcome) reads stronger, because the reader comes for it. */
+.notes-glance>dl{gap:0 18px;margin:10px 0 0;padding:4px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.notes-glance>dl>:is(dt,dd){padding:10px 0}
+.notes-glance>dl>dt{padding-top:13px;font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.notes-glance>dl>dt:not(:first-of-type),.notes-glance>dl>dt:not(:first-of-type)+dd{border-top:1px solid var(--line-soft)}
+.notes-glance>dl>dd:first-of-type .cited-line{font-weight:600;color:var(--text-strong)}
+.notes-glance>dl>dd>.cited-line:last-child{margin-bottom:0}
+.notes-glance>dl>dd>.hint{margin:2px 0 0}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

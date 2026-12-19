@@ -20,7 +20,7 @@ assert.match(app,/\$\('tasks'\)\.classList\.toggle\('source-mode',!!source\);\$\
 assert.match(app,/link\.classList\.toggle\('current',link\.dataset\.source===source\)/);
 assert.match(app,/\$\('open-tasks'\)\.classList\.toggle\('current',view==='tasks'&&!source\)/);
 assert.match(html,/<h1 id="tasks-title">My Work<\/h1>/);
-assert.match(css,/#tasks\.source-mode \.work-tabs-row,#tasks\.source-mode #source-tabs\{display:none\}/);
+assert.match(css,/#tasks\.source-mode \.work-tabs-row\{display:none\}/);
 // ⌘K lists the destinations in sidebar order, sources included.
 assert.match(app,/go\('Search & ask','open-find'\),go\('Gmail','open-gmail'\),go\('Google Chat','open-chat'\),go\('GitHub','open-github'\),go\('AgentMail','open-agentmail'\),/);
 // Group labels are quiet sentence case; the folded rail and a narrow window show thin separators instead.

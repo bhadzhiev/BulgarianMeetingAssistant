@@ -6,7 +6,8 @@ const root = path.resolve(__dirname, '..');
 const app = fs.readFileSync(path.join(root, 'web/app.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
 
-assert.match(html, /data-work-tab="agentmail"/);
+// AgentMail opens from the Sources group of the sidebar (2026-12-19).
+assert.match(html, /id="open-agentmail" class="tasks-link sidebar-link source-link" data-source="agentmail"/);
 assert.match(html, /id="agentmail-key" type="password"/);
 assert.match(app, /field\.value='';\s*await api\('\/api\/agentmail\/connect'/);
 assert.match(app, /provider:'agentmail',inbox,id,revision:row\.revision/);

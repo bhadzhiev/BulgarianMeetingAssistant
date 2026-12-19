@@ -1834,20 +1834,27 @@ function showSettingsTab(name) {
 }
 // Links open in the default browser (the click handler above); only https links are made, after all HTML is escaped (2026-11-21).
 function inlineMarkdown(text) {
- const links=[],keep=(href,label)=>'\u0000'+(links.push('<a href="'+href+'" target="_blank" rel="noopener noreferrer" tabindex="0">'+label+'</a>')-1)+'\u0000';
+ // A label keeps its code marks (a GitHub user name is often `@name` inside a link), already escaped with the rest.
+ const links=[],keep=(href,label)=>'\u0000'+(links.push('<a href="'+href+'" target="_blank" rel="noopener noreferrer" tabindex="0">'+label.replace(/`([^`]+)`/g,'<code>$1</code>')+'</a>')-1)+'\u0000';
  return text.replace(/\u0000/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
+  // A Markdown image loads nothing here: it becomes a link with its text (2026-12-20).
+  .replace(/\[!\[([^\]\n]*)\]\(https:\/\/[^\s)]+\)\]\((https:\/\/[^\s)]+)\)/g,(m,alt,href)=>'['+(alt||'image').replace(/[\[\]]/g,'')+']('+href+')')
+  .replace(/!\[([^\]\n]*)\]\((https:\/\/[^\s)]+)\)/g,(m,alt,href)=>'['+('Image: '+(alt||'image')).replace(/[\[\]]/g,'')+']('+href+')')
   .replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<]+?)(?=[.,;:!?)\]]*(?:\s|$|&quot;|&gt;|&lt;))/g,(m,label,href,bare)=>keep(href||bare,label||bare))
   .replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>')
   // _Italic_ as the review texts write it (2026-12-19), only at word edges, so snake_case names such as SAP_SECRET_ARN stay text.
   .replace(/(^|[\s(])_([^_\s](?:[^_]*[^_\s])?)_(?=$|[\s.,;:!?)])/g,'$1<em>$2</em>')
   .replace(/\u0000(\d+)\u0000/g,(m,i)=>links[i]);
 }
-function renderMarkdown(source) {
+function renderMarkdown(source,raw=[]) {
  const lines=source.replace(/\r\n?/g,'\n').split('\n'), out=[]; let i=0;
+ // A line of only placeholders is a block that htmlToMarkdown made (details, summary): it stands as it is, not in a paragraph.
+ const rawLine=/^\s*(?:\u0001\d+\u0001\s*)+$/;
  const cells=line=>line.trim().replace(/^\||\|$/g,'').split('|').map(cell=>inlineMarkdown(cell.trim()));
  while(i<lines.length) {
   const line=lines[i];
   if(!line.trim()) { i++; continue; }
+  if(raw.length&&rawLine.test(line)) { out.push(line.trim()); i++; continue; }
   if(line.startsWith('```')) { const code=[]; i++; while(i<lines.length&&!lines[i].startsWith('```')) code.push(lines[i++]); i++; out.push('<pre><code>'+inlineMarkdown(code.join('\n')).replace(/<\/?(?:code|strong|em|a)(?:\s[^>]*)?>/g,'')+'</code></pre>'); continue; }
   const heading=line.match(/^(#{1,6})\s+(.*)$/);
   if(heading) { const level=heading[1].length; out.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`); i++; continue; }
@@ -1863,7 +1870,7 @@ function renderMarkdown(source) {
   if(!para.length) para.push(inlineMarkdown(lines[i++]));
   out.push('<p>'+para.join('<br>')+'</p>');
  }
- return out.join('');
+ const html=out.join('');return raw.length?html.replace(/\u0001(\d+)\u0001/g,(m,n)=>raw[Number(n)]??''):html;
 }
 // Rendered markdown for texts authored in markdown (GitHub, drafts, AI output). renderMarkdown escapes all HTML first.
 function markdownBlock(source){const box=el('div','markdown compact');box.innerHTML=renderMarkdown(source||'');return box;}
@@ -1878,7 +1885,51 @@ function tidySourceLinks(text){
   .replace(/<(https:\/\/[^\s<>]+)>/g,(m,url)=>short(url,false))
   .replace(/(^|[^\(\[\w`])(https:\/\/[^\s<>()\[\]`]{60,}?)(?=[.,;:!?]*(?:\s|$))/gm,(m,lead,url)=>lead+short(url,true));
 }
-function sourceText(text){const box=markdownBlock(tidySourceLinks(text));box.classList.add('source-text');return box;}
+// HTML inside source text (2026-12-20): GitHub bodies mix Markdown with HTML, and some are HTML only (release notes, bot
+// comments). The tags become the Markdown that renderMarkdown draws, and details and summary become real folds. Nothing of
+// the HTML is kept as written: every element is made new, without attributes, and a link keeps only an https address.
+// Code spans and code blocks stay literal, and an unknown tag keeps only its text.
+const HTML_ENTITIES={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ','#39':"'",'#x27':"'",'#x2F':'/','#47':'/'};
+function htmlToMarkdown(text,raw){
+ const place=html=>'\u0001'+(raw.push(html)-1)+'\u0001',block=html=>'\n\n'+place(html)+'\n\n';
+ const decode=value=>value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(m,name)=>HTML_ENTITIES[name]??(name[0]==='#'?String.fromCodePoint(name[1]==='x'||name[1]==='X'?parseInt(name.slice(2),16):Number(name.slice(1))):m));
+ const attr=(attrs,name)=>{const m=attrs.match(new RegExp('\\b'+name+'\\s*=\\s*("([^"]*)"|\'([^\']*)\'|([^\\s>]+))','i'));return m?decode(m[2]??m[3]??m[4]??''):'';};
+ let pre=0;const link=[];
+ const parts=String(text||'').replace(/\u0001/g,'').split(/^(```.*)$/m);let fenced=false;
+ return parts.map(part=>{
+  if(/^```/.test(part)){fenced=!fenced;return part;}
+  if(fenced)return part;
+  if(!/<\/?[a-z][\w-]*[^<>]*>|<!--/i.test(part))return part;
+  const converted=part.replace(/(`[^`\n]+`)|<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][\w-]*)((?:\s[^<>]*)?)\/?>/gi,(m,code,close,tagName,attrs)=>{
+   if(code)return code;if(!tagName)return '';const tag=tagName.toLowerCase();
+   if(pre&&tag!=='pre')return '';
+   switch(tag){
+    case 'br':return '\n';
+    case 'p':case 'div':case 'section':case 'article':case 'ul':case 'ol':case 'table':case 'thead':case 'tbody':return '\n\n';
+    case 'h1':case 'h2':case 'h3':case 'h4':case 'h5':case 'h6':return close?'\n\n':'\n\n'+'#'.repeat(Number(tag[1]))+' ';
+    case 'li':return close?'':'\n- ';
+    case 'tr':return close?'':'\n';
+    case 'td':case 'th':return close?' ':'| ';
+    case 'strong':case 'b':return '**';
+    case 'em':case 'i':return '*';
+    case 'code':return '`';
+    case 'pre':pre=close?0:1;return close?'\n```\n':'\n```\n';
+    case 'blockquote':return block(close?'</blockquote>':'<blockquote>');
+    case 'hr':return '\n\n---\n\n';
+    case 'details':return block(close?'</details>':'<details class="source-fold">');
+    case 'summary':return close?'\u0002':'\u0003';
+    case 'a':{if(close){const href=link.pop();return href?']('+href+')':'';}const href=attr(attrs,'href');const ok=/^https:\/\/[^\s<>()]+$/.test(href);link.push(ok?href:'');return ok?'[':'';}
+    case 'img':{const src=attr(attrs,'src'),alt=attr(attrs,'alt')||'image';return /^https:\/\/[^\s<>()]+$/.test(src)?'[Image: '+alt.replace(/[\[\]]/g,'')+']('+src+')':'Image: '+alt;}
+    default:return '';
+   }
+  });
+  // A summary is one line of its own: its words are drawn as inline Markdown inside a real summary element.
+  return decode(converted).replace(/\u0003([\s\S]*?)(?:\u0002|$)/g,(m,words)=>block('<summary>'+inlineMarkdown(words.replace(/\s+/g,' ').trim()||'Details')+'</summary>'))
+   .replace(/[\u0002\u0003]/g,'').replace(/(^|\n)- *\n+(?=\S)/g,'$1- ').replace(/\n[ \t]+(?=\n)/g,'\n').replace(/(?<=(?:^|\n)- [^\n]*)\n{2,}(?=- )/g,'\n').replace(/\n{3,}/g,'\n\n');
+ }).join('');
+}
+// A Markdown comment line such as "[//]: # (note)" is for the author, not for the reader.
+function sourceText(text){const raw=[],box=el('div','markdown compact source-text');box.innerHTML=renderMarkdown(htmlToMarkdown(tidySourceLinks(String(text||'').replace(/^[ \t]*\[\/\/\]:\s*#.*$/gm,'')),raw),raw);return box;}
 // The result of a meeting in the format of its type. Built from saved notes; nothing is saved as a file.
 let viewerUrl=null;
 async function openTypeExport(id) {

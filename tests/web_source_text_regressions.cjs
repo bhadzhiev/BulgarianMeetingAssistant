@@ -21,7 +21,7 @@ assert.match(md('```\nhttps://example.com\n```'),/<pre><code>https:\/\/example\.
 const html=md('## Report\n\nHello **team**,\nsee [the plan](https://example.com).\n\n- First\n- Second\n\n> Old message\n>\n> line two');
 assert.match(html,/<h2>Report<\/h2>/);assert.match(html,/<strong>team<\/strong>,<br>see <a /);assert.match(html,/<ul><li>First<\/li><li>Second<\/li><\/ul>/);assert.match(html,/<blockquote>Old message<br><br>line two<\/blockquote>/);
 // Gmail, Chat and GitHub use one view.
-assert.match(app,/function sourceText\(text\)\{const box=markdownBlock\(tidySourceLinks\(text\)\);box\.classList\.add\('source-text'\);return box;\}/);
+assert.match(app,/function sourceText\(text\)\{const raw=\[\],box=el\('div','markdown compact source-text'\);box\.innerHTML=renderMarkdown\(htmlToMarkdown\(tidySourceLinks\(/);
 assert.match(app,/card\.append\(top,message\.body\?sourceText\(message\.body\):el\('p','message-text'/,'Gmail');
 assert.match(app,/const text=m\.available&&m\.body\?sourceText\(m\.body\):el\('p','message-text'/,'Chat');
 assert.match(app,/body\.append\(r\.available&&r\.body\?sourceText\(r\.body\):el\('p','message-text'/,'GitHub');

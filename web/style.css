@@ -1940,6 +1940,11 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .question-email-dialog .dialog-body{display:grid;gap:10px}
 .question-email-dialog label{display:grid;gap:4px}
 .question-email-dialog a.button{display:inline-flex;align-items:center;text-decoration:none}
+/* HTML in source text (2026-12-20): a details block of GitHub is a real fold, closed until the person opens it. */
+.source-text details.source-fold{margin:6px 0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.source-text details.source-fold>summary{cursor:pointer;font-weight:var(--weight-medium);color:var(--text-strong)}
+.source-text details.source-fold[open]>summary{margin-bottom:6px}
+.source-text blockquote{margin:6px 0;padding:2px 0 2px 12px;border-left:2px solid var(--line-strong);color:var(--text-secondary)}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

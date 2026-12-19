@@ -13,5 +13,5 @@ assert.equal(t('short https://example.com/x stays'),'short https://example.com/x
 const code='in code `https://example.com/'+'b'.repeat(70)+'` end';assert.equal(t(code),code,'an address in code stays code');
 assert.equal(t('http://plain.example/'+'c'.repeat(70)),'http://plain.example/'+'c'.repeat(70),'plain http stays text, as the renderer does');
 // The mail reader and the other source texts use it before the Markdown renderer, which escapes all HTML first.
-assert.match(app,/function sourceText\(text\)\{const box=markdownBlock\(tidySourceLinks\(text\)\);box\.classList\.add\('source-text'\);return box;\}/);
+assert.match(app,/function sourceText\(text\)\{const raw=\[\],box=el\('div','markdown compact source-text'\);box\.innerHTML=renderMarkdown\(htmlToMarkdown\(tidySourceLinks\(/);
 console.log('Source links regression PASS: tracking links read as their site, Markdown links and code kept.');

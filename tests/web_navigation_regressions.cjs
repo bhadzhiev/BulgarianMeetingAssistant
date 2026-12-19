@@ -8,8 +8,7 @@ assert.match(del,/if\(state\.active\)\{selected=state\.active\.id;show\('recordi
 // A link to a deleted meeting opens the Library with a reason; other errors still surface.
 const route=slice('async function applyRoute(){',"else if(target==='work')");
 assert.match(route,/catch\(e\)\{if\(e\.status!==404\)throw e;await openConversations\(\);error\('This meeting is no longer on this Mac/);
-// Layout: one line for the library link, room for a three-answer question.
-assert.match(app,/btn\('quiet library-all','All meetings →'\)/);
-assert.match(css,/\.library-all\{[^}]*white-space:nowrap/);
+// Recent meetings are in Library (2026-12-19), so the list needs no link to all meetings. Room for a three-answer question.
+assert(!app.includes('library-all')&&!css.includes('.library-all'));
 assert.match(css,/#ask-dialog:has\(#ask-extra:not\(\[hidden\]\)\)\{width:min\(620px,94vw\)\}/);
 console.log('Navigation PASS: Library after delete, deleted links explained, one-line library link, wide three-answer question.');

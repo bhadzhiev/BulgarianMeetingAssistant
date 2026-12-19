@@ -136,8 +136,8 @@ task history records it. A restored backup keeps the milestones and their IDs.
 
 ### Conversations library
 
-**Conversations** is the full browser; the sidebar keeps five recent matching
-meetings and a link to the library. Search saved transcript text or titles and
+**Conversations** is the full browser. Its **Recent meetings** card shows the five newest
+meetings; its **Project** list limits them to one project. Search saved transcript text or titles and
 filter by project, series, participant and inclusive Europe/Sofia dates. Results
 are paginated, 50 per page. Meeting speaker names come from the current saved
 transcript (draft captions are used only when no final transcript exists).
@@ -448,9 +448,8 @@ active filters and an explicit Apply action. Empty Library and My Work views sho
 next useful action instead of unused controls.
 
 Projects use **Overview, Work, Meetings, Timeline**. Sources and Conversations are in
-**More**; Work includes its kind filter. The sidebar project selector is explicitly
-**Filter recent meetings**, separate from the project workspace, and full search is **Search & ask**
-in the sidebar (also a Library tab). Below 1000 px navigation becomes an icon rail; phones use a compact top bar.
+**More**; Work includes its kind filter. The **Recent meetings** project filter in Library is
+separate from the project workspace, and full search is **Search & ask** in the sidebar. Below 1000 px navigation becomes an icon rail; phones use a compact top bar.
 
 Meeting detail has one next primary action. Transcript editing is in its header; Save
 appears during editing, and cancel protects unsaved corrections. Select transcript text

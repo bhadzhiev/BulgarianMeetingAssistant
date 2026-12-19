@@ -1,9 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const css=fs.readFileSync('web/style.css','utf8'),app=fs.readFileSync('web/app.js','utf8');
-// Sidebar, no recent meetings (2026-12-19): the note shows; before, the empty list had no height and hid it.
+// Recent meetings without a meeting (2026-12-19, in Library since the same day): the note shows in a dashed box across the row.
 assert.match(app,/\$\('library'\)\.classList\.toggle\('empty',!rows\.length\);if\(!rows\.length\) \$\('library'\)\.append\(el\('p','empty-library',query\|\|filter\?'No matching meetings\.':'No recent meetings\.'\)\);/);
-assert.match(css,/\.sidebar #library\.empty\{flex:0;margin-top:0\}/,'the older rule that collapsed the list');
-const fix=css.indexOf('.sidebar #library.empty{flex:none}');assert(fix>css.indexOf('.sidebar #library.empty{flex:0;'),'the fix comes later, so it wins');
-assert.match(css,/\.sidebar #library \.empty-library\{margin:4px 0 0;border:1px dashed var\(--side-line\);border-radius:8px\}/);
-assert(fix<css.indexOf('/* One button scale'),'the button scale stays the last word');
-console.log('Sidebar empty regression PASS: the note has room and a dashed box.');
+const rule=css.indexOf('.recent-meetings .empty-library{grid-column:1/-1;margin:0;padding:8px 10px;border:1px dashed var(--line);border-radius:8px}');
+assert.notEqual(rule,-1);assert(rule<css.indexOf('/* One button scale'),'the button scale stays the last word');
+assert(!css.includes('.sidebar #library'),'the sidebar has no recent list');
+console.log('Recent empty regression PASS: the note has room and a dashed box.');

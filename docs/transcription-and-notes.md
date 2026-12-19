@@ -533,7 +533,7 @@ The app shows reminders only to you, in the app. It sends nothing to task owners
 ### Mark a meeting as done
 
 In the Library, open the **...** menu of a meeting and click **Mark as done**. The card then shows a
-**Done** badge, and the sidebar list shows "· Done". Click **Mark as not done** to remove the mark.
+**Done** badge, and the Recent meetings card shows "· Done". Click **Mark as not done** to remove the mark.
 Only you set this status. Processing, new notes and team analysis never change it.
 
 To find meetings by this mark, open **Filters** in the Library and choose **Status**: **Not done** or
@@ -545,7 +545,7 @@ Group meetings into **projects** (for example "DevOps" or "Client X") and recurr
 **series** inside a project (for example "Weekly sync"), or into a **team series** without a project when its
 people work in several projects. On a saved meeting, click **＋ Add to a project**
 under the title; choose an existing project and series or type a new name. A new recording can start in
-a project and series from the **A new meeting** form. The sidebar filter shows the meetings of one project.
+a project and series from the **A new meeting** form. The **Project** filter of Recent meetings in Library shows the meetings of one project.
 Manage names in **Settings → Projects**; deleting a project or series never deletes meetings. The tasks, saved conversations
 and daily topics of a deleted project stay without it, its milestones are deleted, and the task history keeps the change.
 

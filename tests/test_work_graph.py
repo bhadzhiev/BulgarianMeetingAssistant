@@ -318,5 +318,9 @@ class GraphHTTPTests(unittest.TestCase):
         status, raw, _ = self.request('/api/work/question_meta', asked)
         self.assertEqual((status, json.loads(raw)['status']), (200, 'asked'))
         self.assertEqual(self.request('/api/work/question_meta', asked)[0], 409)
+        # Possible answers are read on request, with the same session check (2026-12-19, questions PR 6).
+        self.assertEqual(self.request('/api/questions/possible-answers', dict(id=second['id']), headers={})[0], 403)
+        status, raw, _ = self.request('/api/questions/possible-answers', dict(id=second['id']))
+        self.assertEqual((status, json.loads(raw)), (200, dict(candidates=[])))
         _, raw, _ = self.request('/api/items')
         self.assertEqual(len(json.loads(raw)['graph']['proposals']), 1)

@@ -3101,6 +3101,16 @@ async function openQuestionPanel(id){
   const remove=btn('quiet small-action','Remove',()=>{sources.splice(index,1);drawSources();dirty();});remove.type='button';remove.setAttribute('aria-label','Remove source '+answerSourceLabel(source));row.append(name,remove);return row;}));if(!sources.length)sourceList.append(el('p','hint','No source. An answer may stand without one.'));};
  const addRow=el('div','answer-source-add');addRow.append(kind,meetingPick,moment,url,addSource);
  const attribution=el('div','answer-attribution');const byLabel=el('label','','Answered by');byLabel.append(by,people);attribution.append(byLabel,el('span','task-section-title','Sources'),sourceList,addRow);
+ // Possible answers (2026-12-19, questions PR 6): found by code on request, each with its evidence. Use as answer fills the
+ // field and the source; only Save answers the question. Skip is kept on Save, and a skipped one never returns.
+ const possible=el('section','note-section possible-answers'),pendingDismiss=[];possible.hidden=true;
+ const drawPossible=rows=>{const shown=rows.filter(row=>!pendingDismiss.includes(row.id));possible.replaceChildren();possible.hidden=!shown.length;if(!shown.length)return;
+  possible.append(el('h3','','Possible answers · '+shown.length),el('p','hint','Found by words in later meetings, decisions and saved sources. None of them answers the question until you save it.'));
+  for(const row of shown){const line=el('div','possible-answer'),where=row.kind==='meeting'?'Meeting · '+withDate(row.meeting_title,row.meeting_date)+(row.timestamp?' · '+row.timestamp:''):row.kind==='decision'?'Decision'+(row.date?' · '+date(row.date):''):'Saved source quote · '+(row.provider||'source');
+   const use=btn('secondary small-action','Use as answer',()=>{answer.value=(answer.value.trim()?answer.value.trim()+'\n\n':'')+row.text;if(row.kind==='meeting'){const source={kind:'meeting',meeting_id:row.meeting_id,...(row.timestamp?{timestamp:row.timestamp}:{})};if(!sources.some(s=>JSON.stringify(s)===JSON.stringify(source)))sources.push(source);drawSources();}mode(false);dirty();answer.focus();});use.type='button';
+   const drop=btn('quiet small-action','Skip',()=>{pendingDismiss.push(row.id);drawPossible(rows);dirty();});drop.type='button';
+   const actions=el('div','action-group');actions.append(use,drop);line.append(el('p','',row.text),el('small','hint',where),actions);possible.append(line);}};
+ api('/api/questions/possible-answers',draft?{text:q.text,source:q.origin}:{id:q.id}).then(result=>{if(sequence===taskPanelSequence&&dialog.open)drawPossible(result.candidates||[]);}).catch(()=>{});
  const versions=q.answers||[],history_=el('details','item-history answer-versions');if(versions.length){history_.append(el('summary','','Answer versions · '+versions.length));
   for(const version of [...versions].reverse()){const row=el('div','answer-version');row.append(el('small','hint',[version.at?dateTime(version.at):'Earlier answer',version.answered_by&&'Answered by '+answerPersonName(version.answered_by),version.recorded_by&&'Recorded by '+answerPersonName(version.recorded_by),(version.sources||[]).length&&AtlantaUX.count(version.sources.length,'source')].filter(Boolean).join(' · ')),markdownBlock(version.answer));history_.append(row);}}
 
@@ -3119,7 +3129,7 @@ async function openQuestionPanel(id){
  const reasonLabel=el('label','question-reason','Why it is not needed');reasonLabel.append(reason);const showReason=()=>{reasonLabel.hidden=answered||stateSelect.value!=='not_needed';};showReason();
  const original=JSON.stringify([q.answer||'',by.value.trim(),q.answer_sources||[],!!q.answer_partial]),metaOriginal=JSON.stringify([stateSelect.value,askedTo.value.trim(),raisedBy.value.trim(),due.value,reason.value.trim()]);
  const metaNow=()=>JSON.stringify([stateSelect.value,askedTo.value.trim(),raisedBy.value.trim(),due.value,reason.value.trim()]);
- let editing=false;const dirty=()=>{editing=text.value!==q.text||JSON.stringify([answer.value.trim(),by.value.trim(),sources,partial.checked])!==original||metaNow()!==metaOriginal||blockAdds.length>0||blockRemoves.size>0;editorDirty.set('question-panel',editing);};
+ let editing=false;const dirty=()=>{editing=text.value!==q.text||JSON.stringify([answer.value.trim(),by.value.trim(),sources,partial.checked])!==original||metaNow()!==metaOriginal||blockAdds.length>0||blockRemoves.size>0||pendingDismiss.length>0;editorDirty.set('question-panel',editing);};
  text.oninput=answer.oninput=by.oninput=askedTo.oninput=raisedBy.oninput=due.oninput=reason.oninput=dirty;partial.onchange=dirty;stateSelect.onchange=()=>{showReason();dirty();};drawSources();
  const spawned=(itemsData.graph?.relationships||[]).filter(edge=>edge.kind==='derives_from'&&edge.to_id===q.id).map(edge=>itemsData.items.find(i=>i.id===edge.from_id)).filter(i=>i&&i.kind==='task');
  const decided=(itemsData.graph?.relationships||[]).filter(edge=>edge.kind==='derives_from'&&edge.to_id===q.id).map(edge=>itemsData.items.find(i=>i.id===edge.from_id)).filter(i=>i&&i.kind==='decision');
@@ -3152,6 +3162,7 @@ async function openQuestionPanel(id){
     if(Object.keys(changes).length)current=await api('/api/work/question_meta',{id:current.id,revision:current.revision,changes});}
    if(!draft&&answerChanged&&(written||q.answer))current=await api('/api/work/question',written?{id:current.id,revision:current.revision,...answerBody()}:{id:current.id,revision:current.revision,answer:null});
    // Each link reads the question again: a link changes the blocked item, and the next step needs fresh revisions.
+   if(pendingDismiss.length)current=await api('/api/work/question_meta',{id:current.id,revision:current.revision,changes:{dismiss_answers:[...pendingDismiss]}});
    for(const key of blockRemoves){await api('/api/work/unblock',{id:key,revision:current.revision});current=(await api('/api/items/'+current.id)).item;}
    for(const target of blockAdds){const fresh=(await api('/api/items/'+target.id)).item;await api('/api/work/relate',{from_id:current.id,to_id:target.id,kind:'blocks',from_revision:current.revision,to_revision:fresh.revision});current=(await api('/api/items/'+current.id)).item;}
    editorDirty.clear('question-panel');editing=false;dialog.close();await refreshAfterItemChange();if(view==='detail'&&detail?.id===q.origin?.meeting_id)await reloadMeeting(detail.id);toast(written&&answerChanged?(partial.checked?'Partial answer saved':'Answer saved'):'Question saved');});});
@@ -3161,7 +3172,7 @@ async function openQuestionPanel(id){
  const decide=btn('secondary footer-aside','Make decision…',()=>perform(async()=>{if(editing)throw new Error('Save the question before you make a decision from it.');const wording=await ask('The decision from this question',{ok:'Make decision',value:plainAnswer(q.answer).slice(0,1000),multiline:true});if(!wording?.trim())return;await api('/api/work/make_decision',{id:q.id,revision:q.revision,text:wording.trim()});dialog.close();await refreshAfterItemChange();toast('Decision made');}));decide.type='button';
  footer.append(...(questionOpen(q)&&!draft?[make]:[]),...(q.answer&&!draft?[decide]:[]),close,save);
  if(answered){const reopen=btn('secondary footer-aside','Reopen',()=>perform(async()=>{if(editing)throw new Error('Save or close your edits before you reopen the question.');await api('/api/work/question',{id:q.id,revision:q.revision,answer:null});dialog.close();await refreshAfterItemChange();toast('Question reopened');}));reopen.type='button';footer.prepend(reopen);}
- box.append(taskFormLayout([label('Question',text),answerBox,attribution,...(versions.length?[history_]:[]),context,history],[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment(q),blockBox,tasks],'Question parameters'),footer);
+ box.append(taskFormLayout([label('Question',text),answerBox,possible,attribution,...(versions.length?[history_]:[]),context,history],[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment(q),blockBox,tasks],'Question parameters'),footer);
  taskPanelId='';questionPanelId=q.id;showTaskPanel(dialog);syncRoute(true);if(draft)history.hidden=true;
  if(!answered)answer.focus();
 }

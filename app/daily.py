@@ -156,8 +156,9 @@ def before(service, result, series, meetings, registry):
     )
     groups['decisions'] = [row for row in groups['decisions'] if row['source']]
     known_questions = {row['text'].casefold().strip() for row in groups['decisions']}
+    # A possible answer keeps the question open until the person confirms it (2026-12-19).
     groups['decisions'].extend(row for row in result['questions'] if row['kind'] == 'decide'
-                               and not row['maybe_answered_by'] and row['text'].casefold().strip() not in known_questions)
+                               and row['text'].casefold().strip() not in known_questions)
     latest = max((m for m in meetings if meeting_types.of(m)['id'] == 'daily'),
                  key=lambda m: m.get('started_at') or m['created'], default=None)
     if latest:

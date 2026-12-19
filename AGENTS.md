@@ -148,7 +148,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   the same form, not modal, with the content first and the parameters after it; another card asks before it drops edits.
   The meeting workspace (2026-12-18) opens on a read-only Summary once a meeting has notes (`defaultMeetingTab`, also for
   links without a tab). Tab order (2026-12-19): Transcript, Summary, Notes, Tasks & decisions in every meeting type, then the
-  meeting-specific tabs (Review, After the daily), then Team analysis and Analytics; a hidden tab keeps the order of the others. Decisions, questions and uncreated
+  meeting-specific tabs (Review, After the daily), then Team analysis and Analytics; a hidden tab keeps the order of the others. Thin lines separate three groups (2026-12-19):
+  Content, Follow-up and Analysis; a group without a visible tab has no line. Decisions, questions and uncreated
   meeting-note suggestions keep their own shared patterns. Project Work opens on Open tasks, with
   searchable Completed history. My Work has up to three locally selected Focus tasks.
   Work comes first (2026-12-17): in My Work the filters, Focus and the bulk tools open on request and an active filter is a chip; a

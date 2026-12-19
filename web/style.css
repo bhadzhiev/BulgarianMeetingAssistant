@@ -1817,6 +1817,10 @@ h1,h2,h3,h4,dialog h2,dialog h3,.entity-title,.task-title,.tracked-text,.next-me
 .recent-meetings .meeting-item:hover{background:var(--accent-soft-2)}
 .recent-meetings .meeting-item.current{border-color:var(--line-strong);background:var(--accent-soft-2)}
 .recent-meetings .empty-library{grid-column:1/-1;margin:0;padding:8px 10px;border:1px dashed var(--line);border-radius:8px}
+/* Meeting tab groups (2026-12-19): a thin line between Content, Follow-up and Analysis, in the middle of the tab gap. */
+#detail-tabs button.group-start{position:relative}
+#detail-tabs button.group-start::before{content:'';position:absolute;left:-9px;top:30%;bottom:30%;width:1px;background:var(--line-strong)}
+@media(max-width:900px){#detail-tabs button.group-start::before{left:-8px}}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

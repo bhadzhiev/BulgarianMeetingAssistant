@@ -1824,6 +1824,8 @@ function inlineMarkdown(text) {
  return text.replace(/\u0000/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
   .replace(/\[([^\]\n]+)\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<]+?)(?=[.,;:!?)\]]*(?:\s|$|&quot;|&gt;|&lt;))/g,(m,label,href,bare)=>keep(href||bare,label||bare))
   .replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g,'$1<em>$2</em>')
+  // _Italic_ as the review texts write it (2026-12-19), only at word edges, so snake_case names such as SAP_SECRET_ARN stay text.
+  .replace(/(^|[\s(])_([^_\s](?:[^_]*[^_\s])?)_(?=$|[\s.,;:!?)])/g,'$1<em>$2</em>')
   .replace(/\u0000(\d+)\u0000/g,(m,i)=>links[i]);
 }
 function renderMarkdown(source) {

@@ -1641,6 +1641,13 @@ dl.notes-overview .notes-holds:hover{text-decoration:underline}
 .daily-update-form label.required-label{grid-template-columns:auto 1fr;column-gap:0;align-content:end}
 .daily-update-form label.required-label>:is(input,select){grid-column:1/-1;order:2}
 
+/* Recording profiles (2026-12-19, Stitch): the name in the display face. Maximum privacy in effect is a status of the
+   settings, not a choice (markProfile), so its card takes the status edge in --ok, and its tag stands on a line of its own
+   instead of wrapping into the name. .profile.profile outweighs the older tag rule below (1856). */
+.profile>strong{font-family:var(--display);font-size:14px;color:var(--text-strong)}
+.profile.in-effect{border-color:var(--ok-line);box-shadow:inset 3px 0 0 var(--ok)}
+.profile.profile.in-effect strong::after{display:block;width:fit-content;margin:6px 0 2px;color:var(--ok);background:var(--ok-soft);font-family:var(--mono);font-weight:500}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

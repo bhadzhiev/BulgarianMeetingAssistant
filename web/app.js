@@ -2663,7 +2663,7 @@ $('gmail-cancel').onclick=()=>perform(async()=>{await api('/api/gmail/cancel',{}
 $('gmail-clear').onclick=()=>perform(async()=>{const account=$('gmail-cache-account').value;if(await ask('Clear the local email cache for '+account+'? It can be synced again. Saved work item source quotes and archives remain.',{ok:'Clear cache',danger:true})){await api('/api/gmail/clear',{account});mailThread='';$('gmail-detail').replaceChildren();await loadMail();}});
 function calendarConnected(google=state?.google){return google?.capabilities?.calendar??!!google?.connected;}
 
-let chatSpace='',chatMessage='',chatAccount='',chatTimer=null,chatWasRunning=false,chatSpaces=[],chatSelf='',chatDiscoveredAt=0,chatPicked=[];const chatAutoSynced=new Set();
+let chatSpace='',chatMessage='',chatAccount='',chatTimer=null,chatWasRunning=false,chatSpaces=[],chatSelf='',chatDiscoveredAt=0,chatPicked=[],chatStates={},chatShown='';const chatLastAuto={};
 const CHAT_TYPES={DIRECT_MESSAGE:'Direct',GROUP_CHAT:'Group',SPACE:'Space'};
 // Chat does not name the signed-in person. The name that appears in most conversations is almost certainly you.
 function guessChatSelf(spaces){const seen={};for(const s of spaces)for(const name of s.participants)seen[name]=(seen[name]||0)+1;const [name,count]=Object.entries(seen).sort((a,b)=>b[1]-a[1])[0]||[];return count>=2?name:'';}
@@ -2680,33 +2680,41 @@ async function loadChat(){
  cacheAccounts($('chat-cache-account'),$('chat-clear'),status.cached_accounts.map(a=>[a.label+' · '+a.id.slice(0,8),a.id]),status.job.running);
  // The list refreshes itself when Chat opens and the last refresh is older than 10 minutes (2026-11-23):
  // a group chat started after the first visit used to stay missing until a manual refresh.
- if(status.connected&&!status.job.running&&Date.now()-chatDiscoveredAt>CHAT_LIST_AGE&&(!chatSpaces.length||Date.now()/1000-(discovery.last_sync||0)>CHAT_LIST_AGE/1000)){chatDiscoveredAt=Date.now();return chatAction('discover');}
+ chatStates=status.states;
+ if(status.connected&&!status.job.running&&!chatMacBusy()&&chatRetryDue(discovery)&&Date.now()-chatDiscoveredAt>CHAT_LIST_AGE&&(!chatSpaces.length||Date.now()/1000-(discovery.last_sync||0)>CHAT_LIST_AGE/1000)){chatDiscoveredAt=Date.now();return chatAction('discover');}
  if(chatSpace&&!chatSpaces.some(s=>s.name===chatSpace))chatSpace='';
  const sync=status.states[chatSpace]||{};
  $('chat-sync').disabled=!status.connected||!chatSpace||status.job.running;$('chat-sync').textContent=status.job.running?'Syncing…':'Sync conversation';
  renderChatList();
- // An open conversation reads its new messages when it was never synced or Google shows newer activity than the last
- // sync (2026-12-20); before, a conversation synced once kept its old messages until a manual sync.
- const open=chatSpaces.find(s=>s.name===chatSpace),autoKey=chatSpace+'@'+(open?.active||0);
- if(chatSpace&&(!sync.last_sync||(open?.active||0)>sync.last_sync)&&!status.job.running&&!chatAutoSynced.has(autoKey)){chatAutoSynced.add(autoKey);return chatAction('sync',{space:chatSpace});}
+ // An open conversation reads its new messages when it was never synced, Google shows newer activity, or its last sync
+ // is older than two minutes (2026-12-20). Never while a recording or processing runs, and after a failure only when
+ // its wait has passed; one automatic try per minute at most.
+ const open=chatSpaces.find(s=>s.name===chatSpace),now=Date.now();
+ const due=chatSpace&&(!sync.last_sync||(open?.active||0)>sync.last_sync||now-sync.last_sync*1000>CHAT_OPEN_AGE)&&chatRetryDue(sync)&&now-(chatLastAuto[chatSpace]||0)>CHAT_AUTO_GAP;
+ if(due&&status.connected&&!status.job.running&&!chatMacBusy()){chatLastAuto[chatSpace]=now;return chatAction('sync',{space:chatSpace});}
  if(chatSpace)await renderConversation(sync);else emptyState($('chat-detail'),chatSpaces.length?'Choose a conversation above to read it here.':'');
  if(chatWasRunning&&!status.job.running){lastTasks='';await loadTasks();}
  chatWasRunning=status.job.running;
- if(chatTimer)clearTimeout(chatTimer);chatTimer=null;if(status.job.running&&view==='tasks'&&workTab==='chat'&&!document.hidden)chatTimer=setTimeout(()=>perform(loadChat),1500);
+ // While Chat is visible it checks again each minute; a running sync is followed closely.
+ if(chatTimer)clearTimeout(chatTimer);chatTimer=null;if(status.connected&&view==='tasks'&&workTab==='chat'&&!document.hidden)chatTimer=setTimeout(()=>perform(loadChat),status.job.running?1500:CHAT_TICK);
 }
-const CHAT_LIST_AGE=10*60000,CHAT_QUIET_DAYS=30;
+const CHAT_LIST_AGE=10*60000,CHAT_QUIET_DAYS=30,CHAT_OPEN_AGE=2*60000,CHAT_AUTO_GAP=60000,CHAT_TICK=60000;
+function chatMacBusy(){return !!state?.active||(state?.meetings||[]).some(m=>m.status==='processing');}
+function chatRetryDue(sync){return !sync?.sync_error||Date.now()>=sync.sync_error.retry_after*1000;}
 // A direct message without activity in the last 30 days is hidden (2026-11-23); a search still finds it.
 function chatQuiet(space,now=Date.now()){return space.type==='DIRECT_MESSAGE'&&(!space.last||now-space.last*1000>CHAT_QUIET_DAYS*86400000);}
 function renderChatList(){
  const query=$('chat-search').value.trim().toLocaleLowerCase(),list=$('chat-spaces');const focused=list.contains(document.activeElement);
  const rows=chatSpaces.filter(s=>query?chatLabel(s).toLocaleLowerCase().includes(query):!chatQuiet(s)||s.name===chatSpace);
- list.replaceChildren(...rows.map(s=>{const label=chatLabel(s);return sourceRow(s.name===chatSpace,[avatar(label),el('strong','row-who',label),el('span','row-tag',CHAT_TYPES[s.type]||'Chat'),el('span','row-title',s.count?AtlantaUX.count(s.count,'message'):'Not synced yet'),el('span','row-when',relTime(s.last*1000))],async()=>{chatSpace=s.name;chatMessage='';await loadChat();});}));
+ list.replaceChildren(...rows.map(s=>{const label=chatLabel(s);return sourceRow(s.name===chatSpace,[avatar(label),el('strong','row-who',label),el('span','row-tag',CHAT_TYPES[s.type]||'Chat'),el('span','row-title',s.count?AtlantaUX.count(s.count,'message')+((s.active||0)>(chatStates[s.name]?.last_sync||0)?' · new activity':''):'Not synced yet'),el('span','row-when',relTime(s.last*1000))],async()=>{chatSpace=s.name;chatMessage='';await loadChat();});}));
  if(focused)list.querySelector('.selected')?.focus();
  const quiet=query?0:chatSpaces.filter(s=>chatQuiet(s)&&s.name!==chatSpace).length;
  if(!rows.length&&!quiet)emptyState(list,chatSpaces.length?'No conversation matches this filter.':'No conversations yet. Open the ... menu and choose Refresh conversation list.');
  if(quiet)list.append(el('p','source-empty chat-quiet-note',AtlantaUX.count(quiet,'direct message')+' without activity in the last 30 days hidden. Search to find one.'));
 }
 $('chat-search').oninput=renderChatList;listKeys($('chat-spaces'));
+// Back to Atlanta or to the window: Chat checks at once instead of at the next tick (2026-12-20).
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='tasks'&&workTab==='chat')perform(loadChat);});
 async function renderConversation(sync){
  const key=chatSpace,request=readers.start('chat-conversation'),space=chatSpaces.find(s=>s.name===key),messages=await api('/api/chat/conversation?space='+encodeURIComponent(key));if(!readers.current(request)||chatSpace!==key||view!=='tasks'||workTab!=='chat'||!space)return;const box=$('chat-detail');syncRoute(true);
  const head=el('div','reader-head'),attach=btn('secondary small-action','Attach to project');attach.disabled=!messages.some(m=>m.available&&m.body);attach.onclick=()=>perform(()=>attachExternal('google_chat',key));showReaderProjects('google_chat',key,attach,null);head.append(attach,el('h3','',chatLabel(space)),el('p','hint',[space.participants.join(', '),(sync.last_sync?'synced '+relTime(sync.last_sync*1000):'not synced yet'),sync.limited&&'200-message limit'].filter(Boolean).join(' · ')));
@@ -2732,7 +2740,15 @@ async function renderConversation(sync){
  // A pick survives a refresh while its messages are still there; a link to one message picks only that message.
  const kept=chatPicked[0]===chatMessage?messages.filter(m=>chatPicked.includes(m.name)):[];const picked=kept.length===chatPicked.length&&kept.length?kept:messages.filter(m=>m.name===chatMessage);chatPicked=picked.map(m=>m.name);
  for(const row of body.querySelectorAll('.chat-msg')){const on=chatPicked.includes(row.dataset.name);row.classList.toggle('selected',on);row.setAttribute('aria-pressed',String(on));}
- box.replaceChildren(head,body,actions);renderChatActions(picked);readerFocus(box);
+ // A refresh of the same conversation keeps the reading place and the focus (2026-12-20): at the bottom it follows new
+ // messages, elsewhere it stays. An unchanged conversation is not drawn again.
+ const shown=key+'|'+messages.map(m=>m.name+':'+m.revision).join(',')+'|'+JSON.stringify(sync.sync_error||null)+'|'+(sync.history?.complete?1:0),old=box.querySelector('.chat-body'),same=box.dataset.space===key&&!!old;
+ if(same&&shown===chatShown){renderChatActions(picked);return;}
+ const atBottom=same&&old.scrollHeight-old.scrollTop-old.clientHeight<40,top=same?old.scrollTop:0;
+ if(sync.sync_error)head.append(el('p','notice warning chat-sync-error','Sync failed: '+sync.sync_error.message+' Atlanta tries again at '+new Date(sync.sync_error.retry_after*1000).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})+'.'));
+ box.replaceChildren(head,body,actions);box.dataset.space=key;chatShown=shown;renderChatActions(picked);
+ if(same){body.scrollTop=atBottom?body.scrollHeight:top;return;}
+ readerFocus(box);
  const chosen=body.querySelector('.chat-msg.selected');if(chosen)chosen.scrollIntoView({block:'center'});else body.scrollTop=body.scrollHeight;
 }
 // A click picks the whole burst: consecutive messages of one sender less than 5 minutes apart (2026-11-23), because

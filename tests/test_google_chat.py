@@ -318,6 +318,56 @@ class ChatRecentSyncTests(unittest.TestCase):
         self.assertEqual(len(self.chat.conversation(SPACE)),150)
 
 
+class ChatRefreshStateTests(unittest.TestCase):
+    """Chat PR 2 (2026-12-20): the job names its conversation, a failure waits before the next try, Google's list is
+    reconciled, and an old run starts again."""
+    setUp=ChatSyncTests.setUp
+    run_sync=ChatSyncTests.run_sync
+    def test_a_failure_is_kept_with_a_growing_wait_and_cleared_by_a_success(self):
+        def fail(*args):raise CalendarError('Synthetic Chat outage')
+        self.google.handler=fail
+        status=self.run_sync()
+        self.assertEqual((status['job']['status'],status['job']['kind'],status['job']['space']),('error','messages',SPACE))
+        first=status['states'][SPACE]['sync_error']
+        self.assertEqual((first['message'],first['tries']),('Synthetic Chat outage',1))
+        self.assertAlmostEqual(first['retry_after']-first['at'],60,delta=1)
+        second=self.run_sync()['states'][SPACE]['sync_error']
+        self.assertEqual(second['tries'],2);self.assertAlmostEqual(second['retry_after']-second['at'],120,delta=1)
+        self.google.handler=None
+        status=self.run_sync()
+        self.assertEqual(status['job']['status'],'synced');self.assertNotIn('sync_error',status['states'][SPACE])
+    def test_a_list_failure_is_kept_on_the_list_state(self):
+        def fail(resource,query):raise CalendarError('Synthetic list outage')
+        self.google.handler=fail
+        status=self.run_sync('spaces','')
+        self.assertEqual(status['states']['']['sync_error']['message'],'Synthetic list outage')
+    def test_a_conversation_that_google_no_longer_lists_is_hidden_and_kept(self):
+        listed=[dict(name=SPACE,spaceType='SPACE',displayName='Synthetic space'),dict(name='spaces/left',spaceType='GROUP_CHAT',displayName='Left group')]
+        self.google.handler=lambda resource,query:dict(spaces=list(listed)) if resource=='spaces' else dict(messages=[message(resource+'/m1')])
+        self.run_sync('spaces','');self.run_sync('messages','spaces/left')
+        listed.pop()
+        self.run_sync('spaces','')
+        self.assertEqual([s['name'] for s in self.chat.spaces()],[SPACE])
+        self.assertEqual(len(self.chat.conversation('spaces/left')),1,'the cache and its links stay')
+        listed.append(dict(name='spaces/left',spaceType='GROUP_CHAT',displayName='Left group'))
+        self.run_sync('spaces','')
+        self.assertIn('spaces/left',[s['name'] for s in self.chat.spaces()],'it returns when Google lists it again')
+    def test_a_limited_list_marks_nothing_missing(self):
+        pages={'0':dict(spaces=[dict(name='spaces/a')],nextPageToken='1'),'1':dict(spaces=[dict(name='spaces/b')])}
+        self.google.handler=lambda resource,query:pages[query.get('pageToken','0')]
+        self.run_sync('spaces','')
+        with patch('app.google_chat.MAX_SPACES',1):
+            self.run_sync('spaces','')
+        self.assertEqual(sorted(s['name'] for s in self.chat.spaces()),['spaces/a','spaces/b'])
+    def test_a_run_older_than_a_day_starts_again(self):
+        remote=Remote();self.google.handler=remote;remote.add(5,'Now')
+        old=dict(latest=None,run=dict(mode='recent',since='2026-01-01T00:00:00+00:00',upper='2026-01-02T00:00:00+00:00',page='expired-token',
+                 pending=[],count=0,started=0),history={})
+        self.chat._save(self.google.uid,SPACE,old)
+        self.run_sync()
+        self.assertNotIn('pageToken',remote.queries[0]);self.assertEqual([m['body'] for m in self.chat.conversation(SPACE)],['Now'])
+
+
 class ChatServiceTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)

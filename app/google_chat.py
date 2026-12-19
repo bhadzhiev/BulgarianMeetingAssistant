@@ -20,6 +20,9 @@ MESSAGE = re.compile(r'spaces/[A-Za-z0-9_-]{1,128}/messages/[A-Za-z0-9_-][A-Za-z
 # window kept its old end and missed every newer message, while the list showed newer activity.
 PAGE_SIZE, MAX_MESSAGES = 100, 200
 RECENT_LIMIT, OLDER_BATCH, OVERLAP_DAYS, READER_LIMIT = 500, 200, 2, 1000
+# A failed sync waits before the next automatic try: one minute, then twice as long each time, at most 30 minutes.
+# A run older than a day starts again, because Google page tokens do not last (2026-12-20).
+RETRY_FIRST, RETRY_MAX, RUN_AGE = 60, 1800, 86400
 # One refresh reads the whole conversation list (2026-11-23). One page per run missed new group chats on a later
 # page, because Google does not list spaces by activity.
 MAX_SPACES, RECENT_DAYS, RECENT_FETCH = 500, 30, 40
@@ -121,7 +124,7 @@ class ChatSync:
         """Known conversations with their cached participants and latest activity, newest first."""
         account=self._account()
         with closing(self.connect()) as db:
-            spaces=[json.loads(row[0]) for row in db.execute('SELECT document FROM spaces WHERE account=? ORDER BY name',(account,))]
+            spaces=[space for space in (json.loads(row[0]) for row in db.execute('SELECT document FROM spaces WHERE account=? ORDER BY name',(account,))) if not space.get('missing')]
             stats={row[0]:dict(count=row[1],last=row[2]) for row in db.execute('SELECT space,count(*),max(date) FROM messages WHERE account=? GROUP BY space',(account,))}
             people={}
             for space,sender,count in db.execute("SELECT space,json_extract(summary,'$.sender'),count(*) FROM messages WHERE account=? GROUP BY space,2 ORDER BY 3 DESC",(account,)):
@@ -173,19 +176,25 @@ class ChatSync:
         with self.lock:
             if self.thread and self.thread.is_alive():raise ValueError('A Chat sync is already running')
             if self.priority():raise ValueError('Stop recording/processing before syncing Google Chat')
-            self.cancel.clear();self.job=dict(running=True,status='syncing '+kind,error=None)
+            self.cancel.clear();self.job=dict(running=True,status='syncing '+kind,error=None,kind=kind,space=resource if kind in {'messages','older'} else '')
             self.thread=threading.Thread(target=self._run,args=(account,kind,resource,restart),daemon=True)
             self.thread.start()
         return self.status()
     def _run(self,account,kind,resource,restart):
+        # The state of the conversation (or of the list, key '') keeps its last error and when to try again (2026-12-20).
+        key=resource if kind in {'messages','older'} else '' if kind=='spaces' else None
         try:
             if kind=='spaces':self._discover(account,restart)
             elif kind=='messages':self._messages(account,resource,restart);self._done({})
             elif kind=='older':self._older(account,resource);self._done({})
             else:self._refresh(account,resource)
+            if key is not None:self._mark(account,key,None)
         except InterruptedError as exc:
-            with self.lock:self.job=dict(running=False,status=str(exc),error=None)
+            with self.lock:self.job=dict(running=False,status=str(exc),error=None,kind=kind,space=key or '',finished_at=time.time())
         except Exception as exc:
+            if key is not None:
+                try:self._mark(account,key,str(exc) if isinstance(exc,CalendarError) else 'Chat data could not be processed.')
+                except Exception:pass
             if isinstance(exc,CalendarError) and getattr(exc,'status',None) in {403,404} and kind!='spaces':
                 try:
                     self._check(account)
@@ -193,9 +202,19 @@ class ChatSync:
                         self.on_unavailable(account,resource if kind=='refresh' else resource+'/')
                         self._unavailable(account,resource,kind=='refresh')
                 except Exception:pass
-            with self.lock:self.job=dict(running=False,status='error',error=str(exc) if isinstance(exc,CalendarError) else 'Chat data could not be processed. Restart the recent window or retry.')
+            with self.lock:self.job=dict(running=False,status='error',error=str(exc) if isinstance(exc,CalendarError) else 'Chat data could not be processed. Atlanta tries again later.',kind=kind,space=key or '',finished_at=time.time())
     def _done(self,state):
-        with self.lock:self.job=dict(running=False,status='synced',error=None)
+        with self.lock:self.job=dict(self.job,running=False,status='synced',error=None,finished_at=time.time())
+    def _mark(self,account,key,error):
+        """Clear the error after a success; after a failure keep it with the time of the next automatic try."""
+        state=self._state(account,key)
+        if error is None:
+            if not state.get('sync_error'):return
+            state.pop('sync_error',None)
+        else:
+            tries=(state.get('sync_error') or {}).get('tries',0)+1
+            state['sync_error']=dict(message=error[:300],at=time.time(),tries=tries,retry_after=time.time()+min(RETRY_MAX,RETRY_FIRST*2**(tries-1)))
+        self._save(account,key,state)
     def _discover(self,account,restart):
         found,page=[],None
         while True:
@@ -219,6 +238,14 @@ class ChatSync:
         with closing(self.connect()) as db,db:
             db.execute('INSERT OR REPLACE INTO accounts VALUES (?,?)',(account,self._label(account)))
             db.executemany('INSERT OR REPLACE INTO spaces VALUES (?,?,?)',[(account,row['name'],canonical(row)) for row in found])
+            # A conversation Google no longer lists (left or removed) is marked, not deleted: its cache and links stay.
+            if not limited:
+                listed={row['name'] for row in found}
+                for name,document in db.execute('SELECT name,document FROM spaces WHERE account=?',(account,)).fetchall():
+                    if name not in listed:
+                        gone=json.loads(document)
+                        if not gone.get('missing'):
+                            gone['missing']=True;db.execute('INSERT OR REPLACE INTO spaces VALUES (?,?,?)',(account,name,canonical(gone)))
             db.execute('INSERT OR REPLACE INTO state VALUES (?,?,?)',(account,'',canonical(state)))
             synced={row[0]:self._upgrade(json.loads(row[1])).get('last_sync') or 0 for row in db.execute('SELECT space,document FROM state WHERE account=? AND space!=?',(account,''))}
         # A conversation active in the last 30 days gets its new messages now: one without a local copy, and one whose
@@ -262,12 +289,12 @@ class ChatSync:
         """New messages: from the newest time covered (less the overlap) up to now, newest first, every page."""
         state=self._state(account,space)
         if restart:state=dict(history=state.get('history') or {})
-        run=state.get('run') if (state.get('run') or {}).get('mode')=='recent' and not restart else None
+        run=state.get('run') if (state.get('run') or {}).get('mode')=='recent' and not restart and time.time()-(state['run'].get('started') or 0)<RUN_AGE else None
         if not run:
             upper=dt.datetime.now(dt.timezone.utc)
             latest=state.get('latest')
             since=(dt.datetime.fromisoformat(latest)-dt.timedelta(days=OVERLAP_DAYS)) if latest else upper-dt.timedelta(days=RECENT_DAYS)
-            run=dict(mode='recent',since=since.isoformat(),upper=upper.isoformat(),page=None,pending=[],count=0)
+            run=dict(mode='recent',since=since.isoformat(),upper=upper.isoformat(),page=None,pending=[],count=0,started=time.time())
             state['run']=run;self._save(account,space,state)
         while self._page(account,space,run,RECENT_LIMIT):pass
         state=self._state(account,space);state.pop('run',None)
@@ -288,7 +315,7 @@ class ChatSync:
         if not state.get('latest'):
             raise ValueError('Sync the new messages of this conversation first.')
         if history.get('complete'):return
-        run=state.get('run') if (state.get('run') or {}).get('mode')=='older' else None
+        run=state.get('run') if (state.get('run') or {}).get('mode')=='older' and time.time()-(state['run'].get('started') or 0)<RUN_AGE else None
         if not run:
             before=history.get('before')
             if not before:
@@ -296,7 +323,7 @@ class ChatSync:
                     oldest=db.execute('SELECT min(date) FROM messages WHERE account=? AND space=? AND date>0',(account,space)).fetchone()[0]
                 before=dt.datetime.fromtimestamp(oldest,dt.timezone.utc).isoformat() if oldest else state['latest']
             run=dict(mode='older',since=history.get('cutoff') or (dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=RECENT_DAYS)).isoformat(),
-                     upper=before,page=history.get('page'),pending=[],count=0)
+                     upper=before,page=history.get('page'),pending=[],count=0,started=time.time())
             state['run']=run;self._save(account,space,state)
         while self._page(account,space,run,OLDER_BATCH):pass
         state=self._state(account,space);state.pop('run',None);history=state.get('history') or {}

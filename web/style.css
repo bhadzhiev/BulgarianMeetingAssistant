@@ -1648,6 +1648,12 @@ dl.notes-overview .notes-holds:hover{text-decoration:underline}
 .profile.in-effect{border-color:var(--ok-line);box-shadow:inset 3px 0 0 var(--ok)}
 .profile.profile.in-effect strong::after{display:block;width:fit-content;margin:6px 0 2px;color:var(--ok);background:var(--ok-soft);font-family:var(--mono);font-weight:500}
 
+/* Project → Now (2026-12-19, Stitch): Requires attention and the last days are two inset parts with mono labels, as the
+   tiles above them. .project-now .project-now-part outweighs the older rule below (3060). */
+.project-now .project-now-part{padding:12px 14px;border-radius:10px;background:var(--surface)}
+.project-now .project-now-part>h4{margin:0 0 6px;font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.project-now .project-now-part>.hint{margin:0}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

@@ -8,8 +8,8 @@ In **Settings → Automatic meeting titles**, choose **Configured API** or **Clo
 Local titles use the shared Local AI model; cloud titles have their own model setting. Title generation is independent of meeting notes; it works when notes are off.
 Cloud titles send bounded transcript excerpts to OpenAI. If the model is unavailable or
 there is no recognized speech, the original name remains and the meeting shows the reason.
-Use **Generate AI title** on a saved meeting to retry or explicitly replace a manual name.
-You can always use **Rename** afterward. Manual edits made while AI is running take priority.
+Use **⋯ → Generate title** on a saved meeting to retry or explicitly replace a manual name.
+You can always use **⋯ → Edit title** afterward. Manual edits made while AI is running take priority.
 
 An AI title starts with the three-letter code of the meeting type, for example
 `DLY · PaperCut и сертификатите`. The codes are GEN (General), DLY (Daily stand-up), SPR (Sprint
@@ -70,7 +70,7 @@ are never moved or deleted automatically. They are deleted only when you delete 
 and confirm the event deletion.
 
 To add older recordings after configuring the destination, click **Sync saved meetings**
-in Settings, or **Sync to Google Calendar** in a saved meeting. Repeating either action
+in Settings, or **⋯ → Sync to Google Calendar** in a saved meeting (**Update calendar event** once it is saved). Repeating either action
 updates existing events instead of creating duplicates. Normal recording/processing
 status is separate from calendar/title status. Failed calendar writes are retained with
 an error and retried up to three times (after 1, 5, and 15 minutes), including after an app

@@ -1821,6 +1821,17 @@ h1,h2,h3,h4,dialog h2,dialog h3,.entity-title,.task-title,.tracked-text,.next-me
 #detail-tabs button.group-start{position:relative}
 #detail-tabs button.group-start::before{content:'';position:absolute;left:-9px;top:30%;bottom:30%;width:1px;background:var(--line-strong)}
 @media(max-width:900px){#detail-tabs button.group-start::before{left:-8px}}
+/* Meeting header (2026-12-19): the title row with its actions, then one facts line: date, duration and participants,
+   the Project and Type chips, and Calendar ✓. Notices and errors stay below it, then the playback and the tabs. */
+#detail .detail-heading{align-items:center;margin-bottom:6px}
+#detail .detail-actions{padding-top:0}
+.detail-facts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 14px;color:var(--text-secondary);font-size:var(--font-sm)}
+.detail-facts>p{margin:0}
+#detail .detail-facts #detail-date{font:var(--weight-regular) var(--font-sm) var(--sans);color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.detail-facts .detail-scope{margin:0}
+.detail-facts>:not([hidden])+:not([hidden])::before{content:'·';align-self:center;margin-right:10px;line-height:1;color:var(--text-muted)}
+.calendar-ok-chip{color:var(--ok);font-weight:var(--weight-medium);text-decoration:none}
+a.calendar-ok-chip:hover{text-decoration:underline}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

@@ -4,20 +4,21 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const css=fs.readFileSync('web/style.css','utf8'),html=fs.readFileSync('web/index.html','utf8');
 const at=css.indexOf('/* Settings (2026-12-18, Stitch Settings Modal)');assert.notEqual(at,-1);
 const block=css.slice(at,css.indexOf('/* One button scale'));
-assert.match(block,/@media\(min-width:900px\)\{\n #settings-dialog\{width:min\(1040px,95vw\)\}/,'narrow windows keep the tab layout');
-assert.match(block,/#settings-form\{display:grid;grid-template-columns:200px minmax\(0,1fr\);grid-template-rows:auto auto auto auto minmax\(0,1fr\) auto;/);
-assert.match(block,/#settings-form>\.settings-groups\{grid-column:1;grid-row:3\/7;display:flex;flex-direction:column;/);
-assert.match(block,/#settings-form>\.settings-groups button\.selected\{color:var\(--on-accent-fill\);background:var\(--accent-fill\)\}/);
-assert.match(block,/#settings-form>\.settings-groups::after\{content:'Esc closes Settings';/);
-for(const [part,row] of [['settings-tabs',3],['advanced-toggle',4],['settings-body',5],['settings-footer',6]])assert.match(block,new RegExp('#settings-form>\\.'+part+'\\{grid-column:2;grid-row:'+row),part+' stands right');
+assert.match(block,/@media\(min-width:900px\)\{\n #settings-dialog\{width:min\(1040px,95vw\)\}/,'narrow windows keep one column');
+assert.match(block,/#settings-form\{display:grid;grid-template-columns:200px minmax\(0,1fr\);grid-template-rows:auto auto auto minmax\(0,1fr\) auto;/);
+// One tree rail (2026-12-19): group labels over their sections, the active section filled, the Esc hint at the end.
+assert.match(block,/#settings-form>\.settings-tree\{grid-column:1;grid-row:3\/6;flex-direction:column;/);
+assert.match(block,/#settings-form>\.settings-tree button\.selected\{color:var\(--on-accent-fill\);background:var\(--accent-fill\)\}/);
+assert.match(block,/#settings-form>\.settings-tree::after\{content:'Esc closes Settings';/);
+for(const [part,row] of [['advanced-toggle',3],['settings-body',4],['settings-footer',5]])assert.match(block,new RegExp('#settings-form>\\.'+part+'\\{grid-column:2;grid-row:'+row),part+' stands right');
 assert.match(block,/#settings-dialog \.checkbox>input\[type=checkbox\]\{-webkit-appearance:none;appearance:none;/);
 assert.match(block,/#settings-dialog \.checkbox>input\[type=checkbox\]:checked::before\{transform:translateX\(14px\)\}/);
 // Every Settings direct child that the grid places is in the markup, in this order.
 const dialog=html.slice(html.indexOf('<dialog id="settings-dialog"'),html.indexOf('</dialog>',html.indexOf('<dialog id="settings-dialog"')));
-const order=['class="card-heading"','id="settings-error"','class="tabs settings-groups"','class="tabs settings-tabs"','advanced-toggle','class="settings-body"','class="settings-footer"'].map(s=>dialog.indexOf(s));
+const order=['class="card-heading"','id="settings-error"','class="settings-tree"','advanced-toggle','class="settings-body"','class="settings-footer"'].map(s=>dialog.indexOf(s));
 assert(order.every((x,i)=>x>0&&(i===0||x>order[i-1])),'the grid places the parts it knows: '+order);
 assert.equal((dialog.match(/type="checkbox"/g)||[]).length,(dialog.match(/<label class="checkbox/g)||[]).length,'every switch is a labelled checkbox');
-console.log('Settings rail PASS: two panes from 900px, filled active group, Esc hint, footer right, switches that stay checkboxes.');
+console.log('Settings rail PASS: two panes from 900px, one tree rail, filled active section, Esc hint, footer right, switches that stay checkboxes.');
 // Backup (2026-12-18, Stitch): tiles counted from the archives; each archive an inset row; a passed test in the status colour.
 {
  const app=fs.readFileSync('web/app.js','utf8');

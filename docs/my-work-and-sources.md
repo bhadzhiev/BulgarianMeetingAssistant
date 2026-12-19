@@ -233,7 +233,7 @@ no automatic email retention purge or automatic background sync in this pilot.
 ### Analyze one email message with AI
 
 Open a cached message and choose **Analyze this message with AI**. Preview shows the account,
-subject, character count, configured API endpoint and model from **Settings → Notes & AI**. The
+subject, character count, configured API endpoint and model from **Settings → Notes**. The
 endpoint can be remote, even when the provider is called local. **Cancel** sends nothing. **Approve
 and analyze** permits one request for that message revision and those settings; there is no cloud
 fallback and the OpenAI API key is not used for this feature.

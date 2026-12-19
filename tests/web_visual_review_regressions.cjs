@@ -33,7 +33,8 @@ assert.match(app,/option\(currentProjects\.length\?currentProjects\.join\(', '\)
 // V05: Settings keeps more room for its fields.
 assert.match(css,/#settings-form>\.card-heading\{margin-bottom:6px!important\}/);
 assert.match(css,/#settings-form \.settings-footer\{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0 14px\}/);
-assert.match(css,/#settings-form>\.tabs\.settings-groups\{display:flex!important;flex:none;flex-wrap:nowrap;overflow-x:auto;gap:14px\}/);
+// Since 2026-12-19 the Settings tree is one scrolling row in narrow windows.
+assert.match(css,/\.settings-tree\{display:flex;align-items:center;flex-wrap:nowrap;gap:2px 4px;overflow-x:auto;margin:12px 0 8px\}/);
 // P01: the month keeps the height of its grid.
 assert.match(css,/\.calendar-layout\{align-items:start\}/);
 console.log('Visual review PASS: menu contract, menu placement, profile state, empty project, Settings room, calendar.');

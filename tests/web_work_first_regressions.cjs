@@ -29,10 +29,10 @@ console.log('My Work PASS: filters on request, chips, no Normal badge, an empty 
 assert.match(app,/box\.hidden=!data\.project_id&&workspaceSection==='overview';if\(box\.hidden\)return;/,'without a project the cards are the page');
 {
  const page=slice('function renderWorkspace(','\n}\n'),at=x=>{const i=page.indexOf(x);assert.notEqual(i,-1,x);return i;};
- assert.ok(at('projectNowBlock(current)')<at('milestoneBlock(current)')&&at('milestoneBlock(current)')<at("Object.entries(kinds)){\n   const rows")&&at("Object.entries(kinds)){\n   const rows")<at("el('details','project-settings')"),'now, milestones, open work, then the settings');
- assert.match(page,/settings\.append\(head,\.\.\.\[setup\]\.filter\(Boolean\),projectDetails\(current\),repositoryEditor\(current\)/);assert.match(page,/settings\.open=projectSettingsOpen===current\.id\|\|!current\.open_tasks&&!current\.meetings&&!!setup;/,'a new project opens its setup');
+ assert.ok(at('projectNowBlock(current)')<at('milestoneBlock(current)')&&at('milestoneBlock(current)')<at("Object.entries(kinds)){\n   const rows")&&at("Object.entries(kinds)){\n   const rows")<at("}else if(workspaceSection==='settings'){"),'now, milestones and open work; the settings are a section of the ⋯ menu (2026-12-19)');
+ assert.match(page,/settings\.append\(head,\.\.\.\[setup\]\.filter\(Boolean\),projectDetails\(current\),repositoryEditor\(current\)/);assert.match(page,/if\(real&&!current\.open_tasks&&!current\.meetings&&setupSteps\(current\)\.some\(\(\[, ,ok\]\)=>!ok\)\)\{/,'a new project points to its setup');
 }
-console.log('Projects PASS: cards by attention with reasons, stages and search, delivery before settings.');
+console.log('Projects PASS: cards by attention with reasons, stages and search, delivery first, settings in the menu.');
 // The task editor: what holds the task, then the update; nothing for plain work without an update.
 {
  const c=vm.createContext({el:node,AtlantaTasks:{workflow:i=>i.workflow_state,STATES:{blocked:'Blocked',review:'Ready for review'}},waitingOnName:i=>i.waiting_on||'',date:d=>d});vm.runInContext(slice('function taskNow(','async function openTaskPanel('),c);

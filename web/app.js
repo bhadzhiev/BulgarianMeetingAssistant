@@ -4847,7 +4847,7 @@ function renderWorkspace(){
  renderProjectBrowser(data);
  const activeSection=['task','decision','question'].includes(workspaceSection)?'work':workspaceSection;
  for(const b of $('workspace-tabs').querySelectorAll('button')){const on=b.dataset.section===activeSection;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));const count=b.dataset.section==='meetings'?data.meetings.length:b.dataset.section==='work'?data.items.length:b.dataset.section==='conversations'?(data.conversations||[]).length:0;const title={overview:'Overview',work:'Work',meetings:'Meetings',timeline:'Timeline',conversations:'Conversations'}[b.dataset.section];b.textContent=title+(count?' · '+count:'');}
- const extraSection={sources:'Sources'}[activeSection];$('workspace-more-label').textContent='...';$('workspace-more-label').setAttribute('aria-label','More project sections'+(extraSection?' · '+extraSection+' selected':''));$('workspace-more-label').title='More project sections'+(extraSection?' · '+extraSection+' selected':'');$('workspace-more-label').classList.toggle('selected',!!extraSection);
+ const extraSection={settings:'Project settings',sources:'Sources'}[activeSection];$('workspace-more-label').textContent='...';$('workspace-more-label').setAttribute('aria-label','More project sections'+(extraSection?' · '+extraSection+' selected':''));$('workspace-more-label').title='More project sections'+(extraSection?' · '+extraSection+' selected':'');$('workspace-more-label').classList.toggle('selected',!!extraSection);
  const box=$('workspace-content');box.replaceChildren();box.hidden=!data.project_id&&workspaceSection==='overview';if(box.hidden)return;
  const today=state.task_summary?.today||new Date().toLocaleDateString('en-CA');
  const archived=new Set(data.projects.filter(p=>p.archived).map(p=>p.id));
@@ -4865,8 +4865,8 @@ function renderWorkspace(){
   const current=data.projects.find(p=>p.id===data.project_id),title=el('h2'),real=current&&current.id!=='__none__',top=el('div','project-top');if(current?.color)title.append(projectDot(current));title.append(document.createTextNode(current?.id==='__none__'?'Without a project':current?.name||'All projects'));
   if(current&&stageBadge(current))title.append(' ',stageBadge(current));top.append(title);box.append(top);
   if(current?.archived)box.append(el('p','notice','Archived project'));
-  // Delivery first (2026-12-17): what needs attention, the milestones, the risks and the open work. The setup and the settings
-  // of the project wait in one closed section at the end.
+  // Delivery first (2026-12-17): what needs attention, the milestones, the risks and the open work. The settings of the
+  // project are a section of the ⋯ menu (2026-12-19); a project without work points there, because the setup is then the next step.
   if(real){const owner=(state.people||[]).find(p=>p.id===current.owner_person_id)?.name,facts=[owner&&'Owner '+owner,current.target_date&&'Target '+date(current.target_date)].filter(Boolean).join(' · ');if(facts)top.append(el('span','hint project-facts',facts));
    box.append(projectStage(current,data.items||[]),...[projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));addProjectJump(box);}
   for(const [kind,title] of Object.entries(kinds)){
@@ -4875,10 +4875,12 @@ function renderWorkspace(){
     // The heading counts the open items; Work lists every item of the kind, also closed ones.
     if(rows.length>5)box.append(actionBtn('secondary small-action workspace-show-all','All '+title.toLowerCase()+' in Work →',async()=>{workspaceSection='work';workspaceWorkKind=kind;workspaceTaskStatus='open';renderWorkspace();syncRoute(true);}));}
   }
+  if(real&&!current.open_tasks&&!current.meetings&&setupSteps(current).some(([, ,ok])=>!ok)){const done=setupSteps(current).filter(([, ,ok])=>ok).length,note=el('div','notice project-setup-note');note.append(el('span','','Set up this project: '+done+' of 4 done.'),actionBtn('secondary small-action','Project settings',async()=>{workspaceSection='settings';renderWorkspace();syncRoute(true);}));box.append(note);}
+ }else if(workspaceSection==='settings'){
+  const current=data.projects.find(p=>p.id===data.project_id),real=current&&current.id!=='__none__';
+  if(!real)box.append(emptyNote('Choose a project to see its settings.'));
   if(real){
-   const setup=projectSetup(current,data),done=setupSteps(current).filter(([, ,ok])=>ok).length,settings=el('details','project-settings'),head=el('summary');head.append(el('strong','','Project settings'),el('span','hint',' Setup, owner and dates, repositories, archive'+(setup?' · '+done+' of 4 set up':'')));
-   // A project without any work yet opens them: the setup is then the next step.
-   settings.open=projectSettingsOpen===current.id||!current.open_tasks&&!current.meetings&&!!setup;settings.ontoggle=()=>{projectSettingsOpen=settings.open?current.id:'';};
+   const setup=projectSetup(current,data),done=setupSteps(current).filter(([, ,ok])=>ok).length,settings=el('section','project-settings'),head=el('div','project-settings-head');head.append(el('h2','','Project settings'),el('span','hint',' Setup, owner and dates, repositories, archive'+(setup?' · '+done+' of 4 set up':'')));
    settings.append(head,...[setup].filter(Boolean),projectDetails(current),repositoryEditor(current),el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects.'),
     actionBtn('secondary small-action project-archive',current.archived?'Restore project':'Archive project…',async()=>{
    if(!(await leaveEdits()))return;
@@ -4948,7 +4950,6 @@ function sourceCard(source){
  main.append(top,meta);card.append(main);return card;
 }
 // The settings stay open while the person changes one project.
-let projectSettingsOpen='';
 let workspaceWorkKind='',workspaceTaskStatus='open',workspaceHistoryQuery='',workspaceHistoryLimit=20;
 // Team: the people in my team and their 1:1 reviews. Membership records periods only; it starts no analysis.
 let teamTab='attention',teamStatus='active',teamData=null,teamSequence=0,teamDialogAction=null,teamReviewId='',teamReview=null,teamReviewRows=null,teamReviewPerson=null;

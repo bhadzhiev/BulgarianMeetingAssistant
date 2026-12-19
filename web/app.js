@@ -1854,7 +1854,17 @@ function renderMarkdown(source) {
 // Rendered markdown for texts authored in markdown (GitHub, drafts, AI output). renderMarkdown escapes all HTML first.
 function markdownBlock(source){const box=el('div','markdown compact');box.innerHTML=renderMarkdown(source||'');return box;}
 // Gmail, Chat and GitHub text share one view: Markdown as written, and HTML mail converted to Markdown by the backend (2026-11-21).
-function sourceText(text){const box=markdownBlock(text);box.classList.add('source-text');return box;}
+// Mail and source text often carry raw tracking links: "<[[https://…]]>", "<https://…>" or a bare address of several lines
+// (2026-12-19). They read as the name of their site; the full address stays the link target. A Markdown link keeps its label.
+function linkHost(url){try{return new URL(url).hostname.replace(/^www\./,'');}catch{return '';}}
+function tidySourceLinks(text){
+ const short=(url,more)=>{const host=linkHost(url);return host?'['+host+(more?'…':'')+']('+url+')':url;};
+ return String(text||'')
+  .replace(/<?\[\[(https:\/\/[^\s\]<>]+)\]\]>?/g,(m,url)=>short(url,false))
+  .replace(/<(https:\/\/[^\s<>]+)>/g,(m,url)=>short(url,false))
+  .replace(/(^|[^\(\[\w`])(https:\/\/[^\s<>()\[\]`]{60,}?)(?=[.,;:!?]*(?:\s|$))/gm,(m,lead,url)=>lead+short(url,true));
+}
+function sourceText(text){const box=markdownBlock(tidySourceLinks(text));box.classList.add('source-text');return box;}
 // The result of a meeting in the format of its type. Built from saved notes; nothing is saved as a file.
 let viewerUrl=null;
 async function openTypeExport(id) {

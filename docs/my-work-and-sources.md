@@ -279,18 +279,22 @@ send or edit permission. See [Chat authorization](https://developers.google.com/
 **Refresh conversation list** (in the **⋯** menu) reads the whole conversation list in one run, up to
 500 conversations. The list also refreshes itself when you open Chat and the last refresh is older
 than 10 minutes, so a new group chat appears without a manual refresh. A conversation that was active
-in the last 30 days and has no local copy gets its newest messages in the same run (up to 40
-conversations). Its people and message count then show in the list. Other conversations download
+in the last 30 days gets its new messages in the same run when it has no local copy or when Google shows
+newer activity than its last sync (2026-12-20; up to 40 conversations, the most recent first). Opening a
+conversation does the same. Its people and message count then show in the list. Other conversations download
 their messages when you open them. The list is sorted by the latest activity in Google Chat.
 Direct messages without activity in the last 30 days are hidden. A note says how many, and a search
 still finds them. Group chats and spaces always show. Named spaces use their names; a group chat
 without a name shows its people after its messages are synced. System membership messages are
 excluded by the provider. This view covers conversations the signed-in user can access, not the whole organization.
 
-Each message refresh cycle fixes a 30-day creation-time window and reads at most 200 messages,
-20 per page, newest first. Continue keeps that window/page token after interruption. Once complete,
-Sync starts a new recent-window refresh. **Restart recent window** discards only the unfinished
-cursor, keeping cached messages and source history. Cancel and recording/processing stop further
+New messages and older history are two separate reads (2026-12-20). **Sync conversation** reads from
+the newest time already covered, less two days so recent edits and deletions arrive, up to now: newest
+first, 100 per page, up to 500 messages a run. The first sync covers the last 30 days. When a run reaches
+500, the newest messages are there and the rest becomes older history. **Load older messages** reads the
+history below the oldest saved message, 200 at a time, and never holds back new messages. An interrupted
+run resumes its saved page without reading it again. An edit of a message older than two days shows only
+after **Reload the last 30 days**, which reads that window again and keeps cached messages and source history. Cancel and recording/processing stop further
 work; an in-flight request can take up to 30 seconds. There is no automatic background polling,
 Workspace Events subscription or complete historical mirror.
 

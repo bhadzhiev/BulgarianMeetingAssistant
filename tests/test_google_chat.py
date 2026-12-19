@@ -1,6 +1,7 @@
 import copy
 import datetime as dt
 import json
+import re
 from pathlib import Path
 import tempfile
 import unittest
@@ -106,7 +107,7 @@ class ChatSyncTests(unittest.TestCase):
         self.run_sync()
         self.assertEqual(self.chat.detail(NAME)['body'],'Review synthetic backups.')
         query=next(c[1] for c in self.google.calls if c[0]==SPACE+'/messages')
-        self.assertEqual((query['pageSize'],query['orderBy'],query['showDeleted']),(20,'createTime desc','true'))
+        self.assertEqual((query['pageSize'],query['orderBy'],query['showDeleted']),(100,'createTime desc','true'))
         self.assertIn('AND',query['filter'])
         self.assertNotIn('body',self.chat.messages(SPACE)[0])
     def test_conversation_reads_in_order_with_full_text_and_spaces_show_participants(self):
@@ -121,42 +122,6 @@ class ChatSyncTests(unittest.TestCase):
         self.assertEqual((space['count'],space['participants']),(2,['Synthetic sender']))
         self.assertGreater(space['last'],0)
         with self.assertRaises(ValueError):self.chat.conversation('spaces/../x')
-    def test_pagination_keeps_same_window_and_resumes_after_restart(self):
-        def paged(resource,query):
-            if query.get('pageToken'):return dict(messages=[message(SPACE+'/messages/m2')])
-            return dict(messages=[message()],nextPageToken='next-page')
-        self.google.handler=paged
-        self.assertEqual(self.run_sync()['job']['status'],'continue')
-        second=ChatSync(Path(self.tmp.name),self.google)
-        second.start('messages',SPACE);second.thread.join(5);second.close()
-        queries=[c[1] for c in self.google.calls]
-        self.assertEqual(queries[0]['filter'],queries[1]['filter'])
-        self.assertEqual(len(second.messages(SPACE)),2)
-    def test_recent_window_stops_at_200_and_marks_limit(self):
-        def paged(resource,query):
-            page=int(query.get('pageToken','0'))
-            return dict(messages=[message(SPACE+'/messages/m'+str(page*20+i)) for i in range(20)],nextPageToken=str(page+1))
-        self.google.handler=paged
-        for _ in range(10):self.run_sync()
-        state=self.chat.status()['states'][SPACE]
-        self.assertTrue(state['complete']);self.assertTrue(state['limited']);self.assertEqual(state['count'],200)
-    def test_partial_pages_cannot_push_message_or_space_cycles_past_their_limits(self):
-        def paged(resource,query):
-            page=int(query.get('pageToken','0'))
-            if resource=='spaces':
-                return dict(spaces=[dict(name='spaces/s'+str(page*49+i)) for i in range(49)],nextPageToken=str(page+1))
-            return dict(messages=[message(SPACE+'/messages/m'+str(page*19+i)) for i in range(19)],nextPageToken=str(page+1))
-        self.google.handler=paged
-        # One refresh reads every page up to 500 conversations and marks the limit (2026-11-23).
-        self.run_sync('spaces','')
-        self.assertEqual(len(self.chat.spaces()),500)
-        self.assertTrue(self.chat.status()['states']['']['limited'])
-        for _ in range(11):self.run_sync()
-        self.assertEqual(self.chat.status()['states'][SPACE]['count'],200)
-        self.assertEqual(len(self.chat.messages(SPACE)),200)
-        self.assertTrue(self.chat.status()['states'][SPACE]['limited'])
-        self.assertEqual({call[1]['pageSize'] for call in self.google.calls if call[0]==SPACE+'/messages'},{20})
-
     def test_refresh_reads_all_pages_and_fetches_recent_unsynced_conversations(self):
         # A new group chat on a later page appears, with its messages, and the list follows Google activity (2026-11-23).
         now=dt.datetime.now(dt.timezone.utc)
@@ -234,6 +199,123 @@ class ChatSyncTests(unittest.TestCase):
         self.assertEqual(self.chat.messages(SPACE),[])
         self.google.connected=False;self.chat.clear(old)
         self.assertEqual(self.chat.status()['cached_accounts'],[])
+
+
+class Remote:
+    """A fake Chat server with real time filters and pages, newest first, as Google answers (2026-12-20)."""
+    def __init__(self,space=SPACE):
+        self.space=space;self.rows=[];self.queries=[]
+    def add(self,minutes_ago,text=None,key=None):
+        when=dt.datetime.now(dt.timezone.utc)-dt.timedelta(minutes=minutes_ago)
+        key=key or 'm'+str(len(self.rows))
+        row=message(self.space+'/messages/'+key,text or 'Synthetic message '+key);row['createTime']=when.isoformat().replace('+00:00','Z')
+        self.rows.append(row);return row
+    def __call__(self,resource,query):
+        if resource=='spaces':return dict(spaces=[dict(name=self.space,spaceType='SPACE',displayName='Synthetic space',lastActiveTime=max(r['createTime'] for r in self.rows))])
+        self.queries.append(query)
+        low,high=re.findall(r'"([^"]+)"',query['filter'])
+        parse=lambda v:dt.datetime.fromisoformat(v.replace('Z','+00:00'))
+        rows=sorted((r for r in self.rows if parse(low)<parse(r['createTime'])<parse(high)),key=lambda r:r['createTime'],reverse=True)
+        start=int(query.get('pageToken') or 0);size=query['pageSize']
+        page=dict(messages=copy.deepcopy(rows[start:start+size]))
+        if start+size<len(rows):page['nextPageToken']=str(start+size)
+        return page
+
+
+class ChatRecentSyncTests(unittest.TestCase):
+    """The regression scenarios of the stale Chat sync (2026-12-20)."""
+    setUp=ChatSyncTests.setUp
+    run_sync=ChatSyncTests.run_sync
+    def remote(self):
+        remote=Remote();self.google.handler=remote;return remote
+    def bodies(self):return [m['body'] for m in self.chat.conversation(SPACE)]
+    def test_a_new_message_in_a_synced_conversation_arrives_on_the_next_sync(self):
+        remote=self.remote();remote.add(60,'Before')
+        self.run_sync();self.assertEqual(self.bodies(),['Before'])
+        remote.add(1,'After')
+        self.assertEqual(self.run_sync()['job']['status'],'synced')
+        self.assertEqual(self.bodies(),['Before','After'])
+        low=re.findall(r'"([^"]+)"',remote.queries[-1]['filter'])[0]
+        state=self.chat.status()['states'][SPACE]
+        self.assertLess(dt.datetime.fromisoformat(low),dt.datetime.fromisoformat(state['latest']),'the overlap re-reads recent days for edits')
+    def test_a_new_message_arrives_while_an_old_window_is_unfinished(self):
+        remote=self.remote();remote.add(60*24*10,'Old')
+        # A state from before 2026-12-20: an unfinished window that ended long ago.
+        old=dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=20)
+        self.chat._save(self.google.uid,SPACE,dict(cutoff=(old-dt.timedelta(days=30)).isoformat(),upper=old.isoformat(),page='stale-token',count=40,pending=[],complete=False))
+        remote.add(1,'New')
+        self.run_sync()
+        self.assertIn('New',self.bodies());self.assertIn('Old',self.bodies())
+        self.assertNotIn('pageToken',remote.queries[0],'the old window and its token are dropped')
+    def test_more_than_the_limit_keeps_the_newest_and_history_continues_below(self):
+        remote=self.remote()
+        for i in range(620):remote.add(620-i,key='n'+str(i))
+        self.run_sync()
+        state=self.chat.status()['states'][SPACE]
+        self.assertEqual(len(self.chat.conversation(SPACE)),500);self.assertTrue(state['limited']);self.assertFalse(state['history']['complete'])
+        self.assertIn('Synthetic message n619',self.bodies(),'the newest message is there')
+        latest=state['latest']
+        self.run_sync('older')
+        state=self.chat.status()['states'][SPACE]
+        self.assertEqual(len(self.chat.conversation(SPACE)),620);self.assertTrue(state['history']['complete'])
+        self.assertEqual(state['latest'],latest,'older history never moves the newest time covered')
+    def test_older_history_never_blocks_new_messages(self):
+        remote=self.remote()
+        for i in range(520):remote.add(1000-i,key='h'+str(i))
+        self.run_sync()
+        remote.add(0,'Fresh')
+        self.run_sync('older');self.run_sync()
+        self.assertEqual(self.bodies()[-1],'Fresh')
+    def test_a_conversation_quiet_for_30_days_gets_its_new_messages(self):
+        remote=self.remote();remote.add(60*24*45,'Long ago')
+        self.run_sync();self.assertEqual(self.bodies(),[])
+        remote.add(2,'Back again')
+        self.run_sync();self.assertEqual(self.bodies(),['Back again'])
+    def test_an_edit_inside_the_overlap_replaces_the_message(self):
+        remote=self.remote();row=remote.add(60*24,'First wording')
+        self.run_sync()
+        row['text']='Second wording';row['lastUpdateTime']=dt.datetime.now(dt.timezone.utc).isoformat()
+        self.run_sync();self.assertEqual(self.bodies(),['Second wording'])
+    def test_an_interrupted_run_resumes_without_reading_the_page_again(self):
+        remote=self.remote();remote.add(5,'One');remote.add(4,'Two')
+        calls=[]
+        def fail_once(*args):
+            calls.append(args)
+            if len(calls)==1:raise OSError('Synthetic store failure')
+        self.chat.on_message=fail_once
+        self.assertEqual(self.run_sync()['job']['status'],'error')
+        reads=len(remote.queries);self.chat.on_message=lambda *args:None
+        self.run_sync()
+        self.assertEqual(len(remote.queries),reads,'the pending page is committed, not read again')
+        self.assertEqual(self.bodies(),['One','Two'])
+    def test_discovery_refreshes_stale_conversations_and_stays_running_until_the_end(self):
+        remote=self.remote();remote.add(90,'Seen')
+        self.run_sync()
+        # An hour passes: the last sync is older than the new message.
+        state=self.chat._state(self.google.uid,SPACE);state['last_sync']-=3600;self.chat._save(self.google.uid,SPACE,state)
+        remote.add(1,'Newer than the last sync')
+        seen=[]
+        def watch(resource,query):
+            if resource!='spaces':seen.append(self.chat.job['running'])
+            return remote(resource,query)
+        self.google.handler=watch
+        self.run_sync('spaces','')
+        self.assertIn('Newer than the last sync',self.bodies())
+        self.assertTrue(seen and all(seen),'the job runs until discovery ends')
+        reads=len(remote.queries)
+        self.run_sync('spaces','')
+        self.assertEqual(len(remote.queries),reads,'a conversation synced after its last activity is not read again')
+    def test_a_recording_pauses_a_run_and_the_next_sync_finishes_it(self):
+        remote=self.remote()
+        for i in range(150):remote.add(150-i,key='r'+str(i))
+        def pause(*args):
+            if len(self.chat.conversation(SPACE))>=50:self.active=True
+        self.chat.on_message=pause
+        self.run_sync()
+        self.assertLess(len(self.chat.conversation(SPACE)),150)
+        self.active=False;self.chat.on_message=lambda *args:None
+        self.run_sync()
+        self.assertEqual(len(self.chat.conversation(SPACE)),150)
 
 
 class ChatServiceTests(unittest.TestCase):

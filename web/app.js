@@ -2683,9 +2683,12 @@ async function loadChat(){
  if(status.connected&&!status.job.running&&Date.now()-chatDiscoveredAt>CHAT_LIST_AGE&&(!chatSpaces.length||Date.now()/1000-(discovery.last_sync||0)>CHAT_LIST_AGE/1000)){chatDiscoveredAt=Date.now();return chatAction('discover');}
  if(chatSpace&&!chatSpaces.some(s=>s.name===chatSpace))chatSpace='';
  const sync=status.states[chatSpace]||{};
- $('chat-sync').disabled=!status.connected||!chatSpace||status.job.running;$('chat-sync').textContent=status.job.running?'Syncing…':sync.page?'Load older messages':'Sync conversation';
+ $('chat-sync').disabled=!status.connected||!chatSpace||status.job.running;$('chat-sync').textContent=status.job.running?'Syncing…':'Sync conversation';
  renderChatList();
- if(chatSpace&&!sync.last_sync&&!status.job.running&&!chatAutoSynced.has(chatSpace)){chatAutoSynced.add(chatSpace);return chatAction('sync',{space:chatSpace});}
+ // An open conversation reads its new messages when it was never synced or Google shows newer activity than the last
+ // sync (2026-12-20); before, a conversation synced once kept its old messages until a manual sync.
+ const open=chatSpaces.find(s=>s.name===chatSpace),autoKey=chatSpace+'@'+(open?.active||0);
+ if(chatSpace&&(!sync.last_sync||(open?.active||0)>sync.last_sync)&&!status.job.running&&!chatAutoSynced.has(autoKey)){chatAutoSynced.add(autoKey);return chatAction('sync',{space:chatSpace});}
  if(chatSpace)await renderConversation(sync);else emptyState($('chat-detail'),chatSpaces.length?'Choose a conversation above to read it here.':'');
  if(chatWasRunning&&!status.job.running){lastTasks='';await loadTasks();}
  chatWasRunning=status.job.running;
@@ -2722,6 +2725,8 @@ async function renderConversation(sync){
   const taskMark=sourceTaskMark(sourceTasks('google_chat',m.name));if(taskMark)row.append(taskMark);
   body.append(row);previous=m;
  }
+ // Older history is its own read (2026-12-20): it never holds back new messages.
+ if(sync.latest&&sync.history&&!sync.history.complete){const older=actionBtn('quiet small-action chat-older','Load older messages',()=>chatAction('older',{space:key}));body.prepend(older);}
  if(!messages.length)body.append(el('p','source-empty','No messages in the last 30 days. Choose Sync conversation to check again.'));
  const actions=el('div','reader-actions');
  // A pick survives a refresh while its messages are still there; a link to one message picks only that message.

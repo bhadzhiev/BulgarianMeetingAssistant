@@ -520,6 +520,12 @@ that has passed shows **Overdue** on an open question.
 My Work → Questions has four views: **All questions**, **Raised by me**, **For me** and **Waiting for others** (the last
 three use This is me). A filter shows one state with its count, and **Search questions** looks through the text, the
 answer, the people and the reason. Overdue questions come first. There are no pages.
+
+**Answer…** opens the question panel from every place a question shows (2026-12-19): a question line of the meeting
+notes, **From meeting notes** in My Work, Prepare me, Search & ask results and Today. Today has **Questions for me**:
+the questions asked to you, then the overdue questions asked to others. A notes question that nobody tracks opens as a
+draft ("Not tracked yet"). **Save** tracks it with its meeting and moment; **Close** leaves nothing behind. A question
+that is tracked already opens instead, so one meeting line is one question.
 **Edit** and **Delete** work on every question, task and
 decision, also on items with saved sources. Delete removes the links to other items; the saved source
 quotes stay. Proposal Link adds sources without merging away IDs or history.

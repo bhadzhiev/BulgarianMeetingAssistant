@@ -124,7 +124,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   automatic AI call, answer acceptance or message. An answer is Markdown with `answered_by` (person, name or email),
   `answer_recorded_by` (This is me, never guessed), `answer_sources` and append-only `answers` versions (`WorkGraph.question`).
   States: open, asked, answered, not_needed (`WorkGraph.question_meta`: asked_to, raised_by, due_date, reason). Asked counts as
-  open everywhere; Answered comes only with an answer; a partial answer keeps the question open or asked.
+  open everywhere; Answered comes only with an answer; a partial answer keeps the question open or asked. `answerQuestion`
+  opens a notes question from every entry point; an untracked one is a draft until Save.
 - Task hierarchy: `parent_task_id` links one level of subtasks; `app/task_hierarchy.py` owns revision-checked, idempotent grouping. Detaching preserves tasks, deleting a parent detaches its children, and email drafts include only explicitly selected tasks.
 
 ## Code conventions

@@ -5,7 +5,7 @@ const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.
 assert.match(app,/const PROJECT_STAGE=\{planning:\['muted','Planning'\],active:\['ok','Active'\],on_hold:\['warn','On hold'\],completed:\['ok','Completed'\],cancelled:\['muted','Cancelled'\]\};/);
 assert.match(app,/const stage=project\.lifecycle\|\|'active';if\(stage==='active'\)return null;/);
 // The completion review counts the done and the remaining work, from the data the page already has.
-const ctx={AtlantaTasks:require('../web/task-model.js'),AtlantaUX:{count:(n,label)=>n+' '+label+(n===1?'':'s')}};
+const ctx={questionOpen:q=>['open','asked'].includes(q.status),AtlantaTasks:require('../web/task-model.js'),AtlantaUX:{count:(n,label)=>n+' '+label+(n===1?'':'s')}};
 vm.runInNewContext(slice('function closingSummary(','function projectStage(')+';this.run=closingSummary;',ctx);
 const items=[{kind:'task',status:'done',workflow_state:'done'},{kind:'task',status:'open',workflow_state:'review'},{kind:'task',status:'open',workflow_state:'todo'},
  {kind:'task',status:'open',acceptance_state:'proposed'},{kind:'task',status:'open',dismissed:true},{kind:'question',status:'open'},{kind:'question',status:'answered'}];

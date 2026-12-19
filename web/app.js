@@ -1260,6 +1260,8 @@ function noteSection(minutes,field,title,busy,hint) {
    if(['open_questions','needs_decision'].includes(field)&&!decision){
     const questionId=detail.question_items?.[field+':'+index],question=detail.items?.[questionId];
     if(questionId)li.setAttribute('data-question-id',questionId);
+    // Answer… opens the question panel from the notes line (2026-12-19); an untracked line becomes tracked only on Save.
+    const answerNow=btn('secondary small-action',question?'Open question':'Answer…',()=>perform(()=>answerQuestion({text:item.text,source:{meeting_id:detail.id,evidence_timestamp:item.evidence_timestamp||null},item_id:questionId||null})));answerNow.disabled=busy;meta.append(compactAction(answerNow,question?'external':'check',{label:true}));
     if(question?.status==='answered')meta.append(statusBadge({tone:'ok',label:'Answered'}),el('span','question-answer',question.answer));
     else{const make=btn('secondary small-action','Make task');make.disabled=busy;make.title='Turn this question into a task for someone; the task stays linked to the question';make.onclick=()=>perform(()=>openManualTask(detail.id,{text:item.text,evidence:item.evidence_timestamp||null,questionSource:{field,index,text:item.text,evidence_timestamp:item.evidence_timestamp||null},minutesRevision:detail.minutes_revision}));meta.append(compactAction(make,'taskAdd'));}
     for(const id of detail.question_tasks?.[questionId]||[]){const task=detail.items[id];if(task)meta.append(btn('quiet small-action','Task: '+task.text,()=>perform(()=>openTaskPanel(id))));}
@@ -3051,18 +3053,24 @@ function plainAnswer(value){return String(value||'').replace(/\[([^\]]+)\]\([^)]
 function answerSourceLabel(source){if(source.kind==='link')return source.title||source.url;const meeting=itemsData?.meetings?.[source.meeting_id]||(state.meetings||[]).find(m=>m.id===source.meeting_id);return 'Meeting · '+(meeting?withDate(meeting.title,meeting.date||meeting.created):'Removed meeting')+(source.timestamp?' · '+source.timestamp:'');}
 let questionPanelId='';
 function questionLink(id){return location.origin+'/?view=work&tab=questions&question='+encodeURIComponent(id);}
+// A question of the meeting notes that nobody tracks yet opens as a draft (2026-12-19, questions PR 4). Only Save tracks it,
+// with its meeting and moment; Close and Cancel leave nothing behind. A tracked question of the same line opens instead.
+function trackedQuestionFor(draft){const stamp=draft.source?.evidence_timestamp||null;return (itemsData?.items||[]).find(i=>i.kind==='question'&&i.origin?.meeting_id===draft.source?.meeting_id&&(i.origin?.evidence_timestamp||null)===stamp&&i.text.trim()===draft.text.trim())||null;}
+function answerQuestion(draft){const known=draft.item_id||trackedQuestionFor(draft)?.id;return openQuestionPanel(known||draft);}
 async function openQuestionPanel(id){
- if($('task-panel').open&&(questionPanelId||taskPanelId)!==id&&!(await leaveEdits()))return;
- const sequence=++taskPanelSequence;const fresh=await api('/api/items/'+id);if(sequence!==taskPanelSequence)return;
- const q=fresh.item;if(!q||q.kind!=='question')throw new Error('This question is no longer available.');
- itemsData??={items:[],meetings:{},graph:{}};const at=(itemsData.items||[]).findIndex(row=>row.id===id);if(at<0)itemsData.items.push(q);else itemsData.items[at]=q;
+ const draft=typeof id==='object'&&id?id:null;
+ if($('task-panel').open&&(draft||(questionPanelId||taskPanelId)!==id)&&!(await leaveEdits()))return;
+ const sequence=++taskPanelSequence;let q;
+ if(draft)q={id:'',kind:'question',text:draft.text,status:'open',origin:draft.source,history:[],answers:[],answer_sources:[]};
+ else{const fresh=await api('/api/items/'+id);if(sequence!==taskPanelSequence)return;q=fresh.item;if(!q||q.kind!=='question')throw new Error('This question is no longer available.');
+  itemsData??={items:[],meetings:{},graph:{}};const at=(itemsData.items||[]).findIndex(row=>row.id===id);if(at<0)itemsData.items.push(q);else itemsData.items[at]=q;}
  const dialog=$('task-panel'),box=$('task-panel-body');
  const head=el('div','task-panel-head'),tags=el('div','task-panel-tags'),title=el('h2','task-card-title','Question');title.id='task-panel-title';
- for(const key of q.effective_project_ids||[]){const project=projectList().find(x=>x.id===key);if(project)tags.append(projectChip(project));}tags.append(el('span','task-panel-id','#Q-'+String(q.id).slice(0,6)));
+ for(const key of q.effective_project_ids||[]){const project=projectList().find(x=>x.id===key);if(project)tags.append(projectChip(project));}tags.append(el('span','task-panel-id',draft?'Not tracked yet':'#Q-'+String(q.id).slice(0,6)));
  const copy=compactAction(btn('quiet small-action question-copy-link','Copy link',()=>perform(async()=>{await navigator.clipboard.writeText(questionLink(q.id));toast('Link copied');})),'link',{label:true});
- head.append(tags,title,copy,taskFormClose(()=>close.click()));box.replaceChildren(head);
+ head.append(tags,title,...(draft?[]:[copy]),taskFormClose(()=>close.click()));box.replaceChildren(head);
  const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};
- const text=el('textarea');text.value=q.text;text.maxLength=1000;text.rows=2;text.required=true;text.setAttribute('aria-label','Question');
+ const text=el('textarea');text.value=q.text;text.maxLength=1000;text.rows=2;text.required=true;text.readOnly=!!draft;text.setAttribute('aria-label','Question');
  const answer=el('textarea','question-answer-field');answer.value=q.answer||'';answer.maxLength=10000;answer.rows=6;answer.setAttribute('aria-label','Answer');answer.placeholder='Write the answer. Save marks the question answered.';
  const preview=el('div','answer-preview');preview.hidden=true;const modes=el('div','segmented answer-modes');modes.setAttribute('role','group');modes.setAttribute('aria-label','Answer view');
  const write=btn('selected','Write'),look=btn('','Preview');write.type=look.type='button';write.setAttribute('aria-pressed','true');look.setAttribute('aria-pressed','false');
@@ -3113,20 +3121,22 @@ async function openQuestionPanel(id){
  close.onclick=()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;editorDirty.clear('question-panel');dialog.close();});
  save.onclick=()=>perform(async()=>{const value=text.value.trim();if(!value)throw new Error('Enter the question first.');if(!editing){dialog.close();return;}
   await withEditorSave(box,async()=>{let current=q;
-   if(value!==q.text)current=await api('/api/items/'+q.id,{text:q.text,revision:q.revision,changes:{text:value}});
+   const written=answer.value.trim(),answerChanged=JSON.stringify([written,by.value.trim(),sources,partial.checked])!==original,answerBody=()=>({answer:written,answered_by:answerPerson(by.value),answer_sources:sources,recorded_by:managerSelf?{person_id:managerSelf}:null,partial:partial.checked});
+   // A draft becomes a tracked question here, with its answer when there is one; the meeting line keeps the link.
+   if(draft)current=await api('/api/work/question',{text:q.text,source:q.origin,...(written?answerBody():{})});
+   if(!draft&&value!==q.text)current=await api('/api/items/'+q.id,{text:q.text,revision:q.revision,changes:{text:value}});
    if(metaNow()!==metaOriginal){const changes={};const [state0,asked0,raised0,due0,reason0]=JSON.parse(metaOriginal);
     if(askedTo.value.trim()!==asked0)changes.asked_to=answerPerson(askedTo.value);if(raisedBy.value.trim()!==raised0)changes.raised_by=answerPerson(raisedBy.value);if(due.value!==due0)changes.due_date=due.value||null;
-    if(!answered&&(stateSelect.value!==state0||stateSelect.value==='not_needed'&&reason.value.trim()!==reason0)){changes.state=stateSelect.value;if(stateSelect.value==='not_needed')changes.reason=reason.value.trim()||null;}
-    current=await api('/api/work/question_meta',{id:current.id,revision:current.revision,changes});}
-   const written=answer.value.trim(),answerChanged=JSON.stringify([written,by.value.trim(),sources,partial.checked])!==original;
-   if(answerChanged&&(written||q.answer))current=await api('/api/work/question',written?{id:current.id,revision:current.revision,answer:written,answered_by:answerPerson(by.value),answer_sources:sources,recorded_by:managerSelf?{person_id:managerSelf}:null,partial:partial.checked}:{id:current.id,revision:current.revision,answer:null});
-   editorDirty.clear('question-panel');editing=false;dialog.close();await refreshAfterItemChange();toast(written&&answerChanged?(partial.checked?'Partial answer saved':'Answer saved'):'Question saved');});});
+    if(current.status!=='answered'&&(stateSelect.value!==state0||stateSelect.value==='not_needed'&&reason.value.trim()!==reason0)){changes.state=stateSelect.value;if(stateSelect.value==='not_needed')changes.reason=reason.value.trim()||null;}
+    if(Object.keys(changes).length)current=await api('/api/work/question_meta',{id:current.id,revision:current.revision,changes});}
+   if(!draft&&answerChanged&&(written||q.answer))current=await api('/api/work/question',written?{id:current.id,revision:current.revision,...answerBody()}:{id:current.id,revision:current.revision,answer:null});
+   editorDirty.clear('question-panel');editing=false;dialog.close();await refreshAfterItemChange();if(view==='detail'&&detail?.id===q.origin?.meeting_id)await reloadMeeting(detail.id);toast(written&&answerChanged?(partial.checked?'Partial answer saved':'Answer saved'):'Question saved');});});
  save.prepend(icon('check'));
  const make=btn('secondary footer-aside',spawned.length?'Add another task':'Make task',()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;dialog.close();await openManualTask(null,{text:q.text,question:q});}));make.type='button';
- footer.append(...(questionOpen(q)?[make]:[]),close,save);
+ footer.append(...(questionOpen(q)&&!draft?[make]:[]),close,save);
  if(answered){const reopen=btn('secondary footer-aside','Reopen',()=>perform(async()=>{if(editing)throw new Error('Save or close your edits before you reopen the question.');await api('/api/work/question',{id:q.id,revision:q.revision,answer:null});dialog.close();await refreshAfterItemChange();toast('Question reopened');}));reopen.type='button';footer.prepend(reopen);}
  box.append(taskFormLayout([label('Question',text),answerBox,attribution,...(versions.length?[history_]:[]),context,history],[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment(q),tasks],'Question parameters'),footer);
- taskPanelId='';questionPanelId=q.id;showTaskPanel(dialog);syncRoute(true);
+ taskPanelId='';questionPanelId=q.id;showTaskPanel(dialog);syncRoute(true);if(draft)history.hidden=true;
  if(!answered)answer.focus();
 }
 // The questions in meeting notes: the same list as Prepare me, from every meeting. Track or answer one to keep it here.
@@ -3152,7 +3162,7 @@ function renderMeetingQuestions(target){
   top.append(el('p','question-text',q.text),compactAction(btn('quiet','Open meeting',()=>perform(()=>openMeeting(q.meeting_id))),'external'));
   meta.append(statusBadge(q.kind==='decide'?{tone:'warn',label:'Needs your decision'}:{tone:'muted',label:'Open question'}),el('span','',meeting?withDate(meeting.title,meeting.date):'Meeting'));
   if(q.evidence_timestamp&&meeting?.has_audio)meta.append(listenButton(q.meeting_id,stampSeconds(q.evidence_timestamp),{label:q.evidence_timestamp,className:'quiet'}));
-  actions.append(btn('secondary small-action','Mark answered…',()=>perform(async()=>{const answer=await ask('Answer: '+q.text,{ok:'Save answer',value:'',multiline:true});if(answer===null)return;await graphAction('question',{text:q.text,source,answer});toast('Answer saved');})),
+  actions.append(btn('secondary small-action','Answer…',()=>perform(()=>answerQuestion({text:q.text,source}))),
    btn('secondary small-action','Track',()=>perform(async()=>{await graphAction('question',{text:q.text,source});toast('Question tracked in My Work');})),
    btn('secondary small-action','Make task',()=>perform(()=>openManualTask(q.meeting_id,{text:q.text,evidence:q.evidence_timestamp||null,questionSource:{field:q.field,index:q.index,text:q.text,evidence_timestamp:q.evidence_timestamp||null},minutesRevision:q.minutes_revision}))));
   actions.classList.add('card-tools');for(const button of [...actions.children])compactAction(button,button.textContent==='Make task'?'taskAdd':button.textContent==='Track'?'star':'check');top.append(actions);main.append(top,meta);row.append(main);target.append(row);
@@ -3957,6 +3967,12 @@ function renderDailyAfter(meeting,busy){
  }
  if(reviewed.length){const archive=el('details','daily-reviewed');archive.append(el('summary','','Reviewed · '+reviewed.length));grouped(archive,reviewed);box.append(archive);}
 }
+function todayQuestions(today){
+ const open=(itemsData?.items||[]).filter(q=>q.kind==='question'&&questionOpen(q)&&!q.dismissed),mine=q=>!!managerSelf&&q.asked_to?.person_id===managerSelf;
+ return [...open.filter(mine).map(q=>({text:q.text,reason:'Asked to you'+(q.answer_partial?' · partial answer':''),date:q.due_date,question_id:q.id})),
+  ...open.filter(q=>!mine(q)&&q.due_date&&q.due_date<today).map(q=>({text:q.text,reason:'Overdue'+(q.asked_to?' · asked to '+answerPersonName(q.asked_to):''),date:q.due_date,question_id:q.id}))];
+}
+async function openQuestionsView(view){questionView=view;store('question-view',view);questionFilter='open';store('question-filter','open');workTab='questions';await $('open-tasks').onclick();}
 // One row of Needs me and Today: the text, why it is here, and the one action that opens it.
 function attentionLine(row){
  const line=el('div','daily-row'),main=el('div'),meta=[row.reason,row.project||row.person,row.date&&date(row.date)].filter(Boolean).join(' · ');
@@ -3964,6 +3980,7 @@ function attentionLine(row){
  if(row.review_id)line.append(actionBtn('secondary small-action','Open agreement',()=>openTeamReview(row.review_id)));
  else if(row.meeting_id)line.append(actionBtn('secondary small-action','Review daily',()=>openDailyReview(row.meeting_id)));
  else if(row.task_id)line.append(actionBtn('secondary small-action',row.action||'Open task',()=>openTaskPanel(row.task_id)));
+ else if(row.question_id)line.append(actionBtn('secondary small-action','Answer…',()=>openQuestionPanel(row.question_id)));
  return line;
 }
 // Weekly review (2026-12-15): the facts of one week by code, and up to three priorities with a note that the person
@@ -4119,6 +4136,8 @@ function renderToday(attention,upcoming={}){
   ['Ready to continue',groups.ready.map(item=>task(item,'Every task it waited for is finished',item.due_date)),'',null],
   ['Ready for review',groups.review.map(item=>({...task(item,'The work is delivered and waits for your check',item.due_date),action:'Review result'})),'',()=>openWorkView('review')],
   ['I promised to help',attention.groups.help||[],'',null],
+  // Questions on Today (2026-12-19): the ones asked to the person, then the overdue ones asked to others.
+  ['Questions for me',todayQuestions(today),'',()=>openQuestionsView('mine')],
  ];
  const split=AtlantaTasks.splitOnHold(sections.map(([,rows])=>rows),itemsData.items||[],{projects:projectList(),today,focus:groups.focus.map(item=>item.id)});split.sections.forEach((rows,i)=>{sections[i][1]=rows;});
  // One task, one card (2026-12-15): later sections add their reason to the first card instead of repeating the task.
@@ -4221,6 +4240,7 @@ function renderPrepare(data) {
   $('prepare-tasks').replaceChildren(...[...groups].sort(([a],[b])=>(a==='No owner')-(b==='No owner')||a.localeCompare(b)).flatMap(([owner,list])=>[el('h3','prepare-owner',owner+' · '+list.length),...list]));}
  $('prepare-questions').replaceChildren(...(data.questions.length?data.questions.map(question=>{
   const row=el('div','prepare-question'); row.append(el('span','change-kind',question.kind==='decide'?'Needs a decision':'Open question'),el('p','',question.text),sources([question.source]));
+  if(question.source?.meeting_id)row.append(actionBtn('secondary small-action prepare-answer','Answer…',()=>answerQuestion({text:question.text,source:{meeting_id:question.source.meeting_id,evidence_timestamp:question.source.timestamp||null}})));
   if(question.maybe_answered_by){row.classList.add('maybe-answered');row.append(el('p','hint','A later decision may answer it: '+question.maybe_answered_by.text),sources([question.maybe_answered_by.source]));}
   return row;}):[emptyNote('No open questions in the last meetings.')]));
  $('prepare-decisions').replaceChildren(...(data.decisions.length?data.decisions.map(decision=>{const row=el('div','prepare-question');row.append(el('p','',decision.text),sources([decision.source]));return row;}):[emptyNote('No accepted decisions yet. Accept decisions in Tasks & decisions.')]));
@@ -4244,7 +4264,9 @@ function resultRow(result) {
  if(result.status)meta.append(el('span','decision-status '+result.status,STATUS_LABELS[result.status]||result.status));
  const facts=[result.speaker,result.timestamp].filter(Boolean);if(facts.length)meta.append(el('span','',facts.join(' · ')));
  meta.append(sourceListen(result));
- main.append(top,meta,highlighted(result.snippet));row.append(main);return row;
+ main.append(top,meta,highlighted(result.snippet));
+ if(result.kind==='question'&&['open_questions','needs_decision'].includes(result.field))main.append(actionBtn('secondary small-action result-answer','Answer…',()=>answerQuestion({text:result.text,source:{meeting_id:result.meeting_id,evidence_timestamp:result.timestamp||null},item_id:result.item_id&&(itemsData?.items||[]).some(i=>i.id===result.item_id&&i.kind==='question')?result.item_id:null})));
+ row.append(main);return row;
 }
 async function openFind(query) {
  if(!(await leaveEdits())) return; dirtyTranscript=dirtyNotes=false; selected=null; show('find'); renderLibrary();
@@ -4832,7 +4854,7 @@ function closingSummary(project,items){
  const tasks=items.filter(i=>i.kind==='task'&&i.acceptance_state!=='proposed'&&!i.dismissed),open=tasks.filter(t=>AtlantaTasks.isOpen(t)),review=open.filter(t=>AtlantaTasks.workflow(t)==='review').length;
  const reached=(project.milestones||[]).filter(m=>m.state==='reached').length,unreached=(project.milestones||[]).length-reached;
  const done=[[tasks.filter(t=>AtlantaTasks.workflow(t)==='done').length,'completed task'],[reached,'reached milestone']].filter(([n])=>n).map(([n,label])=>'✓ '+AtlantaUX.count(n,label));
- const left=[[open.length,'open task'],[review,'result awaiting acceptance','results awaiting acceptance'],[items.filter(i=>i.kind==='question'&&i.status==='open').length,'open question'],
+ const left=[[open.length,'open task'],[review,'result awaiting acceptance','results awaiting acceptance'],[items.filter(i=>i.kind==='question'&&questionOpen(i)).length,'open question'],
   [(project.risks||[]).filter(r=>r.open).length,'open risk'],[unreached,'milestone not reached','milestones not reached']].filter(([n])=>n).map(([n,one,many])=>'⚠ '+(n===1?'1 '+one:many?n+' '+many:AtlantaUX.count(n,one)));
  return {done,left};
 }
@@ -4981,7 +5003,7 @@ function renderWorkspace(){
   if(real){const owner=(state.people||[]).find(p=>p.id===current.owner_person_id)?.name,facts=[owner&&'Owner '+owner,current.target_date&&'Target '+date(current.target_date)].filter(Boolean).join(' · ');if(facts)top.append(el('span','hint project-facts',facts));
    box.append(projectStage(current,data.items||[]),...[projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));addProjectJump(box);}
   for(const [kind,title] of Object.entries(kinds)){
-   const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?i.status==='open':i.status==='accepted'));
+   const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?questionOpen(i):i.status==='accepted'));
    if(rows.length){box.append(el('h3','',title+' · '+rows.length));for(const item of rows.slice(0,5))box.append(workCard(item));
     // The heading counts the open items; Work lists every item of the kind, also closed ones.
     if(rows.length>5)box.append(actionBtn('secondary small-action workspace-show-all','All '+title.toLowerCase()+' in Work →',async()=>{workspaceSection='work';workspaceWorkKind=kind;workspaceTaskStatus='open';renderWorkspace();syncRoute(true);}));}

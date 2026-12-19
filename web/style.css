@@ -1128,6 +1128,18 @@ dialog.dialog-scrolls .dialog-foot{border-top:1px solid var(--line);padding-top:
 .sidebar footer #rail-toggle .nav-label{display:none}.sidebar footer #rail-toggle .nav-icon{width:18px;height:18px}
 .sidebar footer #rail-toggle:hover{background:var(--side-hover);color:var(--side-ink)}
 @media(max-width:1000px){.sidebar footer #rail-toggle{display:none}}
+/* Sidebar groups (2026-12-19, Plane-like navigation): Personal, Workspace, Meetings and Sources. A group label is a quiet
+   sentence-case line; in the folded rail and in a narrow window it becomes a thin separator, and the order carries the groups.
+   A source page shows the source alone: the My Work tabs and the source tabs step back. */
+.primary-navigation .nav-group{margin:14px 0 2px;padding:0 12px;font-size:var(--font-xs);font-weight:var(--weight-semibold);line-height:var(--line-compact);color:var(--side-muted)}
+.primary-navigation .nav-group:first-child{margin-top:4px}
+@media(max-width:1000px){.primary-navigation .nav-group{width:28px;height:1px;margin:6px auto;padding:0;overflow:hidden;font-size:0;background:var(--side-line)}.primary-navigation .nav-group:first-child{display:none}}
+@media(min-width:1001px){body.rail-collapsed .primary-navigation .nav-group{width:28px;height:1px;margin:6px auto;padding:0;overflow:hidden;font-size:0;background:var(--side-line)}body.rail-collapsed .primary-navigation .nav-group:first-child{display:none}}
+#tasks.source-mode .work-tabs-row,#tasks.source-mode #source-tabs{display:none}
+/* Compact rows in the expanded sidebar of a wide window (2026-12-19): the groups add rows, so a row is 32px and the gaps are
+   small; the icon rail keeps its own sizes. */
+@media(min-width:1001px){body:not(.rail-collapsed) .primary-navigation{gap:2px;margin:12px 0 8px}body:not(.rail-collapsed) .sidebar .primary-navigation .sidebar-link{min-height:32px;padding:6px 12px}}
+
 @media(min-width:1001px){
  body.rail-collapsed{--rail-size:72px}
  body.rail-collapsed .sidebar{padding:20px 10px;align-items:center}body.rail-collapsed .sidebar .brand{margin:0 0 18px}body.rail-collapsed .sidebar .brand-icon{width:40px;height:40px}

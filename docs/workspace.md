@@ -387,7 +387,7 @@ still shows it. Atlanta checks this by code, against the signals of the new incr
 
 Dates are shown/entered as **dd.mm.yyyy** (date/time: **dd.mm.yyyy · HH:MM**, Europe/Sofia), while API and archive date-only fields retain ISO values. The compact Library keeps Search, Project and Period visible, with additional filters under More filters. Filters stay in session state when returning to the Library.
 
-**My Work → Sources** groups Gmail, Chat and GitHub. **Suggest a task** opens a source-aware editor; generate with the shown AI provider or write manually, choose a project, then **Create task**. Generation can be cancelled. Draft retention is optional and limited to 24 hours on this Mac. A successful task creation remains successful even if refreshing its list fails; **Open task** returns directly to it.
+**Sources** in the sidebar opens Gmail, Google Chat, GitHub and AgentMail. Each source has its own address (`?view=work&tab=gmail`). **Suggest a task** opens a source-aware editor; generate with the shown AI provider or write manually, choose a project, then **Create task**. Generation can be cancelled. Draft retention is optional and limited to 24 hours on this Mac. A successful task creation remains successful even if refreshing its list fails; **Open task** returns directly to it.
 
 Project and meeting type are visible before recording. Project-level **Prepare me** includes externally sourced tasks explicitly assigned to that project. Transcript/note edits are protected from late refreshes and navigation races, and calendar Clear updates the saved due date.
 

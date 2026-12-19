@@ -44,7 +44,7 @@ vm.runInContext(slice('// Slim rail (2026-12-18)','const settingsGlyph='),c);
  assert.deepEqual(calls.filter(x=>x.startsWith('api:')),['api:/api/items?light=1'],'a view without the task list reads it once, from this Mac');
  assert.equal(elements['jump-dialog'].open,true);assert(calls.includes('focus:jump-query'));
  const titles=()=>elements['jump-results'].children.filter(n=>n.tag==='button').map(n=>n.children[0].textContent);
- assert.deepEqual(titles().slice(0,3),['Today','My Work','Team'],'an empty query lists the views first');
+ assert.deepEqual(titles().slice(0,3),['Today','My Work','Projects'],'an empty query lists the views first, in sidebar order');
  assert(titles().includes('Search & ask')&&titles().includes('Calendar')&&titles().includes('Keyboard shortcuts'),'all eight views and every action show');
  elements['jump-query'].value='seed';elements['jump-query'].oninput();
  assert.deepEqual(titles(),['Seed planning','Order seeds','Search everything for “seed”'],'hidden and proposed tasks stay out; Search & ask comes last');

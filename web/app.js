@@ -632,7 +632,7 @@ async function applyRoute(){
    try{await openMeeting(meeting);}catch(e){if(e.status!==404)throw e;await openConversations();error('This meeting is no longer on this Mac. It may have been deleted.');return;}
    // No tab in the address means the meeting's own first tab, so a link and a reload open what a click opens.
    const tab=q.get('tab');if(view==='detail')switchTab(['review','daily','summary','outcomes','notes','team','analytics'].includes(tab)||tab==='transcript'?tab:defaultMeetingTab(detail));}
-  else if(target==='work'){if(q.get('tab')==='suggested')await openTaskInbox();else{if(WORK_PANELS[q.get('tab')])workTab=q.get('tab');await $('open-tasks').onclick();}const source=q.get('source');if(workTab==='gmail'&&source)await openMail(source);else if(workTab==='chat'&&source){chatSpace=source;await loadChat();}else if(workTab==='github'){if(q.get('section')==='reports'){showGitHubSection('reports');if(q.get('report'))await openRepoReport(q.get('report'));}else if(source&&/^\d+$/.test(source))await openGitHubItem(Number(source));}}
+  else if(target==='work'){if(q.get('tab')==='suggested')await openTaskInbox();else{if(WORK_PANELS[q.get('tab')])workTab=q.get('tab');else if(SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';await $('open-tasks').onclick();}const source=q.get('source');if(workTab==='gmail'&&source)await openMail(source);else if(workTab==='chat'&&source){chatSpace=source;await loadChat();}else if(workTab==='github'){if(q.get('section')==='reports'){showGitHubSection('reports');if(q.get('report'))await openRepoReport(q.get('report'));}else if(source&&/^\d+$/.test(source))await openGitHubItem(Number(source));}}
   else if(target==='projects'){
    const project=q.get('project')||'',select=$('workspace-project');
    if(project&&![...select.options].some(o=>o.value===project))select.append(option(project,project));select.value=project;
@@ -703,7 +703,7 @@ function setConnection(message){const node=$('connection');if(node.textContent==
 function show(which) {const changed=view!==which;if(which!=='tasks'&&$('task-panel').open&&$('task-panel').classList.contains('docked'))$('task-panel').close();if(changed)readers.invalidate();for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;view=which; if(LIBRARY_VIEWS.includes(which))store('library-view',which); // Search & ask has its own entry, so Library is current for its other tabs only.
  // Calendar has its own rail entry (2026-12-18), so the Library entry is current for the other Library pages only.
  const library=LIBRARY_VIEWS.includes(which)&&!['find','calendar'].includes(which); for(const id of ['setup','recording','detail','today','weekly','tasks','team','analytics','prepare','find','projects','conversations','calendar','importing']) $(id).hidden=id!==which; $('open-today').classList.toggle('current',which==='today'); $('open-tasks').classList.toggle('current',which==='tasks'); $('open-team').classList.toggle('current',which==='team'); $('open-projects').classList.toggle('current',which==='projects'); $('open-conversations').classList.toggle('current',library);$('open-calendar').classList.toggle('current',which==='calendar');
- syncPageHeader(which);for(const [id,on] of [['open-today',which==='today'],['open-tasks',which==='tasks'],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library],['open-calendar',which==='calendar']]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute();
+ syncPageHeader(which);for(const [id,on] of [['open-today',which==='today'],['open-tasks',which==='tasks'&&!SOURCE_TABS.includes(workTab)],['open-team',which==='team'],['open-projects',which==='projects'],['open-conversations',library],['open-calendar',which==='calendar']]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');}markSourceLinks();if(LIBRARY_VIEWS.includes(which))$(which).prepend($('library-tabs'));$('library-tabs').hidden=!LIBRARY_VIEWS.includes(which);for(const b of $('library-tabs').querySelectorAll('button')){const on=b.dataset.library===which;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));} $('open-analytics').classList.toggle('current',which==='analytics'); $('open-prepare').classList.toggle('current',which==='prepare'); $('open-find').classList.toggle('current',which==='find'); renderRecordingBar();if(changed)window.scrollTo(0,0); syncRoute();
  // A view change is a page change for the keyboard and the screen reader: the new heading takes the focus (2026-12-07).
  // The compact views keep their heading in the top bar, so it is looked up there first.
  if(changed&&document.activeElement){const heading=$('page-header')?.querySelector?.('h1')||$(which)?.querySelector?.('h1');if(heading){heading.tabIndex=-1;heading.focus?.({preventScroll:true});}} }
@@ -3294,6 +3294,13 @@ function renderTasks() {
  restoreFocus(spot);
 }
 // My Work shows one section at a time. Tasks and Decisions share one panel; each source loads when its tab opens.
+// Sources are sidebar destinations of their own (2026-12-19); they keep their addresses (?view=work&tab=gmail), so every
+// link, ⌘K entry and badge still opens them. A source page shows the source alone, without the My Work tabs.
+const SOURCE_TABS=['gmail','chat','github','agentmail'],SOURCE_NAMES={gmail:'Gmail',chat:'Google Chat',github:'GitHub',agentmail:'AgentMail'};
+function markSourceLinks(){const source=view==='tasks'&&SOURCE_TABS.includes(workTab)?workTab:'';
+ for(const link of document.querySelectorAll('.source-link')){link.classList.toggle('current',link.dataset.source===source);if(link.dataset.source===source)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');}
+ $('open-tasks').classList.toggle('current',view==='tasks'&&!source);if(source)$('open-tasks').removeAttribute('aria-current');else if(view==='tasks')$('open-tasks').setAttribute('aria-current','page');
+ $('tasks').classList.toggle('source-mode',!!source);$('tasks-title').textContent=source?SOURCE_NAMES[source]:'My Work';}
 const WORK_PANELS={task:'items-panel',decision:'items-panel',questions:'questions-panel',review:'review-queue-panel',gmail:'gmail-panel',chat:'chat-panel',github:'github-panel',agentmail:'agentmail-panel'};
 let workTab='task';try{workTab=WORK_PANELS[localStorage.getItem('work-tab')]?localStorage.getItem('work-tab'):'task';}catch{}
 // The Inbox is the Inbox view of the Tasks tab: everything that waits for a decision in one place.
@@ -3303,7 +3310,7 @@ function showWorkTab(tab){
  // Decisions are text in the meeting notes unless AI meeting items are on (2026-11-12); My Work then has no Decisions tab.
  const decisionsTab=$('work-tabs').querySelector('[data-work-tab=decision]');decisionsTab.hidden=!state?.settings?.meeting_task_ai;if(tab==='decision'&&decisionsTab.hidden)tab='task';
  if(tab==='sources')tab=stored('last-source-tab')||'gmail';if(['gmail','chat','github','agentmail'].includes(tab))store('last-source-tab',tab);
- if(tab!==workTab)readers.invalidate();workTab=tab;syncRoute(true);try{localStorage.setItem('work-tab',tab);}catch{}
+ if(tab!==workTab)readers.invalidate();workTab=tab;if(!SOURCE_TABS.includes(tab))store('last-work-tab',tab);syncRoute(true);markSourceLinks();try{localStorage.setItem('work-tab',tab);}catch{}
  for(const button of $('work-tabs').querySelectorAll('button')){const current=button.dataset.workTab===tab||button.dataset.workTab==='sources'&&['gmail','chat','github','agentmail'].includes(tab);button.classList.toggle('selected',current);button.setAttribute('aria-selected',String(current));}
  $('source-tabs').hidden=!['gmail','chat','github','agentmail'].includes(tab);for(const button of $('source-tabs').querySelectorAll('button')){const current=button.dataset.workTab===tab;button.classList.toggle('selected',current);button.setAttribute('aria-selected',String(current));}
  for(const id of new Set(Object.values(WORK_PANELS)))$(id).hidden=id!==WORK_PANELS[tab];
@@ -4272,6 +4279,7 @@ $('open-tasks').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;di
  // My Work opens on All tasks when the saved view is an empty Inbox (2026-11-12); a link to the Inbox still opens it.
  const waiting=(itemsData?.graph?.proposals||[]).some(p=>p.state==='pending')||(itemsData?.items||[]).some(i=>i.acceptance_state==='proposed'&&!i.dismissed);
  if(managerView==='inbox'&&!inboxOnPurpose&&!waiting){managerView='all';store('manager-view','all');}inboxOnPurpose=false;showWorkTab(workTab);renderLibrary();if(workTab!=='review')perform(loadReviewQueue);});
+for(const link of document.querySelectorAll('.source-link'))link.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;workTab=link.dataset.source;await $('open-tasks').onclick();});
 $('open-analytics').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;show('analytics');await loadAnalytics();renderLibrary();});
 $('analytics-apply').onclick=()=>perform(loadAnalytics);
 $('analytics-reset').onclick=()=>perform(async()=>{for(const id of ['analytics-from','analytics-to','analytics-speaker','analytics-topic'])$(id).value='';await loadAnalytics();});
@@ -6792,7 +6800,7 @@ for(const button of document.querySelectorAll('.sidebar>button,.primary-navigati
  button.setAttribute('aria-label',button.id==='open-tasks'?'My Work':button.textContent.replace(/↗/g,'').trim());button.title=button.getAttribute('aria-label');
  for(const node of [...button.childNodes])if(node.nodeType===3&&node.textContent.trim()){const label=el('span','nav-label',node.textContent);node.replaceWith(label);}
 }
-for(const link of document.querySelectorAll('.primary-navigation a')){const navigate=link.onclick;link.onclick=event=>{if(event&&(event.button>0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey))return;event?.preventDefault();return navigate();};}
+for(const link of document.querySelectorAll('.primary-navigation a')){const navigate=link.onclick;link.onclick=event=>{if(event&&(event.button>0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey))return;event?.preventDefault();if(event&&link.id==='open-tasks'&&SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';return navigate();};}
 $('header-import').onclick=()=>perform(openImport);
 // Slim rail (2026-12-18): the person folds the sidebar to its icons at any width, and the choice stays on this Mac.
 // Below 1000px the sidebar is a rail anyway, so the button hides there.
@@ -6813,7 +6821,7 @@ function jumpSources(){
  const projects=new Map(projectList().map(p=>[p.id,p.name]));
  const openProject=id=>{const select=$('workspace-project');if(![...select.options].some(o=>o.value===id))select.append(option(id,id));select.value=id;workspaceSection='overview';workspaceWorkKind='';return $('open-projects').onclick();};
  return [
-  go('Today','open-today'),go('My Work','open-tasks'),go('Team','open-team'),go('Library','open-conversations'),go('Calendar','open-calendar'),go('Projects','open-projects'),go('Prepare me','open-prepare'),go('Search & ask','open-find'),
+  go('Today','open-today'),{...go('My Work','open-tasks'),run:()=>{if(SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';return $('open-tasks').onclick();}},go('Projects','open-projects'),go('Team','open-team'),go('Library','open-conversations'),go('Calendar','open-calendar'),go('Prepare me','open-prepare'),go('Search & ask','open-find'),go('Gmail','open-gmail'),go('Google Chat','open-chat'),go('GitHub','open-github'),go('AgentMail','open-agentmail'),
   act('New meeting',()=>$('new-meeting').onclick()),act('New task',()=>openManualTask()),act('Weekly review',()=>openWeekly('')),act('Settings',()=>openSettings()),act('Keyboard shortcuts',()=>openShortcuts()),
   ...projectList().map(p=>({group:'Projects',title:p.name,detail:p.archived?'Archived':'Project',run:()=>openProject(p.id)})),
   ...(state?.people||[]).map(p=>({group:'People',title:p.name,detail:'Person',run:()=>openTeamPerson(p.id)})),

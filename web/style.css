@@ -1590,6 +1590,19 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 #settings-dialog .settings-section>legend{float:left;width:100%;margin:0 0 10px;padding:0;font:700 15px/1.3 var(--display);letter-spacing:-.1px;color:var(--text-strong)}
 #settings-dialog .settings-section>legend+*{clear:both}
 
+/* Settings → Projects (2026-12-19, Stitch): each project is a card whose name is in the display face; the goal and the other
+   names are inset rows with their edit button on the right. Rename and Delete (the last two buttons of a project or series
+   line) show on hover and on keyboard focus, and always on a touch screen; they stay in the Tab order. */
+#project-list .project-entry{padding:12px 14px;border-radius:12px;background:var(--card)}
+#project-list .project-entry>.scope-entry.projects>strong{font:700 15px/1.3 var(--display);color:var(--text-strong)}
+#project-list .project-entry>.project-goal{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;max-width:none;margin:6px 0 0;padding:8px 12px;border-radius:8px;background:var(--surface)}
+#project-list .project-entry>.project-goal>.project-goal-text{flex:1 1 240px;margin:0}
+#project-list .project-entry>.project-goal>button.quiet{flex:none;color:var(--green)}
+#project-list .project-entry>.project-goal:has(>textarea,>input){display:block}
+#project-list .scope-entry>button:is(:last-child,:nth-last-child(2)){opacity:0;transition:opacity var(--motion-state) ease-out}
+#project-list .project-entry:is(:hover,:focus-within) .scope-entry>button:is(:last-child,:nth-last-child(2)){opacity:1}
+@media(pointer:coarse){#project-list .scope-entry>button:is(:last-child,:nth-last-child(2)){opacity:1}}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

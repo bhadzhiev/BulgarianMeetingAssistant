@@ -11,7 +11,7 @@ assert.match(css,/\.card-heading>:first-child\{margin-right:auto!important\}/);
 assert.match(app,/function emptyNote\(text\) \{ return el\('p', 'hint empty-note', text\); \}/);
 assert.match(css,/#workspace-content>\.hint:not\(\.empty-note\)\{display:none\}/);
 // Task and conversation titles use the text colour, not the quiet button grey.
-assert.match(css,/\.tracked-text\.task-title,\.conversation-title\{color:var\(--ink\)\}/);
+assert.match(css,/\.tracked-text\.task-title,\.conversation-title\{color:var\(--text-strong\)\}/);
 // A generated title joins the date line; pending and failed titles keep their own line.
 assert.match(app,/const titleNote=d\.title_status==='generated'&&!d\.title_error;if\(titleNote\)\$\('detail-date'\)\.textContent\+=' · AI title';/);
 // The My Work subtitle describes the shown tab; task counts never replace it on other tabs.

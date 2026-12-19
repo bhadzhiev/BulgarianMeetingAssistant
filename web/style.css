@@ -1699,6 +1699,15 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .team-review-body .markdown li{margin:3px 0;line-height:1.55}
 .team-review-body .markdown em{color:var(--muted)}
 
+/* Large empty states (2026-12-19, Stitch): an empty list starts with a soft circle and a tray mark above its heading, and the
+   heading uses the display face, so an empty page reads as a place to start, not as a missing page. The mark is an inline
+   SVG mask: nothing loads from the network. */
+.empty-work{padding:32px 18px 28px}
+.empty-work::before{content:'';display:block;width:52px;height:52px;margin:0 auto 14px;border-radius:50%;background:var(--accent-soft)}
+.empty-work::after{content:'';position:absolute;left:50%;top:32px;width:52px;height:52px;margin-left:-26px;background:var(--green);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center/22px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E") center/22px no-repeat;pointer-events:none}
+.empty-work{position:relative}
+.empty-work>:is(h2,h3){font-family:var(--display);font-weight:700;color:var(--text-strong)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

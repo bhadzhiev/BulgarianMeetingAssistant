@@ -1853,6 +1853,15 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .meeting-summary .note-section{margin:0 0 20px}
 .meeting-summary .note-section:last-child{margin-bottom:0}
 .meeting-summary .note-section>h3:first-child{margin-top:0}
+/* Planned tasks in Tasks & decisions (2026-12-19): the label and the title stand left of the Create button, so the
+   button no longer takes a row of its own; narrow windows keep one column. */
+@media(min-width:701px){
+ .note-section .tracked-task .tracked-main>.meeting-task-stage{grid-column:1;grid-row:1;margin:0}
+ .note-section .tracked-task .tracked-main>.tracked-text{grid-row:2}
+ .note-section .tracked-task .tracked-main>.task-item-actions{grid-row:1/3;align-self:center}
+ .note-section .meeting-task-suggestion .task-item-actions{margin-top:0}
+}
+.note-section .tracked-task .meeting-task-stage>.hint{margin:0}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

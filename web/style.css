@@ -1076,6 +1076,10 @@ button.is-done::after{content:'✓';display:inline-block;margin-left:.45em;font-
 button.primary.is-done::after{color:inherit}
 /* A modal dialog that the action opened owns the feedback while it is open. */
 :root:has(dialog:modal) #activity{display:none}
+/* The status line while a modal dialog waits for the person (2026-12-19): the dialog owns the feedback (see #activity), so
+   "New project · in progress…" does not show while the person still types. A background job keeps its line, and a button
+   inside the dialog keeps its own spinner. */
+:root:has(dialog:modal) #activity-status:not(.background){display:none}
 :root:has(dialog:modal) :is(main,.sidebar) button.is-busy::after{display:none}
 
 /* Navigation polish: one line for the library link, the options label next to its arrow, room for three answers. */
@@ -1665,11 +1669,6 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-form input[type=color]{display:block;width:56px;height:36px;padding:3px;border-radius:10px}
 #project-form input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 #project-form input[type=color]::-webkit-color-swatch{border:0;border-radius:7px}
-
-/* The status line while a modal dialog waits for the person (2026-12-19): the dialog owns the feedback (see #activity), so
-   "New project · in progress…" does not show while the person still types. A background job keeps its line, and a button
-   inside the dialog keeps its own spinner. */
-:root:has(dialog:modal) #activity-status:not(.background){display:none}
 
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside

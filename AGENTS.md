@@ -130,7 +130,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   `make_decision`: an accepted decision with `made_from: question`, listed also without AI meeting items). Possible
   answers (`app/possible_answers.py`, `/api/questions/possible-answers`) are found by code on request, never answer a
   question by themselves, and a skipped one (`possible_answers_dismissed`) never returns; a possible answer keeps a
-  question unresolved in Prepare me and the daily review.
+  question unresolved in Prepare me and the daily review. Find answer (`app/question_draft.py`) sends nothing; an AI draft
+  sends only the selected passages after a preview and its approval token, and fills the answer field; the email draft is
+  never sent by Atlanta (copy or mail app).
 - Task hierarchy: `parent_task_id` links one level of subtasks; `app/task_hierarchy.py` owns revision-checked, idempotent grouping. Detaching preserves tasks, deleting a parent detaches its children, and email drafts include only explicitly selected tasks.
 
 ## Code conventions

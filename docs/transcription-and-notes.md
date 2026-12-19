@@ -538,6 +538,13 @@ updates, next steps), an accepted decision or a saved source quote that shares e
 is no AI request. Each one shows its original evidence. **Use as answer** puts it into the answer field with its meeting
 moment; only **Save** answers the question. **Skip** is kept on Save, and a skipped one never returns. A question with a
 possible answer stays unresolved in Prepare me and in the daily review until the person confirms an answer.
+
+**Find answer** (2026-12-19) lists the passages of your meetings that search finds for the question; it sends nothing.
+**Use as answer** puts one passage into the answer field with its meeting moment. **Draft with AI…** works only with the
+passages you select: a preview first names the model, its address and the exact text, and only **Send to AI** sends
+them. The draft goes into the answer field with its sources, and only **Save** answers the question. **Draft email…**
+prepares an email to the person the question is asked to (or, once answered, to the person who raised it). Atlanta never
+sends it: **Copy text** or **Open in mail app**.
 **Edit** and **Delete** work on every question, task and
 decision, also on items with saved sources. Delete removes the links to other items; the saved source
 quotes stay. Proposal Link adds sources without merging away IDs or history.

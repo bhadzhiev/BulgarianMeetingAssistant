@@ -1670,6 +1670,20 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-form input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 #project-form input[type=color]::-webkit-color-swatch{border:0;border-radius:7px}
 
+/* Before the daily (2026-12-19, Stitch): compact cards. The agenda head carries its tools on one line; the earlier dailies
+   are a slim disclosure until opened; each person is a card with the avatar head, a mono label for Tasks and each task as an
+   inset row with its actions on the right. #daily-before outweighs the older daily rules below (2961, 3227). */
+#daily-before>.daily-panel{margin:0 0 12px;padding:14px 16px;border-radius:12px}
+#daily-before>.daily-panel>.card-heading{margin:0;align-items:center}
+#daily-before>.daily-panel>.card-heading>h2{font:700 17px/1.3 var(--display);color:var(--text-strong)}
+#daily-before>.earlier-dailies:not([open]){padding:10px 16px}
+#daily-before>.earlier-dailies>summary{font-size:13px;color:var(--muted);cursor:pointer}
+#daily-before>.daily-person>.daily-person-head{margin:0;font:700 16px/1.3 var(--display);color:var(--text-strong)}
+#daily-before>.daily-person>h3{margin:10px 0 0;font:500 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#daily-before>.daily-person .daily-row{margin:6px 0 0;padding:10px 12px;border-top:0;border-radius:10px;background:var(--surface)}
+#daily-before>.daily-person .daily-row .hint{margin:4px 0 0}
+#daily-before>.daily-person .daily-row>.action-group{margin:0}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

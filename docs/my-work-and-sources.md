@@ -157,7 +157,7 @@ show a mark.
 
 ## AgentMail: a dedicated test inbox
 
-Open **My Work → Sources → AgentMail** and connect a single `@agentmail.to` inbox with an
+Open **AgentMail** under **Sources** in the sidebar and connect a single `@agentmail.to` inbox with an
 inbox-scoped API key granting `inbox_read` and `message_read`. Atlanta saves the credential in
 macOS Keychain. **Refresh inbox** lists up to 50 recent incoming messages. Open a message to read
 its text. Forwarded messages retain their text and replies prefer the provider's extracted reply.

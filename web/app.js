@@ -634,7 +634,7 @@ async function applyRoute(){
    try{await openMeeting(meeting);}catch(e){if(e.status!==404)throw e;await openConversations();error('This meeting is no longer on this Mac. It may have been deleted.');return;}
    // No tab in the address means the meeting's own first tab, so a link and a reload open what a click opens.
    const tab=q.get('tab');if(view==='detail')switchTab(['review','daily','summary','outcomes','notes','team','analytics'].includes(tab)||tab==='transcript'?tab:defaultMeetingTab(detail));}
-  else if(target==='work'){if(q.get('tab')==='suggested')await openTaskInbox();else{if(WORK_PANELS[q.get('tab')])workTab=q.get('tab');else if(SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';await $('open-tasks').onclick();}const source=q.get('source');if(workTab==='gmail'&&source)await openMail(source);else if(workTab==='chat'&&source){chatSpace=source;await loadChat();}else if(workTab==='github'){if(q.get('section')==='reports'){showGitHubSection('reports');if(q.get('report'))await openRepoReport(q.get('report'));}else if(source&&/^\d+$/.test(source))await openGitHubItem(Number(source));}}
+  else if(target==='work'){if(q.get('tab')==='suggested')await openTaskInbox();else{if(q.get('tab')==='sources')workTab=stored('last-source-tab')||'gmail';else if(WORK_PANELS[q.get('tab')])workTab=q.get('tab');else if(SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';await $('open-tasks').onclick();}const source=q.get('source');if(workTab==='gmail'&&source)await openMail(source);else if(workTab==='chat'&&source){chatSpace=source;await loadChat();}else if(workTab==='github'){if(q.get('section')==='reports'){showGitHubSection('reports');if(q.get('report'))await openRepoReport(q.get('report'));}else if(source&&/^\d+$/.test(source))await openGitHubItem(Number(source));}}
   else if(target==='projects'){
    const project=q.get('project')||'',select=$('workspace-project');
    if(project&&![...select.options].some(o=>o.value===project))select.append(option(project,project));select.value=project;
@@ -3310,10 +3310,10 @@ function openTaskInbox(){managerView='inbox';store('manager-view','inbox');workT
 function showWorkTab(tab){
  // Decisions are text in the meeting notes unless AI meeting items are on (2026-11-12); My Work then has no Decisions tab.
  const decisionsTab=$('work-tabs').querySelector('[data-work-tab=decision]');decisionsTab.hidden=!state?.settings?.meeting_task_ai;if(tab==='decision'&&decisionsTab.hidden)tab='task';
+ // Sources are sidebar entries (2026-12-19); an old address with tab=sources opens the last source.
  if(tab==='sources')tab=stored('last-source-tab')||'gmail';if(['gmail','chat','github','agentmail'].includes(tab))store('last-source-tab',tab);
  if(tab!==workTab)readers.invalidate();workTab=tab;if(!SOURCE_TABS.includes(tab))store('last-work-tab',tab);syncRoute(true);markSourceLinks();try{localStorage.setItem('work-tab',tab);}catch{}
- for(const button of $('work-tabs').querySelectorAll('button')){const current=button.dataset.workTab===tab||button.dataset.workTab==='sources'&&['gmail','chat','github','agentmail'].includes(tab);button.classList.toggle('selected',current);button.setAttribute('aria-selected',String(current));}
- $('source-tabs').hidden=!['gmail','chat','github','agentmail'].includes(tab);for(const button of $('source-tabs').querySelectorAll('button')){const current=button.dataset.workTab===tab;button.classList.toggle('selected',current);button.setAttribute('aria-selected',String(current));}
+ for(const button of $('work-tabs').querySelectorAll('button')){const current=button.dataset.workTab===tab;button.classList.toggle('selected',current);button.setAttribute('aria-selected',String(current));}
  for(const id of new Set(Object.values(WORK_PANELS)))$(id).hidden=id!==WORK_PANELS[tab];
  for(const timer of [mailTimer,chatTimer,ghTimer,repoTimer])if(timer)clearTimeout(timer);mailTimer=chatTimer=ghTimer=repoTimer=null;
  if(tab==='task'||tab==='decision'){itemKind=tab;renderTasks();}
@@ -3326,7 +3326,7 @@ function showWorkTab(tab){
   review:()=>'Meetings that still wait for your review',agentmail:()=>'Incoming mail for Atlanta',gmail:()=>'Read-only sources on this Mac: Gmail, Chat and GitHub',chat:()=>'Read-only sources on this Mac: Gmail, Chat and GitHub',github:()=>'Read-only sources on this Mac: Gmail, Chat and GitHub'};
  if(summaries[tab])$('tasks-summary').textContent=summaries[tab]();
 }
-for(const button of document.querySelectorAll('#work-tabs button,#source-tabs button')) button.onclick=()=>showWorkTab(button.dataset.workTab);
+for(const button of document.querySelectorAll('#work-tabs button')) button.onclick=()=>showWorkTab(button.dataset.workTab);
 // One queue for the whole library: each row opens the meeting at the step that resolves it.
 async function loadReviewQueue(){
  const request=readers.start('review-queue'),data=await api('/api/review-queue');if(!readers.current(request))return;
@@ -5662,7 +5662,6 @@ $('settings-new-project').onclick=()=>perform(async()=>{if(await createProject()
 for(const b of $('workspace-tabs').querySelectorAll('button'))b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;workspaceSection=b.dataset.section;renderWorkspace();syncRoute(true);});
 // Every tab strip gets the same keyboard behaviour and the same single tab stop (2026-12-07).
 wireTablist($('work-tabs'),tab=>$(WORK_PANELS[tab.dataset.workTab]));
-wireTablist($('source-tabs'),tab=>$(WORK_PANELS[tab.dataset.workTab]));
 wireTablist($('team-tabs'),tab=>$('team-'+tab.dataset.teamTab+'-panel'));
 wireTablist($('workspace-tabs'));
 wireTablist($('library-tabs'),tab=>$(tab.dataset.library));

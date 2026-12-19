@@ -653,7 +653,7 @@ details.import-card[open]>summary h2::after{content:' ▾'}
 
 .task-source blockquote{white-space:pre-wrap;max-height:180px;overflow:auto;font-size:var(--font-sm);margin:10px 0;padding:12px;background:var(--surface);border-radius:8px}.task-source summary{cursor:pointer;color:var(--muted)}#task-panel button{margin:8px 8px 0 0}
 
-.source-tabs{margin-top:-10px;padding-left:12px;border-left:2px solid var(--line)}.filter-search{min-width:0}.date-day:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.filter-search{min-width:0}.date-day:focus-visible{outline:2px solid var(--green);outline-offset:1px}
 
 .segment-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.diagnostics-button{float:right;font-size:var(--font-xs);padding:3px 6px;color:var(--muted)}.report-findings{min-width:0}.heading{margin-bottom:28px}#conversations>.heading,#tasks>.heading,#projects>.heading{margin-top:28px}#conversations h1,#tasks h1,#projects h1{font-size:var(--font-lg)}.date-error[hidden]{display:none}.date-trigger svg{width:18px;height:18px;display:block}
 
@@ -1127,7 +1127,7 @@ dialog.dialog-scrolls .dialog-foot{border-top:1px solid var(--line);padding-top:
 .primary-navigation .nav-group:first-child{margin-top:4px}
 @media(max-width:1000px){.primary-navigation .nav-group{width:28px;height:1px;margin:6px auto;padding:0;overflow:hidden;font-size:0;background:var(--side-line)}.primary-navigation .nav-group:first-child{display:none}}
 @media(min-width:1001px){body.rail-collapsed .primary-navigation .nav-group{width:28px;height:1px;margin:6px auto;padding:0;overflow:hidden;font-size:0;background:var(--side-line)}body.rail-collapsed .primary-navigation .nav-group:first-child{display:none}}
-#tasks.source-mode .work-tabs-row,#tasks.source-mode #source-tabs{display:none}
+#tasks.source-mode .work-tabs-row{display:none}
 /* Compact rows in the expanded sidebar of a wide window (2026-12-19): the groups add rows, so a row is 32px and the gaps are
    small; the icon rail keeps its own sizes. */
 @media(min-width:1001px){body:not(.rail-collapsed) .primary-navigation{gap:2px;margin:12px 0 8px}body:not(.rail-collapsed) .sidebar .primary-navigation .sidebar-link{min-height:32px;padding:6px 12px}}

@@ -161,7 +161,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   A source is a destination: it keeps its address, Jump to entry and badge, and My Work then shows only that source.
   Calendar has its own entry after Library, and Library is current for its other pages only. The recent meetings and
   their project filter are a card at the top of Library (2026-12-19); Library has the Conversations and Analytics tabs
-  and Import. Jump to (⌘K) lists the
+  and Import. My Work has three levels (2026-12-19): the tabs (Tasks, Decisions, Questions, Meetings to review), the
+  views (Inbox, My tasks, Delegated, Follow-up, Review, All tasks) and the status filters; it has no Sources tab. Jump to (⌘K) lists the
   views, actions, projects, people, meetings and open tasks that the page already has, sends no AI request, and hands the
   words to Search & ask in its last row. Its results are a group of buttons, not a listbox, as in the source lists.
   The live meeting pill in the top bar shows the next calendar meeting from two hours before it until it ends, with

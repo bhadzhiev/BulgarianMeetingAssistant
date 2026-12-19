@@ -1557,6 +1557,18 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 .followup-people>.followup-person:has(input:checked){background:var(--accent-soft)}
 .followup-people>.followup-person .hint{font:500 11px var(--mono);color:var(--muted)}
 
+/* Focus (2026-12-19, Stitch): the chosen tasks as one card with the accent edge, the head as a mono label with a star, and
+   each task as an inset row. Remove from focus shows on hover and on keyboard focus, and always on a touch screen; it stays
+   in the Tab order and for assistive technology. */
+#task-focus:not([hidden]){max-width:none;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:inset 3px 0 0 var(--accent-fill)}
+#task-focus>h2{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--green)}
+#task-focus>h2::before{content:'★';margin-right:6px;letter-spacing:0}
+#task-focus>.task-focus-row{justify-content:space-between;flex-wrap:nowrap;padding:4px 6px 4px 12px;border-radius:8px;background:var(--surface)}
+#task-focus .task-focus-title{flex:1 1 auto;min-width:0;justify-content:flex-start;font-weight:600;color:var(--text-strong)}
+#task-focus>.task-focus-row>.task-focus-title+button{flex:none;opacity:0;transition:opacity var(--motion-state) ease-out}
+#task-focus>.task-focus-row:is(:hover,:focus-within)>.task-focus-title+button{opacity:1}
+@media(pointer:coarse){#task-focus>.task-focus-row>.task-focus-title+button{opacity:1}}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

@@ -1688,6 +1688,10 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .team-conversation-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .team-conversation-row>input{width:auto;min-width:220px;margin:0}
 
+/* Processing details, open (2026-12-19, Stitch): the stage times and the AI requests are a soft panel in mono, one line
+   each, so the numbers line up and read as a log. */
+.detail-strip #processing-time:not([hidden]){margin:8px 0 0;padding:12px 14px;border:1px solid var(--line-soft);border-radius:10px;background:var(--surface);font:12px/1.75 var(--mono);color:var(--text-2);white-space:pre-line;overflow-wrap:anywhere}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

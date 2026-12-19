@@ -5,7 +5,7 @@
 Atlanta keeps the conversation and its evidence; GitHub keeps the work. Atlanta does not write to
 GitHub. You copy a draft, or open GitHub with it filled in, and publish it yourself.
 
-- **People** (Settings → People): a person joins one real person's name, other names that appear in
+- **People** (Settings → Speakers): a person joins one real person's name, other names that appear in
   transcripts and as task owners, emails and a GitHub username. **Check on GitHub** saves the stable
   GitHub user ID (a read-only `GET /users/{login}`), so a renamed account stays the same person. Names
   and GitHub accounts belong to one person only. Nothing is guessed from a voice. Emails stay on this
@@ -25,7 +25,7 @@ GitHub. You copy a draft, or open GitHub with it filled in, and publish it yours
   repository editor, so you can link one without leaving the dialog.
 - **Assignee** (issue drafts): choose a person from Atlanta who has a GitHub username. The confirmed
   owner of the task is the default. The issue is created with this assignee, and **Open on GitHub**
-  fills it in too. Add GitHub usernames in **Settings → People**. GitHub accepts only people who can
+  fills it in too. Add GitHub usernames in **Settings → Speakers**. GitHub accepts only people who can
   be assigned in the repository; otherwise publication fails and shows the reason from GitHub.
 - **Label**: every issue that Atlanta creates gets the label `created by ATLANTA`, also through **Open
   on GitHub**. If the label does not exist yet, GitHub normally creates it with a default colour. Comments get no label.

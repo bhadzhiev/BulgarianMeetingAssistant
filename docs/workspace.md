@@ -232,7 +232,7 @@ verification origin is unknown ask for a new check. These labels never mark a
 local task completed or claim CI/deployment success.
 
 
-**Suggest a task** now drafts one task with the selected Notes & AI model from the selected
+**Suggest a task** now drafts one task with the selected notes model from the selected
 Gmail message, Chat message, GitHub issue/PR or saved repository finding and its evidence.
 Review the model/provider before generating, then edit the multiline draft and choose
 **Create task**. Only that confirmation creates an open local task in My Work, with pinned
@@ -336,7 +336,7 @@ the task dates by code. It needs no read dailies. The report gets only its two c
 
 **Read dailies with AI…** shows the model, the address and the size of the requests first.
 Nothing is sent before you confirm. Atlanta then reads each daily of the increment, oldest
-first, with one request to the configured Notes & AI provider. Each daily is read once. It is
+first, with one request to the configured notes provider. Each daily is read once. It is
 read again only when its transcript changes or the built-in instructions change. The result
 stays in the meeting folder (`daily-work.json`). A stop keeps the dailies that were already
 read. A daily that fails is skipped, and the end of the reading names it with its error. Read
@@ -398,7 +398,7 @@ Repository reports analyze bounded groups of changes and then synthesize the sup
 
 ### Editable AI instructions
 
-**Settings → AI instructions** configures the AI operations: meeting notes/tasks/decisions,
+**Settings → Prompts** configures the AI operations: meeting notes/tasks/decisions,
 notes consolidation, transcript correction, meeting titles, Gmail commitments, task drafts, task card
 improvement, follow-up emails, GitHub change analysis, GitHub report synthesis, search answers, team
 analysis, 1:1 review preparation, task matching, semantic topic matching and task titles.
@@ -427,7 +427,7 @@ layers without replacing existing overrides.
 
 **Test with an excerpt** previews an explicitly pasted snippet (up to 4000 characters),
 assembled test messages, schema, destination and model before approval. Tests always
-use the saved **Notes & AI** destination, even for stages whose production provider is
+use the saved **Notes** destination, even for stages whose production provider is
 configured separately. The source is synthetic; normal whole-meeting chunking and
 source collection are not simulated. An isolated cancellable worker runs the request,
 validates the result and holds it in memory without writing meeting outputs or creating

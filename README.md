@@ -36,7 +36,7 @@ For a run from the source code, see [Install and open the app](docs/install.md).
 ## First steps
 
 1. Open **Settings** and choose a preset: **Fast**, **Balanced**, **Best quality** or **Maximum privacy**.
-2. Choose the AI for the notes in **Settings → AI → Notes & AI**:
+2. Choose the AI for the notes in **Settings → Notes**:
    - **Configured API:** a model server on this Mac (for example LM Studio), or a cloud API that is
      compatible with OpenAI (for example Kimi Platform).
    - **OpenAI.**

@@ -158,7 +158,10 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   Work comes first (2026-12-17): in My Work the filters, Focus and the bulk tools open on request and an active filter is a chip; a
   Normal priority shows no badge. Projects opens on cards, the ones that need attention first with the reason; a project shows Now,
   milestones, risks and open work. Its tabs are Overview, Work, Meetings, Conversations and Timeline; Project settings are a
-  section of the ⋯ menu (2026-12-19, supersedes the closed section at the end), and the project selector stays in the page header. Open, accepted work opens the editor at its update.
+  section of the ⋯ menu (2026-12-19, supersedes the closed section at the end), and the project selector stays in the page header.
+  Settings (2026-12-19) has one vertical tree rail: Recording (Transcription, Vocabulary), AI (Notes, Prompts, Trackers),
+  People & sources (Speakers, Calendar), Workspace (Projects, Meeting types) and Advanced (Backup, Help); narrow windows
+  show it as one scrolling row. Open, accepted work opens the editor at its update.
   Project archive is reversible and preserves IDs, meetings, assignments and sources.
 - Navigation (2026-12-18): the sidebar folds to the icon rail at any width (⌘\, stored on this Mac). The sidebar has four
   groups (2026-12-19): Personal (Today, My Work), Workspace (Projects, Team), Meetings (Library, Calendar, Prepare me,

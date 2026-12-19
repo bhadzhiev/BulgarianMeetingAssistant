@@ -78,7 +78,7 @@ the settings it started with for automatic processing.
   incurs API charges. Default model is `gpt-transcribe`, configurable in Settings. Cloud
   timestamps indicate approximate audio chunk boundaries, not word alignment. See the
   [official file-transcription guide](https://developers.openai.com/api/docs/guides/speech-to-text).
-- **Configured API notes:** use the OpenAI-compatible API configured in **Settings → Notes & AI →
+- **Configured API notes:** use the OpenAI-compatible API configured in **Settings → Notes →
   Configured API**. Defaults: `http://localhost:1235/v1`, model `qwen3.5-9b`. Click **Load available
   models** and enter a text/chat model ID exposed by your server. This one endpoint/model powers
   summaries, decisions, task extraction, open questions, and meeting titles.
@@ -409,7 +409,7 @@ It has four parts:
 
 Name the speakers first, and choose your own name in **You in this meeting** (setting `self_name`).
 **Analyze** shows the model, its address and the size of the transcript, and sends the transcript to the
-Notes & AI provider only after you confirm. The analysis runs in the background as two parallel requests
+notes provider only after you confirm. The analysis runs in the background as two parallel requests
 — the people, and the team with the words and the coaching — and the tab shows the progress and a Stop.
 Each request has an output limit of 16,384 tokens and up to 20 minutes. A cloud API is asked for **low**
 thinking on this analysis: the default level of a thinking model (for example Kimi K3.1 Pro) spent a
@@ -424,7 +424,7 @@ It analyzes you with the same rigor as the others. The sections have no minimum 
 observations. A section without enough evidence stays empty.
 The result is in `team-analysis.json` in the meeting folder. It is not in the notes, the exports, the
 search or the follow-up email. When the transcript changes, the tab says so; **Analyze again** replaces it.
-Edit its instructions in Settings → AI instructions → **Team analysis of a meeting**.
+Edit its instructions in Settings → Prompts → **Team analysis of a meeting**.
 
 ### Follow-up email
 
@@ -435,8 +435,8 @@ When the notes wait for an update (the transcript or the AI notes changed after 
 follow-up email is not available. Update or review the notes first. An open draft keeps your text
 and shows a warning.
 
-- The editor opens with a plain draft. **Write with AI** rewrites it with the Notes & AI provider.
-  Edit the instructions in **Settings → AI instructions → Follow-up email**.
+- The editor opens with a plain draft. **Write with AI** rewrites it with the notes provider.
+  Edit the instructions in **Settings → Prompts → Follow-up email**.
 - Recipients come from **People**. Participants and task owners with an email address are preselected.
   You can add other addresses.
 - **Save Gmail draft** saves the email as a draft in Gmail. It needs the separate `gmail.compose`
@@ -584,7 +584,7 @@ decisions with their current status. Matches are highlighted, and each result op
 
 1. At once, without AI, it shows whether a **confirmed** (accepted) decision matches, and lists proposed
    decisions that are not confirmed. If there is none, it says **No confirmed decision found**.
-2. Then the notes provider (**Settings → Notes & AI**) writes a short answer from the 12 best passages only.
+2. Then the notes provider (**Settings → Notes**) writes a short answer from the 12 best passages only.
    It must cite them; an answer without valid citations is not shown. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
@@ -595,7 +595,7 @@ when the API runs here.
 
 ### People and meeting participants
 
-Manage everyone in **Settings → People & sources → People**. The same profile supplies
+Manage everyone in **Settings → Speakers**. The same profile supplies
 participant names, task owners, aliases and confirmed channel identities. New names you save
 in a transcript are added to People; anonymous diarization labels remain meeting-local.
 Choosing another person in a meeting changes that meeting, without adding a global alias.
@@ -642,7 +642,7 @@ the [Parakeet MLX runtime](https://github.com/senstella/parakeet-mlx) uses Apach
 ### Experimental Parakeet + vocabulary
 
 Select **Settings → Recording → Transcription → Local · Parakeet + vocabulary · experimental**.
-This separate Sherpa-ONNX CPU backend uses **Vocabulary & names** and saved participant names
+This separate Sherpa-ONNX CPU backend uses **Vocabulary** and saved participant names
 while decoding speech, with automatic language detection. Terms are comma/newline/semicolon-separated;
 spaces inside phrases are retained. `/` and `:` are reserved by the decoder and rejected.
 Unsupported characters fail visibly; terms are never silently dropped. Boosting is a preference,
@@ -708,7 +708,7 @@ Compare a representative Bulgarian recording with Whisper or Scribe before you c
 Speaker separation stays local, as with Scribe. The configured AI correction runs after MAI
 Transcribe, because MAI has no built-in transcript edit. Live captions continue using local Whisper.
 
-**Vocabulary & names** is the single dictionary shared by speech recognition, transcript
+**Vocabulary** is the single dictionary shared by speech recognition, transcript
 correction and meeting notes. Existing comma-, semicolon- or newline-separated lists still work.
 Optionally enter a preferred spelling with phonetic variants, one entry per line:
 

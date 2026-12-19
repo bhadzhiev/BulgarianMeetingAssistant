@@ -905,17 +905,19 @@ function wireTablist(bar,panelFor){
  if(!bar||bar.dataset.tablist==='wired')return;bar.dataset.tablist='wired';
  bar.__panels=new Map();
  [...bar.querySelectorAll('[role=tab]')].forEach((tab,index)=>{
-  if(!tab.id)tab.id=bar.id+'-tab-'+(tab.dataset.tab||tab.dataset.settingsGroup||tab.dataset.teamTab||tab.dataset.section||tab.dataset.library||tab.dataset.workTab||index);
+  if(!tab.id)tab.id=bar.id+'-tab-'+(tab.dataset.tab||tab.dataset.teamTab||tab.dataset.section||tab.dataset.library||tab.dataset.workTab||index);
   const panel=panelFor?.(tab);if(panel?.id){tab.setAttribute('aria-controls',panel.id);bar.__panels.set(tab,panel);}
  });
  labelPanels(bar);
  const previous=bar.onkeydown;
  bar.onkeydown=event=>{
   previous?.(event);
-  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+  // A vertical strip (the Settings tree) also moves with the up and down arrows.
+  const vertical=bar.getAttribute?.('aria-orientation')==='vertical';
+  if(!['ArrowLeft','ArrowRight','Home','End',...(vertical?['ArrowUp','ArrowDown']:[])].includes(event.key))return;
   const tabs=[...bar.querySelectorAll('[role=tab]')].filter(tab=>!tab.hidden),at=tabs.indexOf(document.activeElement);
   if(at<0)return;
-  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(at+(event.key==='ArrowRight'?1:tabs.length-1))%tabs.length;
+  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(at+(['ArrowRight','ArrowDown'].includes(event.key)?1:tabs.length-1))%tabs.length;
   event.preventDefault();for(const tab of tabs)tab.tabIndex=tab===tabs[next]?0:-1;tabs[next].focus();tabs[next].click();
  };
  tabStops(bar);
@@ -1806,7 +1808,6 @@ async function loadBackups() { renderBackups(await api('/api/backups')); }
 $('backup-now').onclick=()=>perform(async()=>{const button=$('backup-now');button.disabled=true;$('backup-status').textContent='Archiving and running the restore test… Large libraries take a few minutes.';
  try{const result=await api('/api/backups/create',{});renderBackups(result);$('backup-status').textContent='Archive created and verified · '+AtlantaUX.count(result.created.meetings,'meeting')+(result.created.skipped_meetings?.length?' · '+result.created.skipped_meetings.length+' active or processing meetings left out':'');}
  catch(e){$('backup-status').textContent='';throw e;}finally{button.disabled=false;}});
-const SETTINGS_GROUPS={recording:['recording','vocabulary'],ai:['notes','prompts','trackers'],people:['speakers','calendar'],workspace:['projects','types'],advanced:['backup','help']};
 // Version and data check (2026-12-17): what is installed, and which references lead nowhere. Both only read.
 function versionText(v){return (v.commit?'Version '+v.commit:'Unknown version')+(v.modified?' with local changes':'')+(v.installed?v.built_at?' · built '+dateTime(v.built_at):'':' · runs from the source folder');}
 async function loadVersion(){$('app-version').textContent=versionText(await api('/api/version'));}
@@ -1821,12 +1822,9 @@ function renderDataCheck(data){
 }
 $('data-check').onclick=()=>perform(async()=>{const button=$('data-check');button.disabled=true;$('data-check-result').replaceChildren(el('p','hint','Checking…'));try{renderDataCheck(await api('/api/data-check'));}catch(problem){$('data-check-result').replaceChildren();throw problem;}finally{button.disabled=false;}});
 function showSettingsTab(name) {
- const group=Object.keys(SETTINGS_GROUPS).find(key=>SETTINGS_GROUPS[key].includes(name))||'recording';
- for(const button of document.querySelectorAll('[data-settings-group]')){button.setAttribute('aria-selected',String(button.dataset.settingsGroup===group));button.classList.toggle('selected',button.dataset.settingsGroup===group);}
- document.querySelector('.settings-tabs').hidden=SETTINGS_GROUPS[group].length===1;
- for(const button of document.querySelectorAll('.settings-tabs button'))button.hidden=!SETTINGS_GROUPS[group].includes(button.dataset.tab);
+ // One tree rail (2026-12-19) replaces the groups and the sub-tabs: the group names are labels, every section is a tab.
  settingsTab=name; $('settings-save').hidden=!['recording','vocabulary','notes','calendar'].includes(name); document.querySelector('.advanced-toggle').hidden=!['recording','notes'].includes(name);document.querySelector('.settings-footer').hidden=!['recording','vocabulary','notes','calendar'].includes(name); if(name==='prompts')perform(loadPromptEditor); if(name==='backup') perform(loadBackups); if(name==='help') perform(loadVersion); if(name==='projects') renderProjectSettings(); if(name==='types') renderTypeSettings();
- for(const tab of document.querySelectorAll('.settings-tabs button')) { const yes=tab.dataset.tab===name; tab.classList.toggle('selected',yes); tab.setAttribute('aria-selected',String(yes)); }
+ for(const tab of document.querySelectorAll('.settings-tree [role=tab]')) { const yes=tab.dataset.tab===name; tab.classList.toggle('selected',yes); tab.setAttribute('aria-selected',String(yes)); if(yes)tab.scrollIntoView?.({block:'nearest',inline:'nearest'}); }
  for(const panel of document.querySelectorAll('.settings-panel')) panel.hidden=panel.dataset.tab!==name;
  document.querySelector('.settings-body').scrollTop=0;
 }
@@ -1907,7 +1905,7 @@ async function closeSettings(){
  await leaveTypePrompt(true);await leavePromptEditor(true);
  editorDirty.clear('ai-prompts');$('settings-dialog').close();
 }
-function openSettings(tab) { if(!state)return; clearError(); const s=state.settings;$('local-ai-base-url').value=s.local_ai_base_url;$('local-ai-model').value=s.local_ai_model;$('local-ai-format').value=s.local_ai_format;$('local-ai-reasoning').value=s.local_ai_reasoning;$('local-ai-max-tokens').value=s.local_ai_max_tokens;$('local-ai-status').textContent='';localModels=[];renderLocalModels();$('provider').value=s.transcription;$('local-model').value=s.local_model;$('audio-preparation').value=s.audio_preparation||'off';$('whisper-vad').checked=s.whisper_vad!==false;$('whisper-vocabulary').value=s.whisper_vocabulary||'';$('cloud-model').value=s.cloud_model;$('summarizer').value=s.summarizer;$('transcript-correction').value=s.transcript_correction||'none';$('llm-model').value=s.llm_model;$('auto-process').checked=s.auto_process;$('live-enabled').checked=s.live_transcription!==false;$('diarization-enabled').checked=s.diarization_enabled!==false;$('diarization-runtime').textContent=state.diarization?.message||'Speaker separation is checked after recording.';$('auto-title').checked=s.auto_title!==false;$('title-provider').value=s.title_provider||'local';$('title-model').value=s.title_model||'gpt-4.1-mini';$('calendar-enabled').checked=!!s.calendar_enabled;$('calendar-upcoming').checked=s.calendar_upcoming!==false;$('calendar-id').replaceChildren();const initialCalendar=el('option','',s.calendar_name||'Choose a calendar…');initialCalendar.value=s.calendar_id||'';$('calendar-id').append(initialCalendar);$('elevenlabs-api-key').value='';$('forget-elevenlabs-key').disabled=!state.elevenlabs_api_key_configured;$('openrouter-api-key').value='';$('forget-openrouter-key').disabled=!state.openrouter_api_key_configured;$('openrouter-key-state').textContent=state.openrouter_key_error?'· '+state.openrouter_key_error:state.openrouter_api_key_configured?'· configured':'';$('local-ai-api-key').value='';$('forget-local-ai-key').disabled=!state.local_ai_api_key_configured;$('local-ai-key-state').textContent=state.local_ai_key_error?'· '+state.local_ai_key_error:state.local_ai_api_key_configured?'· configured':'';$('local-ai-context').value=s.local_ai_context||16384;$('local-ai-temperature').value=s.local_ai_temperature||'zero';$('task-matching-allow').checked=!!s.task_matching_target&&s.task_matching_target===s.local_ai_base_url;$('meeting-task-ai').checked=!!s.meeting_task_ai;renderCloudNote();renderTaskMatching();$('elevenlabs-key-state').textContent=state.elevenlabs_key_error?'· '+state.elevenlabs_key_error:state.elevenlabs_api_key_configured?'· configured':'';$('api-key').value='';$('forget-key').disabled=!state.api_key_configured;$('key-state').textContent=state.api_key_configured?'· configured':'';settingsFields();renderGoogleStatus();renderSpeakerSettings();trackersData=JSON.parse(JSON.stringify(state.trackers||[]));renderTrackers();showSettingsTab(typeof tab==='string'?tab:settingsTab);$('settings-dialog').showModal();markProfile();renderPeople();settingsOpened=settingsValues();
+function openSettings(tab) { if(!state)return; clearError(); const s=state.settings;$('local-ai-base-url').value=s.local_ai_base_url;$('local-ai-model').value=s.local_ai_model;$('local-ai-format').value=s.local_ai_format;$('local-ai-reasoning').value=s.local_ai_reasoning;$('local-ai-max-tokens').value=s.local_ai_max_tokens;$('local-ai-status').textContent='';localModels=[];renderLocalModels();$('provider').value=s.transcription;$('local-model').value=s.local_model;$('audio-preparation').value=s.audio_preparation||'off';$('whisper-vad').checked=s.whisper_vad!==false;$('whisper-vocabulary').value=s.whisper_vocabulary||'';$('cloud-model').value=s.cloud_model;$('summarizer').value=s.summarizer;$('transcript-correction').value=s.transcript_correction||'none';$('llm-model').value=s.llm_model;$('auto-process').checked=s.auto_process;$('live-enabled').checked=s.live_transcription!==false;$('diarization-enabled').checked=s.diarization_enabled!==false;$('diarization-runtime').textContent=state.diarization?.message||'Speaker separation is checked after recording.';$('auto-title').checked=s.auto_title!==false;$('title-provider').value=s.title_provider||'local';$('title-model').value=s.title_model||'gpt-4.1-mini';$('calendar-enabled').checked=!!s.calendar_enabled;$('calendar-upcoming').checked=s.calendar_upcoming!==false;$('calendar-id').replaceChildren();const initialCalendar=el('option','',s.calendar_name||'Choose a calendar…');initialCalendar.value=s.calendar_id||'';$('calendar-id').append(initialCalendar);$('elevenlabs-api-key').value='';$('forget-elevenlabs-key').disabled=!state.elevenlabs_api_key_configured;$('openrouter-api-key').value='';$('forget-openrouter-key').disabled=!state.openrouter_api_key_configured;$('openrouter-key-state').textContent=state.openrouter_key_error?'· '+state.openrouter_key_error:state.openrouter_api_key_configured?'· configured':'';$('local-ai-api-key').value='';$('forget-local-ai-key').disabled=!state.local_ai_api_key_configured;$('local-ai-key-state').textContent=state.local_ai_key_error?'· '+state.local_ai_key_error:state.local_ai_api_key_configured?'· configured':'';$('local-ai-context').value=s.local_ai_context||16384;$('local-ai-temperature').value=s.local_ai_temperature||'zero';$('task-matching-allow').checked=!!s.task_matching_target&&s.task_matching_target===s.local_ai_base_url;$('meeting-task-ai').checked=!!s.meeting_task_ai;renderCloudNote();renderTaskMatching();$('elevenlabs-key-state').textContent=state.elevenlabs_key_error?'· '+state.elevenlabs_key_error:state.elevenlabs_api_key_configured?'· configured':'';$('api-key').value='';$('forget-key').disabled=!state.api_key_configured;$('key-state').textContent=state.api_key_configured?'· configured':'';settingsFields();renderGoogleStatus();renderSpeakerSettings();trackersData=JSON.parse(JSON.stringify(state.trackers||[]));renderTrackers();showSettingsTab(typeof tab==='string'?tab:settingsTab);$('settings-dialog').showModal();document.querySelector('.settings-tree .selected')?.scrollIntoView?.({block:'nearest',inline:'nearest'});markProfile();renderPeople();settingsOpened=settingsValues();
  // Loading the calendar list can change the calendar field; that is not an edit by the person.
  if(calendarConnected())perform(async()=>{const untouched=settingsValues()===settingsOpened;await loadCalendars();if(untouched)settingsOpened=settingsValues();}); }
 function daysBetween(from,to) { return Math.round((Date.parse(to)-Date.parse(from))/86400000); }
@@ -4374,7 +4372,7 @@ $('reanalyze').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;awa
 for(const tab of ['review','daily','summary','transcript','outcomes','notes','team','analytics']) $('tab-'+tab).onclick=()=>switchTab(tab);
 $('team-analysis-run').onclick=()=>perform(runTeamAnalysis);
 $('settings-open').onclick=()=>openSettings();$('settings-inline').onclick=()=>openSettings('recording');
-for(const tab of document.querySelectorAll('.settings-tabs button')) tab.onclick=()=>showSettingsTab(tab.dataset.tab);
+for(const tab of document.querySelectorAll('.settings-tree [role=tab]')) tab.onclick=()=>showSettingsTab(tab.dataset.tab);
 // A required field on a hidden tab would block saving without a visible message.
 $('settings-save').onclick=event=>{const invalid=$('settings-form').querySelector('input:invalid,select:invalid,textarea:invalid');if(invalid){event.preventDefault();if(invalid.closest('.advanced-setting'))showAdvanced(true);showSettingsTab(invalid.closest('.settings-panel').dataset.tab);invalid.reportValidity();}};$('settings-close').onclick=()=>perform(closeSettings);
 $('provider').onchange=settingsFields;$('summarizer').onchange=()=>{$('llm-model').value=$('summarizer').value==='openai'?'gpt-4.1-mini':'gpt-4.1-mini';settingsFields();};$('transcript-correction').onchange=settingsFields;
@@ -5678,8 +5676,7 @@ wireTablist($('team-tabs'),tab=>$('team-'+tab.dataset.teamTab+'-panel'));
 wireTablist($('workspace-tabs'));
 wireTablist($('library-tabs'),tab=>$(tab.dataset.library));
 wireTablist($('detail-tabs'),tab=>$({review:'review-panel',daily:'daily-panel',transcript:'transcript-panel',outcomes:'outcomes-panel',notes:'notes-panel',team:'team-analysis-panel',analytics:'meeting-analytics-panel'}[tab.id.replace('tab-','')]));
-wireTablist(document.querySelector('.settings-groups'));
-wireTablist(document.querySelector('.settings-tabs'),tab=>document.querySelector('.settings-panel[data-tab="'+tab.dataset.tab+'"]'));
+wireTablist(document.querySelector('.settings-tree'),tab=>document.querySelector('.settings-panel[data-tab="'+tab.dataset.tab+'"]'));
 
 const CONVERSATION_LABELS={meeting:'Meeting',excerpt:'Transcript excerpt',gmail:'Gmail',google_chat:'Google Chat',attached:'Saved snapshot'};
 let conversationPage=null,conversationOffset=0,conversationSequence=0;
@@ -6798,7 +6795,7 @@ $('open-import').onclick=()=>perform(()=>openImport());
 $('library-new').onclick=()=>$('new-meeting').click();
 $('library-import').onclick=()=>perform(()=>openImport());
 $('library-sources').onclick=()=>{$('conversation-source').value='all';perform(loadConversations);};
-for(const button of document.querySelectorAll('[data-settings-group]'))button.onclick=()=>showSettingsTab(SETTINGS_GROUPS[button.dataset.settingsGroup][0]);
+
 for(const button of document.querySelectorAll('[data-project-section]'))button.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;workspaceSection=button.dataset.projectSection;$('workspace-more').open=false;renderWorkspace();syncRoute(true);});
 $('edit-transcript').onclick=()=>perform(async()=>{if(transcriptEditing&&dirtyTranscript){if(!(await ask('Discard the unsaved transcript corrections?',{ok:'Discard corrections',cancel:'Keep editing'})))return;detail.transcript=structuredClone(transcriptBaseline);dirtyTranscript=false;}transcriptEditing=!transcriptEditing;renderTranscript(detail,['starting','recording','paused','stopping','processing'].includes(detail.status));$('timestamp-note').hidden=!transcriptEditing;});
 let excerptSelection=null,excerptSelectionTimer=null;

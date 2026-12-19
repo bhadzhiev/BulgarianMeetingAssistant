@@ -20,7 +20,7 @@ These four are different things. Do not use one word for another.
 
 | Term | Definition | Context | Do not use | Example |
 | --- | --- | --- | --- | --- |
-| **Person** | A confirmed profile in Settings → People. It has a name, and can have emails, aliases and a GitHub login. | People, Team, task owner | contact, user, member (outside Team) | "Delete person" |
+| **Person** | A confirmed profile in Settings → Speakers. It has a name, and can have emails, aliases and a GitHub login. | People, Team, task owner | contact, user, member (outside Team) | "Delete person" |
 | **Participant** | A person who took part in one meeting. | Library filters, meeting header | attendee, speaker | "Participant: Ana" |
 | **Speaker** | A voice in one transcript, for example "SPEAKER_01", before or after you connect it to a person. | Transcript, analytics | person (before you connect it), participant | "This is Ana" (connects a speaker to a person) |
 | **This is me** | Your own person, to filter My tasks. It is not a login and gives no access. | My Work | user, account, login | "This is me" |

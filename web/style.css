@@ -1542,6 +1542,12 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 .workspace-work-tools>.segmented{margin:0}
 .workspace-work-tools~input[type=search]{margin:0 0 12px}
 
+/* Answered questions (2026-12-19, Stitch): the answer is a soft row with the status edge, not a filled green box. An answer
+   is a status, so its edge takes --ok; --green is the indigo accent of the palette now. The :is(p,span) outweighs the two
+   older rules below (1651, 1964) without !important. */
+.question-answer:is(p,span){border-left-color:var(--ok)}
+.question-card.work-card .question-answer:is(p,span){padding:8px 12px;border-left:2px solid var(--ok);border-radius:0 8px 8px 0;background:var(--surface);color:var(--text-strong)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

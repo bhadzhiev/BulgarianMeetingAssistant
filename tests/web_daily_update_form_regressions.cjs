@@ -5,7 +5,8 @@ const css=fs.readFileSync('web/style.css','utf8'),app=fs.readFileSync('web/app.j
 assert.match(app,/target\.required=true;/);assert.match(app,/field\('Find an open task',search\),field\('Task',target\)/);
 assert.match(forms,/label\.classList\.add\('required-label'\)/,'forms.js marks the label of a required field');
 assert.match(css,/label\.required-label::after,\.required-label>\.date-part-label::after\{content:' \*'/);
-assert.match(css,/\.daily-update-form label\.required-label\{grid-template-columns:auto 1fr;column-gap:0;align-content:end\}/);
-assert.match(css,/\.daily-update-form label\.required-label>:is\(input,select\)\{grid-column:1\/-1;order:2\}/);
-assert(css.indexOf('/* Update an existing task after the daily (2026-12-19)')<css.indexOf('/* One button scale'),'the button scale stays the last word');
+// The general rule for a label that wraps its field (2026-12-19) covers this form.
+assert.match(css,/label\.required-label:has\(>:is\(input:not\(\[type=checkbox\]\):not\(\[type=radio\]\),select,textarea\)\)\{display:grid;grid-template-columns:auto 1fr;column-gap:0;align-content:start\}/);
+assert.match(css,/label\.required-label>:is\(input:not\(\[type=checkbox\]\):not\(\[type=radio\]\),select,textarea\)\{grid-column:1\/-1;order:2\}/);
+assert(css.indexOf('/* Required marks (2026-12-19)')<css.indexOf('/* One button scale'),'the button scale stays the last word');
 console.log('Daily update form regression PASS: required mark beside the label, fields aligned.');

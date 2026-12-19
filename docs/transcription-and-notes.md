@@ -755,5 +755,5 @@ review action. The Review page no longer repeats the Summary from Notes.
   address and the size. It sends only the saved notes, never the transcripts or the private observations. Each change shows
   both statements and their moments. Earlier open points without a match are in a separate list; this does not mean that they are done.
 - **Analytics → Questions** separates the open questions of the notes from the possible questions of the transcript.
-- **Processing details** shows the AI requests of the meeting: number, cut or failed requests, tokens and the longest request.
+- **Processing details**, at the end of the meeting's Analytics tab, shows the stage times and the AI requests of the meeting: number, cut or failed requests, tokens and the longest request.
   A server that does not report tokens shows "not reported". Older runs have no numbers.

@@ -88,7 +88,7 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   notes of two meetings (no transcript, no private observations) to the model that the preview showed; another source or model is refused.
   A change stays only with both statements; code lists the earlier open points without a match. The result (`meeting-changes.json`) changes no task.
 - **AI request numbers hold no text** (`app/ai_usage.py`): stage, model, seconds, tokens and result stay in `ai-usage.json` of the meeting
-  and show in Processing details.
+  and show in Processing details at the end of the meeting's Analytics tab (2026-12-19).
 - **Increments read dailies only on request** (`app/increments.py`, since 2026-12-13): Team → Increments shows the
   model, address and size, and sends one request per daily only after the person confirms. The result stays in the
   meeting folder (`daily-work.json`); a mention stays only with its quote at its moment. The team report

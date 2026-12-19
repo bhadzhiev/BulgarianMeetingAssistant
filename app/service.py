@@ -3138,12 +3138,13 @@ class MeetingService:
             meetings = self._meeting_refs()
             sources=self.review_sources()
             # Without AI meeting items, the task proposals and the decisions that the AI made from meetings stay hidden,
-            # not deleted: decisions are text in the notes. Turning the setting on shows them again.
+            # not deleted: decisions are text in the notes. Turning the setting on shows them again. A decision the person
+            # made from a question (2026-12-19) is no AI item, so it always shows.
             manual = not self.meeting_task_ai()
             matched = self._matched_proposal_items()
             rows = []
             for item in self.items.items.values():
-                if (manual and (item.get('acceptance_state') == 'proposed' or item['kind'] == 'decision')) or (item.get('acceptance_state') == 'proposed' and item['id'] in matched):
+                if (manual and (item.get('acceptance_state') == 'proposed' or item['kind'] == 'decision' and item.get('made_from') != 'question')) or (item.get('acceptance_state') == 'proposed' and item['id'] in matched):
                     continue
                 row = {key: value for key, value in item.items() if key not in self.LIST_HIDDEN_FIELDS}
                 row['effective_project_ids'] = self.effective_project_ids(item, meetings)
@@ -3403,6 +3404,10 @@ class MeetingService:
                 return graph.review(body['id'], body['revision'], body['action'],
                     target_id=body.get('target_id'), target_revision=body.get('target_revision'),
                     snoozed_until=body.get('snoozed_until'),edited_text=body.get('text'))
+            if action == 'unblock':
+                return graph.unblock(body.get('id'), body.get('revision'))
+            if action == 'make_decision':
+                return graph.make_decision(body.get('id'), body.get('revision'), body.get('text'))
             if action == 'question_meta':
                 return graph.question_meta(body.get('id'), body.get('revision'), body.get('changes'))
             if action == 'question':

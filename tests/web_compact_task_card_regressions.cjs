@@ -4,7 +4,7 @@ const row=app.slice(app.indexOf('function globalTaskRow('),app.indexOf('function
 // The editor names the two text fields Title and Description.
 // Since 2026-11-12 the description is always visible, under the title, in the editor and in the new task dialog.
 // Task forms (2026-11-20): the content on the left, the task parameters on the right, the actions in the footer.
-assert.match(app,/box\.append\(taskFormLayout\(\[label\('Title',area\),\.\.\.\(active\?\[taskNow\(item\)\]\.filter\(Boolean\):\[\]\),tabs\.bar,\.\.\.tabs\.panels\],/);
+assert.match(app,/box\.append\(taskFormLayout\(\[label\('Title',area\),\.\.\.\[questionBlockers\(item\)\]\.filter\(Boolean\),\.\.\.\(active\?\[taskNow\(item\)\]\.filter\(Boolean\):\[\]\),tabs\.bar,\.\.\.tabs\.panels\],/);
 assert.match(app,/describe\.append\(label\('Description',details\),improveRow\)/);
 assert.match(app,/\['details','Details',\[\.\.\.\(active\?\[progress\]:\[\]\),describe,label\('Expected result',criterion\),\.\.\.\(active\?\[\]:\[progress\]\),sourcesSection\]\]/);
 assert.match(app,/parts\.push\(label\('Title',text\),label\('Description',details\),label\('Expected result',criterion\)\);/);

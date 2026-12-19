@@ -5,7 +5,7 @@ const slice=(a,b='\n}\n')=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);ret
 const panel=slice('async function openTaskPanel(');
 assert.match(panel,/core\.append\(label\('Owner',taskFieldMark\(owner,TASK_MARKS\.owner\)\),label\('State',taskFieldMark\(workflow,TASK_MARKS\.state\)\),label\('Priority',taskFieldMark\(priority,TASK_MARKS\.priority\)\),label\('Project',project\),label\('Milestone',milestone\),label\('Start date',start\),label\('Due date',due\),label\('Next follow-up',follow\)\);milestoneOptions\(\);/);
 assert.match(panel,/const peopleSection=section\('Also working on it',coField\),sourcesSection=section\('Sources and GitHub'\),historySection=el\('section','task-history-panel'\);/);
-assert.match(panel,/box\.append\(taskFormLayout\(\[label\('Title',area\),\.\.\.\(active\?\[taskNow\(item\)\]\.filter\(Boolean\):\[\]\),tabs\.bar,\.\.\.tabs\.panels\],\[core,el\('p','hint','Assigning an owner is saved locally\.[^;]*'\),peopleSection\]\),footer\);/);
+assert.match(panel,/box\.append\(taskFormLayout\(\[label\('Title',area\),\.\.\.\[questionBlockers\(item\)\]\.filter\(Boolean\),\.\.\.\(active\?\[taskNow\(item\)\]\.filter\(Boolean\):\[\]\),tabs\.bar,\.\.\.tabs\.panels\],\[core,el\('p','hint','Assigning an owner is saved locally\.[^;]*'\),peopleSection\]\),footer\);/);
 // Edit task (2026-11-16): a one-line Title, a framed update composer and the history right below it; Cancel task and Send by email on the left.
 assert.match(panel,/area\.maxLength=1000;area\.rows=1;/);
 assert.match(panel,/progress\.append\(el\('h3','','Progress & activity'\),composer\);/);

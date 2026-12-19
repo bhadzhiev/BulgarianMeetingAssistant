@@ -1603,6 +1603,15 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 #project-list .project-entry:is(:hover,:focus-within) .scope-entry>button:is(:last-child,:nth-last-child(2)){opacity:1}
 @media(pointer:coarse){#project-list .scope-entry>button:is(:last-child,:nth-last-child(2)){opacity:1}}
 
+/* Team → Needs me, daily stand-ups (2026-12-19, Stitch): a compact card, the head as a mono label beside Before the daily,
+   and each series as an inset row with its actions on the right. */
+#team-attention-panel .daily-panel{padding:14px 16px}
+#team-attention-panel .daily-panel>.card-heading{margin:0 0 8px;padding:0;border:0}
+#team-attention-panel .daily-panel>.card-heading>h2{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#team-attention-panel .daily-panel>.daily-row{margin:6px 0 0;padding:8px 8px 8px 14px;border:0;border-radius:10px;background:var(--surface)}
+#team-attention-panel .daily-panel>.daily-row>span{font-weight:600;color:var(--text-strong)}
+#team-attention-panel .daily-panel>.daily-row>.action-group{margin:0}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

@@ -1666,6 +1666,11 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-form input[type=color]::-webkit-color-swatch-wrapper{padding:0}
 #project-form input[type=color]::-webkit-color-swatch{border:0;border-radius:7px}
 
+/* The status line while a modal dialog waits for the person (2026-12-19): the dialog owns the feedback (see #activity), so
+   "New project · in progress…" does not show while the person still types. A background job keeps its line, and a button
+   inside the dialog keeps its own spinner. */
+:root:has(dialog:modal) #activity-status:not(.background){display:none}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

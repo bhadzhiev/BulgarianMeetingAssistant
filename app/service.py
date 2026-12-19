@@ -3162,6 +3162,8 @@ class MeetingService:
                     # compact task card drops them. History loads when the person opens it (historyBlock).
                     if item['kind'] == 'task':
                         row.pop('evidence', None)
+                    # The answer versions load with the full question in its panel (2026-12-19).
+                    row.pop('answers', None)
                 rows.append(row)
             graph = WorkGraph(self.items).snapshot()
             visible_ids = {item['id'] for item in rows}
@@ -3419,12 +3421,14 @@ class MeetingService:
                     question = tracked_question(self.items.items, meeting_id, entries[0])
                     if question and body.get('answer') is None:result = copy.deepcopy(question)
                     else:result = graph.question(body.get('text'), item_id=question['id'] if question else None,
-                        revision=question.get('revision') if question else None, answer=body.get('answer'), source=source)
+                        revision=question.get('revision') if question else None, answer=body.get('answer'), source=source,
+                        answered_by=body.get('answered_by'), answer_sources=body.get('answer_sources'), recorded_by=body.get('recorded_by'))
                     for entry in entries:entry['item_id'] = result['id']
                     from meeting_assistant import save_minutes
                     save_minutes(directory, minutes)
                     return result
-                return graph.question(body.get('text'), item_id=body.get('id'), revision=body.get('revision'), answer=body.get('answer'), source=source)
+                return graph.question(body.get('text'), item_id=body.get('id'), revision=body.get('revision'), answer=body.get('answer'), source=source,
+                                      answered_by=body.get('answered_by'), answer_sources=body.get('answer_sources'), recorded_by=body.get('recorded_by'))
             if action == 'relate':
                 return graph.relate(body['from_id'], body['to_id'], body['kind'], body['from_revision'], body['to_revision'])
             raise ValueError('Unknown work graph action')

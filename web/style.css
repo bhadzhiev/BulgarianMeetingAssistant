@@ -1881,6 +1881,22 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .question-tasks>.hint{margin:0}
 .question-open{cursor:pointer}
 .question-open:hover{color:var(--accent-fill)}
+/* Answers in the question panel (2026-12-19, questions PR 2): Write and Preview over the answer, then who answered and
+   the sources in short rows, then the earlier versions. */
+.answer-editor{display:grid;gap:6px}
+.answer-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.answer-preview{min-height:96px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.answer-attribution{display:grid;gap:6px}
+.answer-sources{display:grid;gap:4px}
+.answer-source{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:4px 8px;border-radius:8px;background:var(--surface)}
+.answer-source>:first-child{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.answer-sources>.hint{margin:0}
+.answer-source-add{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.answer-source-add>select{flex:1 1 200px;min-width:0}
+.answer-source-add>input[type=text]{flex:0 0 96px}
+.answer-source-add>input[type=url]{flex:1 1 240px;min-width:0}
+.answer-version{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
+.answer-version:first-of-type{border-top:0}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

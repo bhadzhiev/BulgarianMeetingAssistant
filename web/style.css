@@ -1692,6 +1692,13 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
    each, so the numbers line up and read as a log. */
 .detail-strip #processing-time:not([hidden]){margin:8px 0 0;padding:12px 14px;border:1px solid var(--line-soft);border-radius:10px;background:var(--surface);font:12px/1.75 var(--mono);color:var(--text-2);white-space:pre-line;overflow-wrap:anywhere}
 
+/* The 1:1 review document (2026-12-19, Stitch): a calmer scale. The title is 22px without the tight tracking of the page
+   titles (200), section heads are 16px in the display face with a hairline above, and list items get room to breathe. */
+.team-review-body .markdown h1{margin:14px 0 6px;font:700 22px/1.3 var(--display);letter-spacing:-.2px;color:var(--text-strong)}
+.team-review-body .markdown h2{margin:22px 0 8px;padding-top:14px;border-top:1px solid var(--line-soft);font:700 16px/1.35 var(--display);letter-spacing:0;color:var(--text-strong)}
+.team-review-body .markdown li{margin:3px 0;line-height:1.55}
+.team-review-body .markdown em{color:var(--muted)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

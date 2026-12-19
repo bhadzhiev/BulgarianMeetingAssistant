@@ -985,9 +985,12 @@ function meetingFacts(d){
  const people=new Set((d.transcript||[]).map(s=>s.speaker).filter(Boolean)).size;
  return [date(d.created),range,d.duration&&shortDuration(d.duration),people&&AtlantaUX.count(people,'participant'),d.mode==='online'?'Online meeting':d.mode==='imported'?'Imported transcript':d.mode==='audio'?'Imported audio':'In-person meeting'].filter(Boolean).join(' · ');
 }
+// Tab groups (2026-12-19): Content, Follow-up and Analysis. A thin line starts each group that has a visible tab, so a
+// hidden tab never leaves a line at the edge or two lines side by side.
+function markTabGroups(list){let last='';for(const tab of list.querySelectorAll('[role=tab]')){if(tab.hidden)continue;tab.classList.toggle('group-start',!!last&&tab.dataset.group!==last);last=tab.dataset.group;}}
 function renderDetail() {
  $('tab-review').hidden=!meetingReviewCount(detail);
- $('tab-daily').hidden=!detail.daily_review;
+ $('tab-daily').hidden=!detail.daily_review;markTabGroups($('detail-tabs'));
  if(meetingTab==='review'&&!meetingReviewCount(detail)||meetingTab==='daily'&&!detail.daily_review)switchTab('outcomes');
  syncReviewPanel();
  $('detail-refresh-notice').hidden=!detailChangedWhileEditing;

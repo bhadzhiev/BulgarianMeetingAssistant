@@ -5,7 +5,7 @@ const panel=app.slice(app.indexOf('async function openQuestionPanel('),app.index
 assert.match(app,/function questionLink\(id\)\{return location\.origin\+'\/\?view=work&tab=questions&question='\+encodeURIComponent\(id\);\}/);
 assert.match(panel,/if\(!q\|\|q\.kind!=='question'\)throw new Error\('This question is no longer available\.'\);/);
 assert.match(panel,/navigator\.clipboard\.writeText\(questionLink\(q\.id\)\)/,'Copy link');
-assert.match(panel,/taskFormLayout\(\[label\('Question',text\),answerBox,attribution,\.\.\.\(versions\.length\?\[history_\]:\[\]\),context,history\],\[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment\(q\),tasks\],'Question parameters'\)/,'the Edit task layout');
+assert.match(panel,/taskFormLayout\(\[label\('Question',text\),answerBox,attribution,\.\.\.\(versions\.length\?\[history_\]:\[\]\),context,history\],\[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment\(q\),blockBox,tasks\],'Question parameters'\)/,'the Edit task layout');
 // Save writes only what changed: the text through the item, the answer through the question action.
 assert.match(panel,/if\(!draft&&value!==q\.text\)current=await api\('\/api\/items\/'\+q\.id,\{text:q\.text,revision:q\.revision,changes:\{text:value\}\}\);/);
 assert.match(panel,/if\(!draft&&answerChanged&&\(written\|\|q\.answer\)\)current=await api\('\/api\/work\/question',written\?\{id:current\.id,revision:current\.revision,\.\.\.answerBody\(\)\}:\{id:current\.id,revision:current\.revision,answer:null\}\);/);

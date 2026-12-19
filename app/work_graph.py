@@ -9,7 +9,7 @@ import uuid
 from .work_items import COLLECTIONS, WorkItemConflict, canonical
 
 KINDS = {'task': 'open', 'decision': 'proposed', 'question': 'open'}
-RELATIONS = {'same_as', 'derives_from', 'implements', 'supersedes', 'supports'}
+RELATIONS = {'same_as', 'derives_from', 'implements', 'supersedes', 'supports', 'blocks'}
 
 
 def digest(value):
@@ -378,17 +378,22 @@ class WorkGraph:
             if item.get('status') == 'not_needed':
                 raise ValueError('This question is not needed. Open it again before you answer it.')
             if written is None:
+                if item.get('status') == 'answered':
+                    reopened.append(item['id'])
                 item.update(status=waiting, answer=None, answered_by=None, answer_sources=[], answer_partial=False)
                 return
             versions = item.setdefault('answers', [])
             if not versions and item.get('answer'):
                 versions.append(dict(answer=item['answer'], answered_by=item.get('answered_by'), sources=item.get('answer_sources') or [],
                                      recorded_by=None, at=None, earlier=True))
+            if not partial and item.get('status') != 'answered':
+                answered_now.append(item['id'])
             item.update(status=waiting if partial else 'answered', answer=written, answered_by=by, answer_sources=sources, answered_at=now(),
                         answer_recorded_by=recorder, answer_partial=partial)
             last = versions[-1] if versions else None
             if not last or (last.get('answer'), last.get('answered_by'), last.get('sources'), bool(last.get('partial'))) != (written, by, sources, partial):
                 versions.append(dict(answer=written, answered_by=by, sources=sources, recorded_by=recorder, at=item['answered_at'], **({'partial': True} if partial else {})))
+        reopened, answered_now = [], []
         def apply(data):
             if item_id:
                 item = data['items'].get(item_id)
@@ -396,6 +401,11 @@ class WorkGraph:
                     raise WorkItemConflict('This question changed. Reload My Work.')
                 before = {name: item.get(name) for name in fields}
                 record(item)
+                # An answer ends the block of each item it held; a reopen starts it again. The task state never changes.
+                for key in answered_now:
+                    self._block_event(data, key, 'question_answered')
+                for key in reopened:
+                    self._block_event(data, key, 'question_reopened')
                 item.setdefault('manual', []).extend(name for name in ('status', 'answer') if name not in item['manual'])
             else:
                 item = self.new_question(value, source)
@@ -451,6 +461,10 @@ class WorkGraph:
                     item['not_needed_reason'] = reason
                 else:
                     item['not_needed_reason'] = None
+                if target == 'not_needed' and item['status'] != 'not_needed':
+                    self._block_event(data, item['id'], 'question_not_needed')
+                elif target != 'not_needed' and item['status'] == 'not_needed':
+                    self._block_event(data, item['id'], 'question_reopened')
                 item['status'] = target
             item.setdefault('manual', []).extend(name for name in ('status',) if name not in item['manual'])
             changed = {name: [before[name], item.get(name)] for name in fields if before[name] != item.get(name) and (before[name] or item.get(name))}
@@ -479,14 +493,65 @@ class WorkGraph:
                 queue.extend(edge['to_id'] for edge in data['relationships'].values() if edge['kind'] == kind and edge['from_id'] == node)
             if kind != 'same_as' and left in reachable:
                 raise ValueError('This relationship would create a cycle')
+            # A question blocks a task or a decision (2026-12-19, questions PR 5); the blocked item keeps the fact in its history.
+            if kind == 'blocks' and (data['items'][left]['kind'] != 'question' or data['items'][right]['kind'] not in ('task', 'decision')):
+                raise ValueError('A question blocks a task or a decision')
             body = dict(kind=kind, from_id=left, to_id=right)
             key = digest(body)
             if key not in data['relationships']:
                 if kind == 'supersedes':
                     self._supersede(data, left, right)
                 data['relationships'][key] = dict(body, id=key)
+                if kind == 'blocks':
+                    self._block_event(data, left, 'question_blocks', right)
                 self._activity(data, 'relationship_added', relationship_id=key)
             return data['relationships'][key]
+        return self._write(apply)
+
+    @staticmethod
+    def _block_event(data, question_id, event, target_id=None):
+        targets = [target_id] if target_id else [edge['to_id'] for edge in data['relationships'].values()
+                                                 if edge['kind'] == 'blocks' and edge['from_id'] == question_id]
+        for key in targets:
+            if key in data['items']:
+                data['items'][key].setdefault('history', []).append(dict(at=now(), event=event, by='user', text=data['items'][question_id]['text'],
+                                                                         changes={}, meeting_id=None, question_id=question_id))
+
+    def unblock(self, edge_id, revision):
+        """Remove one question block; the blocked item keeps both facts in its history. Only blocks can be removed here."""
+        def apply(data):
+            edge = data['relationships'].get(edge_id)
+            if not edge or edge['kind'] != 'blocks':
+                raise WorkItemConflict('This link changed. Reload first.')
+            question = data['items'].get(edge['from_id'])
+            if not question or type(revision) is not int or question.get('revision') != revision:
+                raise WorkItemConflict('This question changed. Reload first.')
+            self._block_event(data, edge['from_id'], 'question_block_removed', edge['to_id'])
+            del data['relationships'][edge_id]
+            self._activity(data, 'relationship_removed', relationship_id=edge_id)
+            return dict(removed=edge_id)
+        return self._write(apply)
+
+    def make_decision(self, question_id, revision, value):
+        """Make decision from a question (2026-12-19): the person writes it, so it is accepted; it comes from the question."""
+        wording = text(value, 'decision', 1000)
+        def apply(data):
+            question = data['items'].get(question_id)
+            if not question or question['kind'] != 'question' or type(revision) is not int or revision != question.get('revision'):
+                raise WorkItemConflict('This question changed. Reload first.')
+            item = dict(id=uuid.uuid4().hex[:16], kind='decision', text=wording, status='accepted', managed_by='work_graph', made_from='question', links=[],
+                        source_evidence=[], created=now(), manual=['text', 'status'], supersedes=[], superseded_by=None,
+                        history=[dict(at=now(), event='created', by='user', changes={}, meeting_id=None, text='From a question: ' + question['text'][:300])])
+            for name in ('origin', 'project_ids'):
+                if question.get(name):
+                    item[name] = copy.deepcopy(question[name])
+            data['items'][item['id']] = item
+            body = dict(kind='derives_from', from_id=item['id'], to_id=question_id)
+            key = digest(body)
+            data['relationships'][key] = dict(body, id=key)
+            question['history'].append(dict(at=now(), event='decision_made', by='user', changes={}, meeting_id=None, text=wording))
+            self._activity(data, 'relationship_added', relationship_id=key)
+            return item
         return self._write(apply)
 
     @staticmethod

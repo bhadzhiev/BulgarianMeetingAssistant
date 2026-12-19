@@ -1907,6 +1907,14 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .question-person{margin:0}
 .answer-partial{display:flex;align-items:center;gap:8px;margin:2px 0 0;font-weight:var(--weight-regular)}
 .question-status>select{flex:1 1 auto;min-width:0}
+/* Question blocks (2026-12-19, questions PR 5): a task or decision that waits for an open question says so on its card and
+   at the top of its editor; the fact opens the question. */
+.task-question-blocker{display:inline-flex;align-items:center;gap:4px;padding:0 6px;border:0;border-radius:6px;background:var(--warn-soft);color:var(--warn-ink);font-size:var(--font-xs);font-weight:var(--weight-medium);cursor:pointer}
+.question-blockers{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.question-blocks{display:grid;gap:6px;margin-top:12px}
+.question-block-rows{display:grid;gap:4px}
+.question-block-rows>.hint{margin:0}
+.question-blocks .answer-source-add>input[type=text]{flex:1 1 220px;min-width:0}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

@@ -446,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
                 result = meeting_proposals.review(service, body)
             elif path == '/api/task-matching/allow':
                 result = service.allow_task_matching(body['id'])
-            elif path in {'/api/work/ingest', '/api/work/review', '/api/work/question', '/api/work/question_meta', '/api/work/relate', '/api/work/availability', '/api/work/project'}:
+            elif path in {'/api/work/ingest', '/api/work/review', '/api/work/question', '/api/work/question_meta', '/api/work/unblock', '/api/work/make_decision', '/api/work/relate', '/api/work/availability', '/api/work/project'}:
                 result = service.work_graph_action(path.rsplit('/', 1)[-1], body)
             elif path == '/api/editor-state':
                 if set(body)!={'dirty'} or type(body['dirty']) is not bool:raise ValueError('Invalid editor state')

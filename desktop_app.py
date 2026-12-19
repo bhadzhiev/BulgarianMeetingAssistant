@@ -715,6 +715,11 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.bulk_update_tasks(body)
             elif path == '/api/items/create':
                 result = service.create_task(body)
+            elif path in {'/api/questions/find-answer', '/api/questions/ai-preview', '/api/questions/ai-draft'}:
+                from app import question_draft
+                name = path.rsplit('/', 1)[-1]
+                result = dict(passages=question_draft.passages(service, body)) if name == 'find-answer' else \
+                    question_draft.preview(service, body) if name == 'ai-preview' else question_draft.draft(service, body)
             elif path == '/api/questions/possible-answers':
                 result = service.possible_answers(body)
             elif path == '/api/items/similar':

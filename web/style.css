@@ -1923,6 +1923,23 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .possible-answer>p{margin:0}
 .possible-answer>.action-group{display:flex;gap:6px}
 #task-panel label.answer-partial{display:flex;grid-template-columns:none;align-items:center;gap:8px}
+/* Find answer and the email draft (2026-12-19, questions PR 7): passages with a check box for the AI draft, the preview of
+   what is sent, and a draft email that Atlanta never sends. */
+.find-answer{display:grid;gap:6px;margin:0}
+.find-answer-list{display:grid;gap:4px}
+.find-answer-list>.hint{margin:0}
+.find-answer-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px;padding:8px 10px;border-radius:8px;background:var(--surface)}
+.find-answer-row p{margin:0}
+.find-answer-row>input{margin-top:3px}
+.find-answer>button{justify-self:start}
+.find-answer-ai{display:grid;gap:6px}
+.find-answer-ai:empty{margin:0}
+.find-answer-ai>p{margin:0}
+.find-answer-text{max-height:240px;overflow:auto;margin:6px 0 0;padding:8px 10px;white-space:pre-wrap;font-family:inherit;font-size:var(--font-xs);line-height:var(--line-default);background:var(--card);border:1px solid var(--line);border-radius:8px}
+.question-email-dialog{width:min(640px,94vw)}
+.question-email-dialog .dialog-body{display:grid;gap:10px}
+.question-email-dialog label{display:grid;gap:4px}
+.question-email-dialog a.button{display:inline-flex;align-items:center;text-decoration:none}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

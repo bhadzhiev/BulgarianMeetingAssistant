@@ -8,7 +8,7 @@ assert.match(panel,/el\('span','task-panel-id',draft\?'Not tracked yet':/);
 assert.match(panel,/text\.readOnly=!!draft;/,'the text must match the meeting line');
 assert.match(panel,/if\(draft\)current=await api\('\/api\/work\/question',\{text:q\.text,source:q\.origin,\.\.\.\(written\?answerBody\(\):\{\}\)\}\);/,'Save tracks the draft');
 assert.match(panel,/if\(!editing\)\{dialog\.close\(\);return;\}/,'Save without a change tracks nothing');
-assert.match(panel,/footer\.append\(\.\.\.\(questionOpen\(q\)&&!draft\?\[make\]:\[\]\),\.\.\.\(q\.answer&&!draft\?\[decide\]:\[\]\),close,save\);/);
+assert.match(panel,/footer\.append\(\.\.\.\(questionOpen\(q\)&&!draft\?\[make\]:\[\]\),\.\.\.\(q\.answer&&!draft\?\[decide\]:\[\]\),\.\.\.\(draft\?\[\]:\[mail\]\),close,save\);/);
 // The tracked question of the same meeting line wins.
 const find=app.slice(app.indexOf('function trackedQuestionFor('),app.indexOf('async function openQuestionPanel('));
 const c=vm.createContext({itemsData:{items:[{id:'q1',kind:'question',text:'Which port? ',origin:{meeting_id:'m',evidence_timestamp:'00:01:02'}}]},openQuestionPanel:x=>x});vm.runInContext(find,c);

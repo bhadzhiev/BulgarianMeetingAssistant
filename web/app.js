@@ -3111,6 +3111,26 @@ async function openQuestionPanel(id){
    const drop=btn('quiet small-action','Skip',()=>{pendingDismiss.push(row.id);drawPossible(rows);dirty();});drop.type='button';
    const actions=el('div','action-group');actions.append(use,drop);line.append(el('p','',row.text),el('small','hint',where),actions);possible.append(line);}};
  api('/api/questions/possible-answers',draft?{text:q.text,source:q.origin}:{id:q.id}).then(result=>{if(sequence===taskPanelSequence&&dialog.open)drawPossible(result.candidates||[]);}).catch(()=>{});
+ // Find answer (2026-12-19, questions PR 7): the passages that search finds; nothing is sent. Draft with AI runs only for the
+ // passages the person selects, after a preview of the model, its address and the exact text. The draft fills the field.
+ const finder=el('section','note-section find-answer'),findList=el('div','find-answer-list'),aiBox=el('div','find-answer-ai'),askBody=()=>draft?{text:q.text}:{id:q.id};
+ let found=[];const chosen=()=>[...findList.querySelectorAll('input[type=checkbox]:checked')].map(box=>box.value);
+ const useSources=rows=>{for(const row of rows){if(!row.meeting_id)continue;const source={kind:'meeting',meeting_id:row.meeting_id,...(row.timestamp?{timestamp:row.timestamp}:{})};if(!sources.some(s=>JSON.stringify(s)===JSON.stringify(source)))sources.push(source);}sources=sources.slice(0,10);drawSources();};
+ const putAnswer=(words,rows)=>{answer.value=(answer.value.trim()?answer.value.trim()+'\n\n':'')+words;useSources(rows);mode(false);dirty();answer.focus();};
+ const aiButton=btn('secondary small-action','Draft with AI…',()=>perform(async()=>{const keys=chosen();if(!keys.length)throw new Error('Select the passages the draft may use.');
+  const seen=await api('/api/questions/ai-preview',{...askBody(),keys});const text=el('pre','find-answer-text',seen.text),more=el('details','item-history');more.append(el('summary','','The text that is sent · '+seen.characters+' characters'),text);
+  const send=btn('primary small-action','Send to AI',()=>perform(async()=>{send.disabled=true;aiBox.replaceChildren(el('p','hint','Writing a draft from '+AtlantaUX.count(seen.passages,'passage')+'…'));
+   const result=await api('/api/questions/ai-draft',{...askBody(),keys,approval:seen.approval});
+   if(!result.found){aiBox.replaceChildren(el('p','hint','The selected passages do not answer this question.'));return;}
+   putAnswer(result.answer,result.cited);aiBox.replaceChildren(el('p','hint','The AI draft is in the answer field with its sources. Check it, then save.'));}));send.type='button';
+  const cancel=btn('quiet small-action','Cancel',()=>aiBox.replaceChildren());cancel.type='button';const actions=el('div','action-group');actions.append(send,cancel);
+  aiBox.replaceChildren(el('p','','Atlanta sends '+AtlantaUX.count(seen.passages,'selected passage')+' and the question to '+seen.model+(seen.base_url?' at '+seen.base_url:'')+'. Nothing else is sent.'),more,actions);}));aiButton.type='button';aiButton.hidden=true;
+ const findButton=btn('secondary small-action','Find answer',()=>perform(async()=>{findList.replaceChildren(el('p','hint','Searching your meetings…'));aiBox.replaceChildren();found=(await api('/api/questions/find-answer',askBody())).passages||[];findList.replaceChildren();aiButton.hidden=!found.length;
+  if(!found.length){findList.append(el('p','hint','Nothing in your meetings matches this question.'));return;}
+  for(const row of found){const line=el('div','find-answer-row'),pick=el('input');pick.type='checkbox';pick.value=row.key;pick.setAttribute('aria-label','Use this passage for the AI draft');
+   const body=el('div');body.append(el('p','',row.text),el('small','hint',[RESULT_LABELS[row.kind]||row.kind,withDate(row.meeting_title,row.meeting_date),row.timestamp,row.speaker].filter(Boolean).join(' · ')));
+   const use=btn('quiet small-action','Use as answer',()=>putAnswer(row.text,[row]));use.type='button';line.append(pick,body,use);findList.append(line);}}));findButton.type='button';
+ const findHead=el('div','answer-head');findHead.append(el('h3','','Find answer'),findButton);finder.append(findHead,findList,aiButton,aiBox);
  const versions=q.answers||[],history_=el('details','item-history answer-versions');if(versions.length){history_.append(el('summary','','Answer versions · '+versions.length));
   for(const version of [...versions].reverse()){const row=el('div','answer-version');row.append(el('small','hint',[version.at?dateTime(version.at):'Earlier answer',version.answered_by&&'Answered by '+answerPersonName(version.answered_by),version.recorded_by&&'Recorded by '+answerPersonName(version.recorded_by),(version.sources||[]).length&&AtlantaUX.count(version.sources.length,'source')].filter(Boolean).join(' · ')),markdownBlock(version.answer));history_.append(row);}}
 
@@ -3170,11 +3190,26 @@ async function openQuestionPanel(id){
  const make=btn('secondary footer-aside',spawned.length?'Add another task':'Make task',()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;dialog.close();await openManualTask(null,{text:q.text,question:q});}));make.type='button';
  // Make decision (2026-12-19): the person writes the decision from the saved answer; it is accepted and comes from the question.
  const decide=btn('secondary footer-aside','Make decision…',()=>perform(async()=>{if(editing)throw new Error('Save the question before you make a decision from it.');const wording=await ask('The decision from this question',{ok:'Make decision',value:plainAnswer(q.answer).slice(0,1000),multiline:true});if(!wording?.trim())return;await api('/api/work/make_decision',{id:q.id,revision:q.revision,text:wording.trim()});dialog.close();await refreshAfterItemChange();toast('Decision made');}));decide.type='button';
- footer.append(...(questionOpen(q)&&!draft?[make]:[]),...(q.answer&&!draft?[decide]:[]),close,save);
+ // Email draft (2026-12-19): a draft to review, copy or open in the mail app. Atlanta never sends it.
+ const mail=btn('secondary footer-aside','Draft email…',()=>questionEmail(q));mail.type='button';
+ footer.append(...(questionOpen(q)&&!draft?[make]:[]),...(q.answer&&!draft?[decide]:[]),...(draft?[]:[mail]),close,save);
  if(answered){const reopen=btn('secondary footer-aside','Reopen',()=>perform(async()=>{if(editing)throw new Error('Save or close your edits before you reopen the question.');await api('/api/work/question',{id:q.id,revision:q.revision,answer:null});dialog.close();await refreshAfterItemChange();toast('Question reopened');}));reopen.type='button';footer.prepend(reopen);}
- box.append(taskFormLayout([label('Question',text),answerBox,possible,attribution,...(versions.length?[history_]:[]),context,history],[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment(q),blockBox,tasks],'Question parameters'),footer);
+ box.append(taskFormLayout([label('Question',text),answerBox,possible,finder,attribution,...(versions.length?[history_]:[]),context,history],[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment(q),blockBox,tasks],'Question parameters'),footer);
  taskPanelId='';questionPanelId=q.id;showTaskPanel(dialog);syncRoute(true);if(draft)history.hidden=true;
  if(!answered)answer.focus();
+}
+function questionEmail(q){
+ const answered=q.status==='answered'&&q.answer,to=(answered?q.raised_by:q.asked_to)?.email||'',meeting=q.origin&&itemsData?.meetings?.[q.origin.meeting_id];
+ const subject=(answered?'Answer: ':'Question: ')+q.text.slice(0,120);
+ const body=answered?'Hello,\n\nThe question has an answer.\n\nQuestion: '+q.text+'\n\nAnswer:\n'+q.answer+'\n\nBest regards':'Hello,\n\nCould you help with this question?\n\n'+q.text+(meeting?'\n\nIt came up in '+withDate(meeting.title,meeting.date)+(q.origin.evidence_timestamp?' at '+q.origin.evidence_timestamp:'')+'.':'')+(q.due_date?'\n\nAn answer by '+date(q.due_date)+' would help.':'')+'\n\nThank you.';
+ const dialog=el('dialog','question-email-dialog'),box=el('div','dialog-body'),toField=el('input'),subjectField=el('input'),bodyField=el('textarea');
+ toField.type='email';toField.value=to;toField.setAttribute('aria-label','To');subjectField.value=subject;subjectField.setAttribute('aria-label','Subject');bodyField.value=body;bodyField.rows=12;bodyField.setAttribute('aria-label','Email text');
+ const field=(name,input)=>{const l=el('label','',name);l.append(input);return l;};
+ const copy=btn('secondary','Copy text',()=>perform(async()=>{await navigator.clipboard.writeText('Subject: '+subjectField.value+'\n\n'+bodyField.value);toast('Email text copied');}));copy.type='button';
+ const open=el('a','button secondary','Open in mail app');open.href='#';open.onclick=()=>{open.href='mailto:'+encodeURIComponent(toField.value.trim())+'?subject='+encodeURIComponent(subjectField.value)+'&body='+encodeURIComponent(bodyField.value);};
+ const done=btn('primary','Close',()=>dialog.close());done.type='button';const actions=el('div','editor-actions');actions.append(copy,open,done);
+ box.append(el('h2','','Email draft'),el('p','hint','Atlanta does not send this email. Review it, then copy it or open it in your mail app.'),field('To',toField),field('Subject',subjectField),field('Text',bodyField),actions);
+ dialog.append(box);dialog.addEventListener('close',()=>dialog.remove());document.body.append(dialog);dialog.showModal();bodyField.focus();
 }
 // The questions in meeting notes: the same list as Prepare me, from every meeting. Track or answer one to keep it here.
 async function openMeetingDecision(decision,meetingId){

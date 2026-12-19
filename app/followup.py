@@ -56,7 +56,7 @@ def build(service, briefing, registry, meetings, minutes):
     return dict(anchor=anchor,externally_updated=[rows[k] for k in rows if rows[k]['github_updates']],updated=[rows[k] for k,i in scoped.items() if i['kind']=='task' and rows[k]['updates_since']],waiting=[rows[k] for k,i in scoped.items() if i.get('workflow_state') in ('waiting','blocked')],follow_up_due=[rows[k] for k,i in scoped.items() if i['kind']=='task' and i['status']!='done' and i.get('follow_up_date') and i['follow_up_date']<=today],completed=[rows[t['item_id']] for t in briefing.get('done',[]) if t['item_id'] in rows],
                 completed_unknown=[rows[t['item_id']] for t in briefing.get('done_unknown',[]) if t['item_id'] in rows],
                 unchanged=unchanged,blocked=[b for b in blockers if b['confirmed']],blockers_to_review=[b for b in blockers if not b['confirmed']],
-                questions=[rows[k] for k,i in scoped.items() if i['kind']=='question' and i['status']=='open'],
+                questions=[rows[k] for k,i in scoped.items() if i['kind']=='question' and i['status'] in ('open','asked')],
                 decisions=[rows[k] for k,i in scoped.items() if i['kind']=='decision' and i['status'] in {'accepted','proposed'}],
                 commitments=[rows[k] for k,i in scoped.items() if i['kind']=='task' and i['status']=='open'])
 

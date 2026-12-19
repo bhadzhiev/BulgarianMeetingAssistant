@@ -48,7 +48,7 @@ def build(service, person_id):
                         continue
                     seen_questions.add(identity)
                     question = tracked_question(service.items.items, meeting['id'], minutes['needs_decision'][row['index']])
-                    if row['key'] not in resolved and (not question or question['status'] == 'open' and not question.get('dismissed')):
+                    if row['key'] not in resolved and (not question or question['status'] in ('open', 'asked') and not question.get('dismissed')):
                         groups['decisions'].append(dict(text=row['text'], meeting_id=meeting['id'], project=label,
                                                         timestamp=row['timestamp'], reason='Raised for a decision at a daily'))
         series = [dict(id=row['id'], project_id=row['project_id'], name=row['name'], project='Team' if row['project_id'] is None else active[row['project_id']],

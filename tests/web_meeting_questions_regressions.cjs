@@ -2,9 +2,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict');
 const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 
-// Open tracked questions come first; note candidates and answered history are collapsed.
+// Since 2026-12-19 the views and the state filter choose the tracked questions; note candidates follow, collapsed.
 const panel=slice("const questions=$('work-questions');",'\n}');
-assert.match(panel,/'Open tracked questions'[\s\S]*el\('details','question-history'\)[\s\S]*el\('details','meeting-question-candidates'\)/);
+assert.match(panel,/questions\.append\(views,tools\)[\s\S]*trackedQuestionCard\(q\)[\s\S]*el\('details','meeting-question-candidates'\)/);
 const rows=slice('function renderMeetingQuestions(','\n}\n');
 assert.match(rows,/itemsData\.meeting_questions/);
 assert.match(rows,/q\.kind==='decide'\?\{tone:'warn',label:'Needs your decision'\}:\{tone:'muted',label:'Open question'\}/);

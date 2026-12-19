@@ -12,9 +12,11 @@ assert.match(notes,/el\('div','entity-card question-card meeting-question'\)/);a
 const tracked=slice('function trackedQuestionCard(q){','\n}\n');
 // A project shows a tracked question with the same card as My Work.
 assert.match(app,/if\(full\.kind==='question'&&byId\[item\.id\]\)return trackedQuestionCard\(full\)/);
-assert.match(tracked,/statusBadge\(q\.status==='answered'\?\{tone:'ok',label:'Answered'\}:\{tone:'muted',label:'Open'\}\)/);
+// Since 2026-12-19 the badge names the four states (questionBadge).
+assert.match(tracked,/meta\.append\(questionBadge\(q\)\);/);
+assert.match(app,/function questionBadge\(q\)\{return statusBadge\(q\.status==='answered'\?\{tone:'ok',label:'Answered'\}:/);
 // Since 2026-12-19 Answer… opens the question panel; Reopen stays one click.
-assert.match(tracked,/q\.status==='answered'\?'Reopen':'Answer…'/);
+assert.match(tracked,/q\.status==='answered'\?'Reopen':q\.status==='not_needed'\?'Open again':'Answer…'/);
 assert.match(tracked,/tools\.append\(edit,remove\)/);
 // The … column has one width and the menu floats: a closed <details> sized an auto column in WebKit.
 assert.match(css,/\.tracked-task\.task-card\{display:flex;align-items:flex-start;gap:12px\}/);

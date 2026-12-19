@@ -1897,6 +1897,16 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .answer-source-add>input[type=url]{flex:1 1 240px;min-width:0}
 .answer-version{display:grid;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
 .answer-version:first-of-type{border-top:0}
+/* Question lifecycle (2026-12-19, questions PR 3): the views, then the state filter and the search in one row; the due
+   date in the urgency colour once it has passed. */
+.question-views{margin:0 0 10px}
+.question-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+.question-tools>input[type=search]{flex:1 1 220px;min-width:0;max-width:360px;margin-left:auto}
+.question-due{font-size:var(--font-sm);color:var(--text-secondary)}
+.question-due.overdue{color:var(--danger-ink);font-weight:var(--weight-medium)}
+.question-person{margin:0}
+.answer-partial{margin:2px 0 0}
+.question-status>select{flex:1 1 auto;min-width:0}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

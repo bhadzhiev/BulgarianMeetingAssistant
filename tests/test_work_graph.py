@@ -310,5 +310,13 @@ class GraphHTTPTests(unittest.TestCase):
         answer = dict(id=q['id'], revision=q['revision'], answer='Synthetic answer')
         self.assertEqual(self.request('/api/work/question', answer)[0], 200)
         self.assertEqual(self.request('/api/work/question', answer)[0], 409)
+        # The lifecycle of a question has its own route (2026-12-19, questions PR 3), with the same session and versions.
+        status, raw, _ = self.request('/api/work/question', dict(text='Second synthetic question?'))
+        second = json.loads(raw)
+        asked = dict(id=second['id'], revision=second['revision'], changes=dict(asked_to=dict(name='Synthetic Person')))
+        self.assertEqual(self.request('/api/work/question_meta', asked, headers={})[0], 403)
+        status, raw, _ = self.request('/api/work/question_meta', asked)
+        self.assertEqual((status, json.loads(raw)['status']), (200, 'asked'))
+        self.assertEqual(self.request('/api/work/question_meta', asked)[0], 409)
         _, raw, _ = self.request('/api/items')
         self.assertEqual(len(json.loads(raw)['graph']['proposals']), 1)

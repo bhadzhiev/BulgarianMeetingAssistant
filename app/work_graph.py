@@ -358,7 +358,7 @@ class WorkGraph:
                 sources.append(source)
         return sources
 
-    def question(self, value, *, item_id=None, revision=None, answer=None, source=None, answered_by=None, answer_sources=None, recorded_by=None):
+    def question(self, value, *, item_id=None, revision=None, answer=None, source=None, answered_by=None, answer_sources=None, recorded_by=None, partial=False):
         # A question from meeting notes keeps its meeting and moment, without a meeting link: new notes never remove it.
         if source is not None and (not isinstance(source, dict) or set(source) - {'meeting_id', 'evidence_timestamp'}
                 or not isinstance(source.get('meeting_id'), str) or not re.fullmatch(r'[a-f0-9]{32}', source['meeting_id'])
@@ -367,21 +367,28 @@ class WorkGraph:
             raise ValueError('Invalid question source')
         written = text(answer, 'answer', 10000) if answer is not None else None
         by, sources, recorder = self.answer_person(answered_by, 'answered by'), self.answer_sources(answer_sources), self.answer_person(recorded_by, 'recorded by')
-        fields = ('status', 'answer', 'answered_by', 'answer_sources')
+        if not isinstance(partial, bool):
+            raise ValueError('Invalid partial answer')
+        fields = ('status', 'answer', 'answered_by', 'answer_sources', 'answer_partial')
         def record(item):
             # Answer versions (2026-12-19, questions PR 2): every saved answer stays, with who gave it and who recorded it.
             # An answer from before the versions becomes the first version, without a time it never had. A reopen keeps them.
+            # Lifecycle (2026-12-19, questions PR 3): a partial answer keeps the question open or asked, so it stays in view.
+            waiting = 'asked' if item.get('asked_to') else 'open'
+            if item.get('status') == 'not_needed':
+                raise ValueError('This question is not needed. Open it again before you answer it.')
             if written is None:
-                item.update(status='open', answer=None, answered_by=None, answer_sources=[])
+                item.update(status=waiting, answer=None, answered_by=None, answer_sources=[], answer_partial=False)
                 return
             versions = item.setdefault('answers', [])
             if not versions and item.get('answer'):
                 versions.append(dict(answer=item['answer'], answered_by=item.get('answered_by'), sources=item.get('answer_sources') or [],
                                      recorded_by=None, at=None, earlier=True))
-            item.update(status='answered', answer=written, answered_by=by, answer_sources=sources, answered_at=now(), answer_recorded_by=recorder)
+            item.update(status=waiting if partial else 'answered', answer=written, answered_by=by, answer_sources=sources, answered_at=now(),
+                        answer_recorded_by=recorder, answer_partial=partial)
             last = versions[-1] if versions else None
-            if not last or (last.get('answer'), last.get('answered_by'), last.get('sources')) != (written, by, sources):
-                versions.append(dict(answer=written, answered_by=by, sources=sources, recorded_by=recorder, at=item['answered_at']))
+            if not last or (last.get('answer'), last.get('answered_by'), last.get('sources'), bool(last.get('partial'))) != (written, by, sources, partial):
+                versions.append(dict(answer=written, answered_by=by, sources=sources, recorded_by=recorder, at=item['answered_at'], **({'partial': True} if partial else {})))
         def apply(data):
             if item_id:
                 item = data['items'].get(item_id)
@@ -398,6 +405,58 @@ class WorkGraph:
                 data['items'][key] = item
             changes = {name: [before[name], item.get(name)] for name in before if before[name] != item.get(name) and (before[name] or item.get(name))} if item_id else {}
             item['history'].append(dict(at=now(), event='question_updated' if item_id else 'created', by='user', changes=changes, meeting_id=None))
+            self._activity(data, 'question_changed', item_id=item['id'], status=item['status'])
+            return item
+        return self._write(apply)
+
+    def question_meta(self, item_id, revision, changes):
+        """The lifecycle of a question (2026-12-19, questions PR 3): Open, Asked (to a person, a name or an email),
+        Not needed (with a reason), who raised it and when it is due. Answered comes only with an answer."""
+        if not isinstance(changes, dict) or not changes or set(changes) - {'state', 'asked_to', 'raised_by', 'due_date', 'reason'}:
+            raise ValueError('Invalid question changes')
+        state = changes.get('state')
+        if state is not None and state not in ('open', 'asked', 'not_needed'):
+            raise ValueError('Invalid question state')
+        asked_to = self.answer_person(changes['asked_to'], 'asked to') if 'asked_to' in changes else ...
+        raised_by = self.answer_person(changes['raised_by'], 'raised by') if 'raised_by' in changes else ...
+        due = changes.get('due_date', ...)
+        if due is not ... and due is not None:
+            if not isinstance(due, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', due):
+                raise ValueError('Invalid due date')
+            dt.date.fromisoformat(due)
+        reason = text(changes['reason'], 'reason', 500) if changes.get('reason') is not None else None
+        fields = ('status', 'asked_to', 'raised_by', 'due_date', 'not_needed_reason')
+        def apply(data):
+            item = data['items'].get(item_id)
+            if not item or item['kind'] != 'question' or type(revision) is not int or revision != item.get('revision'):
+                raise WorkItemConflict('This question changed. Reload My Work.')
+            before = {name: item.get(name) for name in fields}
+            if asked_to is not ...:
+                item['asked_to'] = asked_to
+            if raised_by is not ...:
+                item['raised_by'] = raised_by
+            if due is not ...:
+                item['due_date'] = due
+            target = state
+            if target is None and asked_to is not ... and item['status'] in ('open', 'asked'):
+                target = 'asked' if asked_to else 'open'
+            if target is not None:
+                if item['status'] == 'answered':
+                    raise ValueError('This question is answered. Reopen it before you change its state.')
+                if target == 'asked' and not item.get('asked_to'):
+                    raise ValueError('Choose who the question is asked to.')
+                if target == 'not_needed':
+                    if not reason:
+                        raise ValueError('Write why the question is not needed.')
+                    item['not_needed_reason'] = reason
+                else:
+                    item['not_needed_reason'] = None
+                item['status'] = target
+            item.setdefault('manual', []).extend(name for name in ('status',) if name not in item['manual'])
+            changed = {name: [before[name], item.get(name)] for name in fields if before[name] != item.get(name) and (before[name] or item.get(name))}
+            if not changed:
+                return item
+            item['history'].append(dict(at=now(), event='question_updated', by='user', changes=changed, meeting_id=None))
             self._activity(data, 'question_changed', item_id=item['id'], status=item['status'])
             return item
         return self._write(apply)

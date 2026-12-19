@@ -1862,6 +1862,15 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
  .note-section .meeting-task-suggestion .task-item-actions{margin-top:0}
 }
 .note-section .tracked-task .meeting-task-stage>.hint{margin:0}
+/* Statement controls (2026-12-19): the check mark, the moments and the quote stay. Undo check shows on hover and focus
+   (always on touch), as Edit and Delete do, and the tools lose their borders and fills, so a statement reads first. */
+.note-item .review-state>.card-action{opacity:0;transition:opacity var(--motion-state) ease-out}
+.note-item:is(:hover,:focus-within) .review-state>.card-action{opacity:1}
+@media(hover:none){.note-item .review-state>.card-action{opacity:1}}
+.note-item .review-state>.card-action,.note-item .source-quote>summary.detail-control{border-color:transparent;background:transparent}
+.note-item .note-meta .stamp{background:transparent;padding-inline:6px}
+.note-item .note-moments .stamp{color:var(--text-secondary)}
+.note-item .note-moments>.hint{margin:0}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

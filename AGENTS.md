@@ -119,6 +119,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Task dependencies: `depends_on` lists the tasks a task waits for; the save refuses a cycle and a deleted task leaves
   the lists. Atlanta never changes a state because a dependency finished or reopened; a started task whose dependency
   reopened (`reopened_at`) shows a fact on its card.
+- Tracked questions (2026-12-19, 7 planned PRs): one question panel (`openQuestionPanel`) from every place, in the Edit task
+  layout, with the address `?view=work&tab=questions&question=<id>` and Copy link. One canonical question per entry point; no
+  automatic AI call, answer acceptance or message.
 - Task hierarchy: `parent_task_id` links one level of subtasks; `app/task_hierarchy.py` owns revision-checked, idempotent grouping. Detaching preserves tasks, deleting a parent detaches its children, and email drafts include only explicitly selected tasks.
 
 ## Code conventions

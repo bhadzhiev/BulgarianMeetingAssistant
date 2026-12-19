@@ -295,8 +295,16 @@ first, 100 per page, up to 500 messages a run. The first sync covers the last 30
 history below the oldest saved message, 200 at a time, and never holds back new messages. An interrupted
 run resumes its saved page without reading it again. An edit of a message older than two days shows only
 after **Reload the last 30 days**, which reads that window again and keeps cached messages and source history. Cancel and recording/processing stop further
-work; an in-flight request can take up to 30 seconds. There is no automatic background polling,
-Workspace Events subscription or complete historical mirror.
+work; an in-flight request can take up to 30 seconds.
+
+While Chat is open and the window is visible (2026-12-20), it checks once a minute: the open conversation reads
+its new messages when its last sync is older than two minutes or Google shows newer activity, and the list
+refreshes after 10 minutes. Coming back to the window checks at once. Nothing runs while a recording or
+processing runs. A failed sync shows its message in the conversation and waits before the next try: one minute,
+then twice as long each time, at most 30 minutes. A refresh keeps your reading place; at the bottom, new messages
+follow. A conversation that Google no longer lists is hidden; its cache and links stay, and it returns when
+Google lists it again. The list marks a conversation with newer activity than its last sync. There is no
+Workspace Events subscription and no complete historical mirror.
 
 Open a cached message to see its sender, message/thread resource names, text and fetch time.
 **Refresh this message from Chat** checks that individual resource for edits or deletion, including

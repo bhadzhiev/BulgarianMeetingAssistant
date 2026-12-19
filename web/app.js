@@ -3967,7 +3967,16 @@ function renderToday(attention,upcoming={}){
   section.append(head);if(!rows.length)section.append(emptyNote(empty));for(const row of rows)section.append(attentionLine(row));
   body.append(section);if(rows.length&&!ahead)shown++;
  }
- if(!shown)body.append(emptyNote('Nothing else needs you now.'));
+ // A new library starts with its first steps (2026-12-19, Stitch): without a meeting and without work, Today shows how to
+ // begin instead of "Nothing else needs you now".
+ const fresh=!(state.meetings||[]).length&&!(itemsData.items||[]).length;
+ if(fresh){const start=el('section','card today-start'),steps=el('div','today-start-steps');
+  for(const [n,title,note,label,run] of [['01','Record a meeting','Atlanta records it and writes the transcript and notes.','New meeting',()=>$('new-meeting').click()],
+   ['02','Import a recording','Bring an audio file or a transcript that you already have.','Import…',()=>perform(()=>openImport())],
+   ['03','Add your people','Names, email and GitHub accounts, so notes and tasks know who is who.','Open People',()=>openSettings('speakers')]]){
+   const step=el('div','today-start-step');step.append(el('span','today-start-n',n),el('strong','',title),el('p','hint',note),btn(n==='01'?'primary small-action':'secondary small-action',label,run));steps.append(step);}
+  start.append(el('h2','','Start here'),steps);body.append(start);}
+ else if(!shown)body.append(emptyNote('Nothing else needs you now.'));
  // Paused work does not call for action, but it never disappears without a word (2026-12-16).
  if(split.held.length){const held=el('details','today-on-hold');held.append(el('summary','',AtlantaUX.count(split.held.length,'task')+' in On hold projects'),el('p','hint','These tasks would show above if their project was active. Put one in Focus, or set its next check, to keep it in Today.'),...split.held.map(attentionLine));body.append(held);}
  if(groups.inbox){const inbox=el('div','notice today-inbox');inbox.append(el('span','',AtlantaUX.count(groups.inbox,'proposed task')+' wait in the Inbox.'),actionBtn('secondary small-action','Open Inbox',()=>perform(()=>openWorkView('inbox'))));body.append(inbox);}

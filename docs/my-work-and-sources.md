@@ -203,7 +203,10 @@ flight can take up to its 30-second timeout; it does not hold recording controls
 These are direction-based candidates, not AI judgments that someone owes a reply. Open a thread to
 read its cached text and fetch time. An HTML-only message becomes Markdown: headings, lists, emphasis,
 links and quotes stay. Gmail, Chat and GitHub text show in one Markdown view, and https links open in
-the default browser. Remote images, scripts and attachments are not fetched or rendered. Threads
+the default browser. HTML inside that text (2026-12-20), as in GitHub release notes and bot comments, shows as formatting:
+headings, lists, code, links and quotes, and `<details>` as a fold that opens on a click. Each element is made new
+without attributes; a link keeps only an https address, an image is a link with its text, and HTML comments and
+`[//]: #` lines do not show. Remote images, scripts and attachments are not fetched or rendered. Threads
 cached before 2026-11-21 keep their old plain text until they change or the cache is cleared. A thread includes at most its latest 100 non-draft messages and local
 size limits apply. A thread larger than the Google response limit (8 MB) is read message by message.
 A message that is still too large, or a body over the local limit, keeps its sender, subject and date;

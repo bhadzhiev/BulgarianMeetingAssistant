@@ -9,7 +9,7 @@ assert.match(app,/describe\.append\(label\('Description',details\),improveRow\)/
 assert.match(app,/\['details','Details',\[\.\.\.\(active\?\[progress\]:\[\]\),describe,label\('Expected result',criterion\),\.\.\.\(active\?\[\]:\[progress\]\),sourcesSection\]\]/);
 assert.match(app,/parts\.push\(label\('Title',text\),label\('Description',details\),label\('Expected result',criterion\)\);/);
 assert.match(app,/parts\.push\(status,note\);box\.append\(taskFormLayout\(parts,\[grid\]\),actions\);/);
-assert.match(app,/function taskFormLayout\(main,side\)\{[^\n]*el\('h3','task-side-title','Task parameters'\)/);
+assert.match(app,/function taskFormLayout\(main,side,sideTitle='Task parameters'\)\{[^\n]*el\('h3','task-side-title',sideTitle\)/);
 assert.match(css,/\.task-panel-layout\{display:grid;grid-template-columns:minmax\(0,1fr\) 340px;/);
 // The list is read-only; the title and Open task action open the full editor.
 assert.match(row,/ownerFact=el\('span','task-fact owner-fact'\)/);

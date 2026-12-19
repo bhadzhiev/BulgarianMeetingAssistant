@@ -1871,6 +1871,16 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .note-item .note-meta .stamp{background:transparent;padding-inline:6px}
 .note-item .note-moments .stamp{color:var(--text-secondary)}
 .note-item .note-moments>.hint{margin:0}
+/* Question panel (2026-12-19): the Edit task layout; long meeting names end in an ellipsis, the status and the tasks
+   from the question stand in short rows of the parameters. */
+.question-context>button{max-width:100%;min-width:0}
+.question-context>button>span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.question-context>button>.icon{flex:none}
+.question-status{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.question-tasks{display:grid;gap:4px;margin-top:12px}
+.question-tasks>.hint{margin:0}
+.question-open{cursor:pointer}
+.question-open:hover{color:var(--accent-fill)}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

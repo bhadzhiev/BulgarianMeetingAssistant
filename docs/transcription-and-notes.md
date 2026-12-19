@@ -497,6 +497,13 @@ under **Answered**; candidates from the notes are under **From meeting notes**, 
 default. With no open tracked question, the list opens, the empty state counts the waiting questions,
 and the section subtitle adds "N from notes". **Answer** or **Track** keeps the meeting and moment. New notes do not remove a
 tracked question, and reopening keeps the earlier answer in history. Questions span all sources.
+
+A tracked question opens in the **question panel** (2026-12-19): click its text or **Answer…**, choose it in
+**Jump to** (⌘K), or open its address `?view=work&tab=questions&question=<id>`. **Copy link** copies that address. The
+panel has the layout of Edit task and docks beside the list in a wide window. It shows the question, the answer, the
+meeting it comes from, the saved quotes and the history; the project, the status and the tasks made from it stand
+right. **Save** writes only what changed. An answer marks the question answered, and an empty answer opens it again.
+**Make task** and **Reopen** stay in the panel footer.
 **Edit** and **Delete** work on every question, task and
 decision, also on items with saved sources. Delete removes the links to other items; the saved source
 quotes stay. Proposal Link adds sources without merging away IDs or history.

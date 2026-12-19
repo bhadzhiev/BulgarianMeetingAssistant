@@ -612,7 +612,7 @@ function currentRoute(){
  // New meeting has its own address, because the start page is Today (2026-12-14).
  else if(view==='setup')q.set('view','new');
  else if(view==='weekly'){q.set('view','weekly');if(weeklyWeek&&weeklyWeek!==weeklyData?.this_week)q.set('week',weeklyWeek);}
- else if(view==='tasks'){q.set('view','work');q.set('tab',workTab);if(workTab==='gmail'&&mailThread)q.set('source',mailThread);if(workTab==='chat'&&chatSpace)q.set('source',chatSpace);if(workTab==='github'){if(ghSection==='reports'){q.set('section','reports');if(repoReportId)q.set('report',repoReportId);}else if(ghItem)q.set('source',String(ghItem));}}
+ else if(view==='tasks'){q.set('view','work');q.set('tab',workTab);if(questionPanelId)q.set('question',questionPanelId);if(workTab==='gmail'&&mailThread)q.set('source',mailThread);if(workTab==='chat'&&chatSpace)q.set('source',chatSpace);if(workTab==='github'){if(ghSection==='reports'){q.set('section','reports');if(repoReportId)q.set('report',repoReportId);}else if(ghItem)q.set('source',String(ghItem));}}
  else if(view==='projects'){q.set('view','projects');const project=$('workspace-project').value;if(project)q.set('project',project);if(workspaceSection!=='overview')q.set('section',workspaceSection);if(workspaceSection==='work'&&workspaceWorkKind)q.set('kind',workspaceWorkKind);}
  else if(view==='team'){q.set('view','team');if(teamHistoryPersonId)q.set('person',teamHistoryPersonId);if(teamReviewId)q.set('review',teamReviewId);else if(teamTab!=='attention')q.set('tab',teamTab);}
  else if(view==='prepare'){q.set('view','prepare');if(prepareScope.project)q.set('project',prepareScope.project);if(prepareScope.series)q.set('series',prepareScope.series);if(prepareScope.type)q.set('type',prepareScope.type);}
@@ -634,7 +634,7 @@ async function applyRoute(){
    try{await openMeeting(meeting);}catch(e){if(e.status!==404)throw e;await openConversations();error('This meeting is no longer on this Mac. It may have been deleted.');return;}
    // No tab in the address means the meeting's own first tab, so a link and a reload open what a click opens.
    const tab=q.get('tab');if(view==='detail')switchTab(['review','daily','summary','outcomes','notes','team','analytics'].includes(tab)||tab==='transcript'?tab:defaultMeetingTab(detail));}
-  else if(target==='work'){if(q.get('tab')==='suggested')await openTaskInbox();else{if(q.get('tab')==='sources')workTab=stored('last-source-tab')||'gmail';else if(WORK_PANELS[q.get('tab')])workTab=q.get('tab');else if(SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';await $('open-tasks').onclick();}const source=q.get('source');if(workTab==='gmail'&&source)await openMail(source);else if(workTab==='chat'&&source){chatSpace=source;await loadChat();}else if(workTab==='github'){if(q.get('section')==='reports'){showGitHubSection('reports');if(q.get('report'))await openRepoReport(q.get('report'));}else if(source&&/^\d+$/.test(source))await openGitHubItem(Number(source));}}
+  else if(target==='work'){if(q.get('tab')==='suggested')await openTaskInbox();else{if(q.get('tab')==='sources')workTab=stored('last-source-tab')||'gmail';else if(WORK_PANELS[q.get('tab')])workTab=q.get('tab');else if(SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';await $('open-tasks').onclick();if(/^[a-f0-9]{16}$/.test(q.get('question')||''))await openQuestionPanel(q.get('question'));}const source=q.get('source');if(workTab==='gmail'&&source)await openMail(source);else if(workTab==='chat'&&source){chatSpace=source;await loadChat();}else if(workTab==='github'){if(q.get('section')==='reports'){showGitHubSection('reports');if(q.get('report'))await openRepoReport(q.get('report'));}else if(source&&/^\d+$/.test(source))await openGitHubItem(Number(source));}}
   else if(target==='projects'){
    const project=q.get('project')||'',select=$('workspace-project');
    if(project&&![...select.options].some(o=>o.value===project))select.append(option(project,project));select.value=project;
@@ -3008,7 +3008,9 @@ function trackedQuestionCard(q){
   meta.append(statusBadge(q.status==='answered'?{tone:'ok',label:'Answered'}:{tone:'muted',label:'Open'}));const origin=questionOrigin(q.origin);
   if(q.origin&&itemsData.meetings?.[q.origin.meeting_id])meta.append(compactAction(btn('quiet small-action','Meeting · '+date(itemsData.meetings[q.origin.meeting_id].date),()=>perform(()=>openMeetingQuestion(q)),origin),'external',{label:true}));
   main.append(top,meta);if(q.answer)main.append(el('p','question-answer',q.answer));
-  const b=el('button','secondary small-action',q.status==='answered'?'Reopen':'Mark answered…');b.onclick=()=>perform(async()=>{const answer=q.status==='answered'?null:await ask('Answer: '+q.text,{ok:'Save answer',value:'',multiline:true});if(q.status!=='answered'&&answer===null)return;await graphAction('question',{id:q.id,revision:q.revision,answer});});
+  // Answer… opens the question panel (2026-12-19); Reopen stays one click on the card.
+  const b=el('button','secondary small-action',q.status==='answered'?'Reopen':'Answer…');b.onclick=()=>perform(async()=>{if(q.status!=='answered')return openQuestionPanel(q.id);await graphAction('question',{id:q.id,revision:q.revision,answer:null});});
+  qText.classList.add('question-open');qText.tabIndex=0;qText.setAttribute('role','button');qText.title='Open the question';qText.onclick=()=>perform(()=>openQuestionPanel(q.id));qText.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();qText.click();}};
   const actions=el('div','action-group');actions.append(b);
   // An open question that is really work becomes a task; the task keeps a link back to the question (2026-11-14).
   if(q.status!=='answered'){const make=el('button','secondary small-action',(itemsData.graph?.relationships||[]).some(e=>e.kind==='derives_from'&&e.to_id===q.id)?'Add another task':'Make task');make.type='button';make.title='Turn this question into a task for someone; the task stays linked to the question';make.onclick=()=>perform(()=>openManualTask(null,{text:q.text,question:q}));actions.append(compactAction(make,'taskAdd'));}
@@ -3017,6 +3019,48 @@ function trackedQuestionCard(q){
   if(spawned.length)meta.append(cardContext('Tasks · '+spawned.length,'taskAdd',[linkedTasks],{text:true}));
   tools.prepend(compactAction(b,q.status==='answered'?'restore':'check'));for(const action of [...actions.children])tools.append(action);
   meta.append(cardContext('More details','gear',[projectAssignment(q),githubActions({kind:'item',id:q.id}),historyBlock(q,itemsData.meetings),evidenceBlock(q,itemsData.meetings)]));cardLifecycle(row,q.status==='answered'?'closed':'active');row.append(main);return row;
+}
+// The question panel (2026-12-19, questions PR 1): one panel for a tracked question from every place, in the layout of Edit
+// task. It has its own address and a Copy link. Save writes only what changed: the text, then the answer. An answer
+// marks the question answered; an empty answer opens it again. The history keeps every change.
+let questionPanelId='';
+function questionLink(id){return location.origin+'/?view=work&tab=questions&question='+encodeURIComponent(id);}
+async function openQuestionPanel(id){
+ if($('task-panel').open&&(questionPanelId||taskPanelId)!==id&&!(await leaveEdits()))return;
+ const sequence=++taskPanelSequence;const fresh=await api('/api/items/'+id);if(sequence!==taskPanelSequence)return;
+ const q=fresh.item;if(!q||q.kind!=='question')throw new Error('This question is no longer available.');
+ itemsData??={items:[],meetings:{},graph:{}};const at=(itemsData.items||[]).findIndex(row=>row.id===id);if(at<0)itemsData.items.push(q);else itemsData.items[at]=q;
+ const dialog=$('task-panel'),box=$('task-panel-body');
+ const head=el('div','task-panel-head'),tags=el('div','task-panel-tags'),title=el('h2','task-card-title','Question');title.id='task-panel-title';
+ for(const key of q.effective_project_ids||[]){const project=projectList().find(x=>x.id===key);if(project)tags.append(projectChip(project));}tags.append(el('span','task-panel-id','#Q-'+String(q.id).slice(0,6)));
+ const copy=compactAction(btn('quiet small-action question-copy-link','Copy link',()=>perform(async()=>{await navigator.clipboard.writeText(questionLink(q.id));toast('Link copied');})),'link',{label:true});
+ head.append(tags,title,copy,taskFormClose(()=>close.click()));box.replaceChildren(head);
+ const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};
+ const text=el('textarea');text.value=q.text;text.maxLength=1000;text.rows=2;text.required=true;text.setAttribute('aria-label','Question');
+ const answer=el('textarea','question-answer-field');answer.value=q.answer||'';answer.maxLength=10000;answer.rows=6;answer.setAttribute('aria-label','Answer');answer.placeholder='Write the answer. Save marks the question answered.';
+ let editing=false;const dirty=()=>{editing=text.value!==q.text||answer.value.trim()!==(q.answer||'');editorDirty.set('question-panel',editing);};text.oninput=answer.oninput=dirty;
+ const context=el('section','note-section question-context');context.append(el('h3','','Context'));
+ if(q.origin&&itemsData.meetings?.[q.origin.meeting_id]){const meeting=itemsData.meetings[q.origin.meeting_id];context.append(compactAction(btn('quiet small-action','Meeting · '+withDate(meeting.title,meeting.date)+(q.origin.evidence_timestamp?' · '+q.origin.evidence_timestamp:''),()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;dialog.close();await openMeetingQuestion(q);})),'external',{label:true}));}
+ if((q.evidence||[]).length||(q.source_evidence||[]).length)context.append(evidenceBlock(q,itemsData.meetings));if(context.children.length===1)context.append(el('p','hint','No source is linked to this question.'));
+ const history=el('section','note-section question-history-panel');history.append(historyBlock(q,itemsData.meetings));
+ const answered=q.status==='answered',status=el('div','question-status');status.append(el('span','task-section-title','Status'),statusBadge(answered?{tone:'ok',label:'Answered'}:{tone:'muted',label:'Open'}));
+ const spawned=(itemsData.graph?.relationships||[]).filter(edge=>edge.kind==='derives_from'&&edge.to_id===q.id).map(edge=>itemsData.items.find(i=>i.id===edge.from_id)).filter(i=>i&&i.kind==='task');
+ const tasks=el('div','question-tasks');tasks.append(el('span','task-section-title','Tasks from this question'));if(!spawned.length)tasks.append(el('p','hint','None yet.'));
+ for(const task of spawned){const open=btn('quiet relation-line','Task: '+task.text,()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;await openTaskPanel(task.id);}));tasks.append(open);}
+ const footer=el('div','task-card-footer'),close=btn('secondary','Close'),save=btn('primary','Save');close.type=save.type='button';
+ close.onclick=()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;editorDirty.clear('question-panel');dialog.close();});
+ save.onclick=()=>perform(async()=>{const value=text.value.trim();if(!value)throw new Error('Enter the question first.');if(!editing){dialog.close();return;}
+  await withEditorSave(box,async()=>{let current=q;
+   if(value!==q.text)current=await api('/api/items/'+q.id,{text:q.text,revision:q.revision,changes:{text:value}});
+   const written=answer.value.trim();if(written!==(q.answer||''))current=await api('/api/work/question',{id:current.id,revision:current.revision,answer:written||null});
+   editorDirty.clear('question-panel');editing=false;dialog.close();await refreshAfterItemChange();toast(written&&written!==(q.answer||'')?'Answer saved':'Question saved');});});
+ save.prepend(icon('check'));
+ const make=btn('secondary footer-aside',spawned.length?'Add another task':'Make task',()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;dialog.close();await openManualTask(null,{text:q.text,question:q});}));make.type='button';
+ footer.append(...(answered?[]:[make]),close,save);
+ if(answered){const reopen=btn('secondary footer-aside','Reopen',()=>perform(async()=>{if(editing)throw new Error('Save or close your edits before you reopen the question.');await api('/api/work/question',{id:q.id,revision:q.revision,answer:null});dialog.close();await refreshAfterItemChange();toast('Question reopened');}));reopen.type='button';footer.prepend(reopen);}
+ box.append(taskFormLayout([label('Question',text),label('Answer',answer),context,history],[status,projectAssignment(q),tasks],'Question parameters'),footer);
+ taskPanelId='';questionPanelId=q.id;showTaskPanel(dialog);syncRoute(true);
+ if(!answered)answer.focus();
 }
 // The questions in meeting notes: the same list as Prepare me, from every meeting. Track or answer one to keep it here.
 async function openMeetingDecision(decision,meetingId){
@@ -6303,7 +6347,7 @@ function renderTaskTree(rows,today,options){
 // the left; the task parameters on the right. A select keeps its own value; the mark beside it only shows that value.
 function taskFieldMark(select,mark){const wrap=el('span','task-field-mark'),slot=el('span','task-field-icon');const draw=()=>slot.replaceChildren(...[mark(select)].filter(Boolean));select.addEventListener('change',draw);draw();wrap.append(slot,select);return wrap;}
 const TASK_MARKS={owner:s=>{const o=s.selectedOptions[0];return s.value&&o?avatar(o.textContent.replace(/ · .*$/,'')):null;},state:s=>{const d=el('span','task-state-dot');d.dataset.state=s.value;return d;},priority:s=>{const f=el('span','task-priority-mark '+s.value);f.append(icon('flag'));return f;}};
-function taskFormLayout(main,side){const layout=el('div','task-panel-layout'),left=el('div','task-panel-main'),right=el('aside','task-panel-side');left.append(...main);right.append(el('h3','task-side-title','Task parameters'),...side);layout.append(left,right);return layout;}
+function taskFormLayout(main,side,sideTitle='Task parameters'){const layout=el('div','task-panel-layout'),left=el('div','task-panel-main'),right=el('aside','task-panel-side');left.append(...main);right.append(el('h3','task-side-title',sideTitle),...side);layout.append(left,right);return layout;}
 // Tabs group what the editor already has: Details (wording and progress), Subtasks, History & activity.
 function taskTabs(defs){
  const bar=el('div','task-tabs'),tabs={},panels=[];bar.setAttribute('role','tablist');
@@ -6471,7 +6515,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const destinations=[...new Set((item.effective_project_ids||[]).flatMap(key=>projectList().find(p=>p.id===key)?.repositories||[]))];if(destinations.length){const repository=el('select');repository.setAttribute('aria-label','Repository readiness');repository.append(...destinations.map(name=>option(name,name)));const readiness=btn('quiet','Check repository access'),result=el('p','hint','Read access and issue publication permissions are separate.');readiness.onclick=()=>perform(async()=>{if(editing)throw new Error('Save task edits first.');readiness.disabled=true;try{const value=await api('/api/items/'+item.id+'/readiness',{repository:repository.value});if(dialog.open&&sequence===taskPanelSequence)result.textContent=value.repository+' · '+value.account+' · '+(value.archived?'Archived or disabled':!value.issues_enabled?'Issues disabled':value.message);}finally{readiness.disabled=false;}});github.append(repository,readiness,result);}sourcesSection.append(github);
  const links=(itemsData.github_links||[]).filter(link=>link.resource.kind==='item'&&link.resource.id===item.id).length,records=(item.source_evidence||[]).length;
  sourcesSection.note.textContent=[records&&AtlantaUX.count(records,'evidence record'),links&&AtlantaUX.count(links,'GitHub link')].filter(Boolean).join(' · ');
- const timeline=el('section','task-progress');timeline.append(el('h3','','Task timeline'),el('p','hint','Loading saved history…'));historySection.append(timeline);box.append(footer);taskPanelId=item.id;showTaskPanel(dialog);
+ const timeline=el('section','task-progress');timeline.append(el('h3','','Task timeline'),el('p','hint','Loading saved history…'));historySection.append(timeline);box.append(footer);if(questionPanelId){questionPanelId='';syncRoute(true);}taskPanelId=item.id;showTaskPanel(dialog);
  const options={alive:()=>dialog.open&&sequence===taskPanelSequence,dirty,editing:()=>editing,setWorkflow:value=>{workflow.value=value;workflow.focus();},onLinks:links=>{
   itemsData.github_links=[...(itemsData.github_links||[]).filter(link=>link.resource.kind!=='item'||link.resource.id!==id),...links];const fresh=githubActions({kind:'item',id},links);linkedActions.replaceChildren(...fresh.childNodes);
   [...linkedActions.querySelectorAll('button')].filter(button=>button.textContent==='Check in GitHub').forEach((button,index)=>{button.onclick=()=>perform(async()=>{button.disabled=true;try{const progress=await api('/api/items/'+id+'/github-progress',{link_id:links[index].id});if(options.alive())renderTaskProgress(timeline,progress,item,options);}finally{button.disabled=false;}});});
@@ -6484,7 +6528,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
 // shortcuts and the Inbox keys work while it is open.
 const TASK_DOCK=matchMedia('(min-width:1360px)');
 let taskPanelId='',taskPanelSwitching=false;
-function taskDocks(){return view==='tasks'&&workTab==='task'&&TASK_DOCK.matches;}
+function taskDocks(){return view==='tasks'&&['task','questions'].includes(workTab)&&TASK_DOCK.matches;}
 function showTaskPanel(dialog){
  const dock=taskDocks();
  if(dialog.open&&dialog.classList.contains('docked')===dock){markOpenTask();return;}
@@ -6496,7 +6540,7 @@ function showTaskPanel(dialog){
  markOpenTask();
 }
 function markOpenTask(){const open=$('task-panel').open?taskPanelId:'';for(const row of document.querySelectorAll('.tracked-task[data-item-id]'))row.classList.toggle('task-in-editor',!!open&&row.dataset.itemId===open);}
-$('task-panel').addEventListener('close',()=>{if(taskPanelSwitching){taskPanelSwitching=false;return;}taskPanelId='';$('task-panel').classList.remove('docked');document.body.classList.remove('task-docked');markOpenTask();});
+$('task-panel').addEventListener('close',()=>{if(taskPanelSwitching){taskPanelSwitching=false;return;}taskPanelId='';editorDirty.clear('question-panel');if(questionPanelId){questionPanelId='';syncRoute(true);}$('task-panel').classList.remove('docked');document.body.classList.remove('task-docked');markOpenTask();});
 // Escape reaches a modal dialog as cancel; the docked editor asks for it the same way.
 $('task-panel').addEventListener('keydown',event=>{if(event.key!=='Escape'||event.defaultPrevented||!$('task-panel').classList.contains('docked'))return;event.preventDefault();$('task-panel').dispatchEvent(new Event('cancel',{cancelable:true}));});
 TASK_DOCK.addEventListener('change',()=>{if($('task-panel').open&&view==='tasks')showTaskPanel($('task-panel'));});
@@ -6854,6 +6898,7 @@ function jumpSources(){
   ...(state?.people||[]).map(p=>({group:'People',title:p.name,detail:'Person',run:()=>openTeamPerson(p.id)})),
   ...(state?.meetings||[]).map(m=>({group:'Meetings',title:m.title,detail:[date(m.created),projects.get(m.project_id)].filter(Boolean).join(' · '),run:()=>openMeeting(m.id)})),
   ...(itemsData?.items||[]).filter(i=>i.kind==='task'&&!i.dismissed&&i.acceptance_state!=='proposed'&&AtlantaTasks.isOpen(i)).map(i=>({group:'Tasks',title:i.text,detail:[AtlantaTasks.STATES[AtlantaTasks.workflow(i)],...(i.effective_project_ids||[]).map(id=>projects.get(id))].filter(Boolean).join(' · '),run:()=>openTaskPanel(i.id)})),
+  ...(itemsData?.items||[]).filter(i=>i.kind==='question'&&i.status!=='answered'&&!i.dismissed).map(i=>({group:'Questions',title:i.text,detail:['Open question',...(i.effective_project_ids||[]).map(id=>projects.get(id))].filter(Boolean).join(' · '),run:()=>openQuestionPanel(i.id)})),
  ];
 }
 function renderJump(){

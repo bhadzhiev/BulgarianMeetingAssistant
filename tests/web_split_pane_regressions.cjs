@@ -15,7 +15,7 @@ const panel={open:false,classList:classes(),onclose:null,
 const tick=()=>new Promise(r=>setTimeout(r,0));
 const rows=['a','b'].map(id=>({dataset:{itemId:id},classList:classes()}));
 const media={matches:true,addEventListener(type,fn){this.change=fn;}};
-const c=vm.createContext({queueMicrotask,$:()=>panel,matchMedia:()=>media,view:'tasks',workTab:'task',
+const c=vm.createContext({queueMicrotask,$:()=>panel,matchMedia:()=>media,view:'tasks',workTab:'task',editorDirty:{clear(){}},syncRoute(){},questionPanelId:'',
  document:{body:{classList:classes()},querySelectorAll:()=>rows},Event:class{constructor(type,o){this.type=type;Object.assign(this,o);}}});
 const block=slice('// Split pane (2026-12-18)',"TASK_DOCK.addEventListener('change'");
 vm.runInContext(block+app.slice(app.indexOf("TASK_DOCK.addEventListener('change'"),app.indexOf('\n',app.indexOf("TASK_DOCK.addEventListener('change'")))+';globalThis.setId=id=>{taskPanelId=id;};',c);
@@ -38,7 +38,9 @@ calls.length=0;media.matches=true;media.change();await tick();assert.deepEqual(c
 panel.close();await tick();assert.equal(cleared,1);assert(!panel.classList.contains('docked'));assert(!body.contains('task-docked'));assert(!rows[1].classList.contains('task-in-editor'));
 // Outside My Work the editor stays modal.
 calls.length=0;c.view='today';c.setId('a');vm.runInContext('showTaskPanel($("task-panel"))',c);assert.deepEqual(calls,['modal']);panel.close();await tick();
-calls.length=0;c.view='tasks';c.workTab='questions';vm.runInContext('showTaskPanel($("task-panel"))',c);assert.deepEqual(calls,['modal']);panel.close();await tick();c.workTab='task';
+calls.length=0;c.view='tasks';c.workTab='review';vm.runInContext('showTaskPanel($("task-panel"))',c);assert.deepEqual(calls,['modal']);panel.close();await tick();
+// The question panel docks in the Questions tab too (2026-12-19).
+calls.length=0;c.workTab='questions';vm.runInContext('showTaskPanel($("task-panel"))',c);assert.deepEqual(calls,['show']);panel.close();await tick();c.workTab='task';
 // Escape asks the docked editor to close through its cancel handler; a modal dialog gets cancel from the browser.
 const esc=()=>{const e={key:'Escape',defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}};listeners.keydown[0](e);return e;};
 vm.runInContext('showTaskPanel($("task-panel"))',c);calls.length=0;assert(esc().defaultPrevented);assert.deepEqual(calls,['event:cancel']);
@@ -46,7 +48,7 @@ panel.close();await tick();vm.runInContext('view="today";showTaskPanel($("task-p
 
 // Wiring in the editor and the app.
 assert.match(app,/if\(\$\('task-panel'\)\.open&&taskPanelId!==id&&!\(await leaveEdits\(\)\)\)return;/,'another card asks before it drops edits');
-assert.match(app,/box\.append\(footer\);taskPanelId=item\.id;showTaskPanel\(dialog\);/);
+assert.match(app,/box\.append\(footer\);if\(questionPanelId\)\{questionPanelId='';syncRoute\(true\);\}taskPanelId=item\.id;showTaskPanel\(dialog\);/);
 assert.match(app,/function show\(which\) \{const changed=view!==which;if\(which!=='tasks'&&\$\('task-panel'\)\.open&&\$\('task-panel'\)\.classList\.contains\('docked'\)\)\$\('task-panel'\)\.close\(\);/,'leaving My Work closes the dock');
 assert.match(app,/rowTarget\.append\(decisionRow\(item,byId\)\);markOpenTask\(\);/,'a new list keeps the mark');
 assert.doesNotMatch(app,/querySelector\('dialog\[open\]'\)\)return;/,'shortcuts and Inbox keys stop only for a modal dialog');

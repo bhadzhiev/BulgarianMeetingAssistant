@@ -1569,6 +1569,15 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 #task-focus>.task-focus-row:is(:hover,:focus-within)>.task-focus-title+button{opacity:1}
 @media(pointer:coarse){#task-focus>.task-focus-row>.task-focus-title+button{opacity:1}}
 
+/* Weekly priorities (2026-12-19, Stitch): each priority is a numbered row, the number in mono; a filled priority takes the
+   accent on its number. */
+.weekly-priority{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:8px}
+.weekly-priority-n{font:600 13px var(--mono);color:var(--muted);text-align:right}
+.weekly-priority:has(input:not(:placeholder-shown))>.weekly-priority-n{color:var(--green)}
+.weekly-priority>input{margin:0}
+.weekly-priorities>textarea{margin-left:38px;width:calc(100% - 38px)}
+.weekly-priorities>.action-group{margin-left:38px}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

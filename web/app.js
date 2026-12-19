@@ -3840,7 +3840,9 @@ function renderWeekly(){
  form.onsubmit=event=>{event.preventDefault();perform(async()=>{const result=await api('/api/weekly/save',{week:data.week,priorities:values(),note:note.value,revision:data.review.revision});data.review=result.review;editorDirty.clear('weekly-review');toast('Priorities saved');});};
  const copy=actionBtn('secondary small-action','Copy as text',()=>copyText(weeklyText(data,values(),note.value.trim())));
  const actions=el('div','action-group');actions.append(save,copy);
- form.append(el('h2','','Priorities for next week'),...inputs,note,actions);body.append(form);
+ // Each priority is a numbered row (2026-12-19, Stitch); the number is decoration, the field keeps its "Priority n" label.
+ const rows=inputs.map((input,i)=>{const row=el('div','weekly-priority'),n=el('span','weekly-priority-n',String(i+1).padStart(2,'0'));n.setAttribute('aria-hidden','true');row.append(n,input);return row;});
+ form.append(el('h2','','Priorities for next week'),...rows,note,actions);body.append(form);
  // Empty sections share one line, so the week shows what happened.
  const grid=el('div','weekly-grid'),empty=WEEKLY_SECTIONS.filter(([key])=>!data.counts[key]).map(([,title])=>title);
  for(const [key,title] of WEEKLY_SECTIONS){

@@ -778,7 +778,7 @@ function renderState() {
  if($('settings-dialog').open){renderGoogleStatus();if(calendarConnected()&&!lastGoogleConnected)perform(loadCalendars);}
  lastGoogleConnected=calendarConnected();
  if(state.active) {
-  const a=state.active; $('recording-title').textContent=a.title; $('recording-mode').textContent=a.mode==='online'?'ONLINE · MAC AUDIO + MICROPHONE':'IN PERSON · MICROPHONE';
+  const a=state.active; $('recording-title').textContent=a.title; $('recording-mode').textContent=a.mode==='online'?'Online · Mac audio + microphone':'In person · microphone';
   // A state snapshot can be older than the last live event; the timer never goes back.
   if(lastLive?.meeting_id===a.id){a.duration=Math.max(a.duration||0,lastLive.duration);a.level=lastLive.level;}
   $('recording-status').textContent=statusNames[a.status]||a.status; $('timer').textContent=time(a.duration); showLevel('recording-meter',a.level||0);
@@ -1735,7 +1735,9 @@ function renderMeetingAnalytics(busy=false) {
  $('diarization-status').hidden=!detail.diarization_error;$('diarization-status').textContent=detail.diarization_error?'Speaker diarization unavailable · '+detail.diarization_error:'';
  $('meeting-analytics-error').hidden=!detail.analytics_error;$('meeting-analytics-error').textContent=detail.analytics_error?'Some analytics need attention · '+detail.analytics_error:'';
  if(!data){target.append(emptyNote(detail.transcript.length?'Choose Reanalyze to refresh speaking-time statistics.':'Transcribe or import a meeting to build conversation analytics.'));return;}
- const speakers=el('section','analytics-section'),speakerRows=el('div');speakers.append(el('h3','','Talk time'));if(data.total_speech_seconds)speakers.append(el('p','hint',shortDuration(data.total_speech_seconds)+' of diarized speech. Silence is excluded.'));
+ const speakers=el('section','analytics-section'),speakerRows=el('div');speakers.append(el('h3','','Talk time'));
+ // The tiles say the total and that silence is excluded; the sentence stays only when no tile shows.
+ if(data.total_speech_seconds&&!(data.speakers||[]).some(row=>row.talk_seconds>0))speakers.append(el('p','hint',shortDuration(data.total_speech_seconds)+' of diarized speech. Silence is excluded.'));
  // Metric tiles (2026-12-18, Stitch): talk time, speakers and the largest share, by code from the saved analytics.
  const timed=(data.speakers||[]).filter(row=>row.talk_seconds>0),total=data.total_speech_seconds||timed.reduce((sum,row)=>sum+row.talk_seconds,0);
  if(timed.length&&total){const top=timed.reduce((a,b)=>b.talk_seconds>a.talk_seconds?b:a),tiles=el('div','analytics-tiles');
@@ -4157,7 +4159,7 @@ async function runAsk() {
  askController?.abort(); const controller=askController=new AbortController();
  const box=$('find-answer'), project=$('find-project').value; box.hidden=false; box.replaceChildren(el('p','hint','Searching…'));
  const result=await api('/api/ask',{question,project,ai:false});
- box.replaceChildren(el('p','eyebrow','ANSWER FROM YOUR MEETINGS'),el('h2','',result.question));
+ box.replaceChildren(el('p','eyebrow','Answer from your meetings'),el('h2','',result.question));
  const list=entries=>{const wrap=el('div');for(const entry of entries){const row=el('div','prepare-question'),chips=el('div','item-meetings');chips.append(sourceChip(entry),sourceListen(entry));row.append(el('p','',entry.text),chips);wrap.append(row);}return wrap;};
  if(result.decision_question) {
   const status=el('div','decision-check '+(result.confirmed.length?'ok':'none'));

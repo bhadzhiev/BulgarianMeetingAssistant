@@ -187,15 +187,21 @@ its strict check: a skipped ID stays its own group, a repeated ID counts once an
 dropped. Nothing new is merged by the repair, and the audit counts the repairs.
 Inputs and requests are bounded. If consolidation fails, the notes keep every part as extracted,
 so some statements may appear twice, and a warning names the reason. Saved notes remain unchanged:
-the unmerged notes wait for review like any new run. **Generate new AI notes** retries and reuses the
+the unmerged notes wait for review like any new run. **Generate notes** retries and reuses the
 completed parts. Cancelling still saves nothing. Editing only the consolidation prompt reuses
 completed extraction. The new **Meeting notes consolidation** prompt is editable in Settings
 and participates in prompt snapshots and reprocessing previews. Rerunning existing notes
 creates a review proposal and preserves manual edits until accepted. Original recordings and
 transcripts are unchanged by consolidation.
 
-The meeting header shows one button for the next step (for example **Transcribe** or
-**Generate notes**). The other actions are in **More ▾**, and the saved files are in **Files ▾**.
+The meeting header has a title row: the title, the state, one button for the next step (for example **Transcribe** or
+**Generate notes**), **＋ Task**, **Email** and **⋯**. Under it, one facts line shows the date, the duration, the
+participants, the editable **Project** and **Type** chips and **Calendar ✓** once the event is saved. A pending or failed
+calendar sync and every error stay visible as notices. Then come the playback and the tabs.
+
+The **⋯** menu has Edit title, Generate title, Update calendar event, Follow-up email, Processing details (it opens the
+end of the Analytics tab), Reprocess, Correct transcript, Generate notes, Files & exports, then AI instructions and
+Prepare the next meeting, and Delete meeting last.
 The tabs stay at the top of the window when you scroll.
 
 From a saved meeting you can:
@@ -212,7 +218,7 @@ From a saved meeting you can:
 - Delete the meeting with **More ▾ → Delete meeting**. You can also delete its Google Calendar event.
 - Click **Edit** to change summaries, decisions, tasks, owners, deadlines, and source timestamps, then **Save notes**.
 - Search meeting names and saved transcripts, rename a meeting, and export audio/Markdown/JSON/SRT.
-- Transcribe again with the current settings or generate notes independently.
+- Reprocess (transcribe again) with the current settings or generate notes independently.
 
 ### Listen to a moment
 
@@ -323,7 +329,7 @@ transcription**: **Configured API** (default), **Cloud · OpenAI**, or **Off**.
   and an **AI ↺** button. Hover over the button to see the original. Click it to restore the
   segment, then click **Save corrections**.
 - If the correction fails, processing continues with the Whisper text, and the meeting shows
-  the reason. Click **AI-correct transcript** to try again. A manual run corrects the current
+  the reason. Click **⋯ → Correct transcript** to try again. A manual run corrects the current
   text, including your own corrections.
 - Cloud correction sends the transcript text to OpenAI and uses the cloud notes model.
 
@@ -442,7 +448,7 @@ and shows a warning.
   - `accessNotConfigured`: turn on the Gmail API in the Google Cloud project of the sign-in client.
   - `domainPolicy`: a Google Workspace administrator blocks the access.
 
-**Generate new AI notes** never replaces saved notes. The new result waits as a proposal, and
+**Generate notes** never replaces saved notes, also when the meeting has notes. The new result waits as a proposal, and
 **Review changes** lists each new, changed, or missing statement or task. New and changed items are
 preselected; removals and changes to checked statements are not. **Apply selected** keeps task status
 and saves the previous notes in `versions/`. A changed statement needs a new check. A changed

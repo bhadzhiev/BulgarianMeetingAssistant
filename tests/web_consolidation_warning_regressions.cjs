@@ -6,7 +6,7 @@ vm.runInContext(src.slice(src.indexOf('function consolidationProof('),src.indexO
 // A failed consolidation shows a plain warning instead of merge evidence.
 const note=vm.runInContext("consolidationProof({status:'failed',parts:3,error:'bad response',groups:{},candidates:[]})",c);
 assert.equal(note.tag,'p');assert.ok(note.cls.includes('warning'));
-assert.match(note.text,/^Some statements may appear twice\. The AI could not merge the repeated statements of 3 parts of this long meeting\./);assert.match(note.text,/Generate new AI notes/);
+assert.match(note.text,/^Some statements may appear twice\. The AI could not merge the repeated statements of 3 parts of this long meeting\./);assert.match(note.text,/Choose Generate notes to try again/);
 // The technical reason stays out of the text and goes into the tooltip.
 assert.doesNotMatch(note.text,/bad response/);assert.equal(note.title,'Technical reason: bad response');
 // A completed one still shows the evidence block.

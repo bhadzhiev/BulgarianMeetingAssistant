@@ -1001,7 +1001,12 @@ function renderDetail() {
  const titleNote=d.title_status==='generated'&&!d.title_error;if(titleNote)$('detail-date').textContent+=' · AI title';
  $('title-status').textContent=titleNote?'':(titleMessages[d.title_status]||'')+(d.title_error?' · '+d.title_error:'');$('title-status').hidden=!$('title-status').textContent;
  // The state marks the look (2026-12-19, Stitch): a saved event is a quiet chip, an error keeps the danger tone.
- const sync=d.calendar_sync; $('calendar-status').hidden=!sync;$('calendar-status').replaceChildren();$('calendar-status').dataset.state=sync?.status||'';
+ // A saved calendar event is one fact of the meeting (2026-12-19): Calendar ✓ in the facts line. A pending or failed sync
+ // stays a notice, so an error stays visible.
+ $('open-processing-details').hidden=!d.processing_stage;
+ const sync=d.calendar_sync,synced=sync?.status==='synced'; $('calendar-status').hidden=!sync||synced;$('calendar-ok').hidden=!synced;$('calendar-ok').replaceChildren();
+ if(synced){const url=sync.html_link&&new URL(sync.html_link),safe=url&&url.protocol==='https:'&&['www.google.com','calendar.google.com'].includes(url.hostname),chip=el(safe?'a':'span','calendar-ok-chip','Calendar ✓');chip.title='Saved in Google Calendar'+(safe?'. Open the event.':'');if(safe){chip.href=url.href;chip.target='_blank';chip.rel='noopener noreferrer';}$('calendar-ok').append(chip);}
+$('calendar-status').replaceChildren();$('calendar-status').dataset.state=sync?.status||'';
  if(sync){$('calendar-status').append(el('span','',sync.status==='synced'?'Saved in Google Calendar':sync.status==='error'?'Calendar sync needs attention: '+sync.error:'Calendar sync pending…'));if(sync.status==='synced'&&sync.html_link){const url=new URL(sync.html_link);if(url.protocol==='https:'&&['www.google.com','calendar.google.com'].includes(url.hostname)){const link=el('a','','Open event');link.append(icon('external'));link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';$('calendar-status').append(' · ',link);}}}
  renderScope(d);
  $('generate-title').disabled=busy||d.title_status==='generating'||(!d.transcript.length&&!d.live?.segments?.length);
@@ -1041,8 +1046,8 @@ function renderDetail() {
  $('correction-status').textContent=d.correction_error?'AI correction failed · the original transcript is shown. '+d.correction_error:fix?'AI corrected '+fix.changed+(fix.changed===1?' segment':' segments')+(fix.rejected?' · '+fix.rejected+' larger changes were refused':'')+'. Marked segments show the original transcription; the restore button brings it back.':'';
  $('correction-status').classList.toggle('warning',!!d.correction_error);
  $('recover').hidden=d.mode==='imported'||d.mode==='audio'||!!d.files.includes('recording.wav')&&!['interrupted','error'].includes(d.status);$('process').hidden=d.mode==='imported';
- $('summarize').disabled=busy||!d.transcript.length; $('summarize').textContent=d.notes_need_refresh||d.notes_refresh_error?'Update notes & tasks':d.minutes?'Generate new AI notes':'Generate notes';
- $('process').textContent=d.transcript.length?'Transcribe again':'Transcribe';
+ $('summarize').disabled=busy||!d.transcript.length; $('summarize').textContent=d.notes_need_refresh||d.notes_refresh_error?'Update notes & tasks':'Generate notes';
+ $('process').textContent=d.transcript.length?'Reprocess':'Transcribe';
  placeActions(d);
  $('timestamp-note').hidden=!transcriptEditing;
  $('timestamp-note').textContent=d.transcript_metadata?.timestamps==='approximate chunk boundaries'?'Cloud timestamps mark approximate audio chunks. Click a time to listen.':'Consecutive speech is grouped by participant. Click a time to listen; choose Edit transcript to make corrections.';
@@ -1065,6 +1070,8 @@ function renderMeetingTab(){
  else if(meetingTab==='daily')renderDailyAfter(d,busy);
 }
 const ACTIONS=['process','correct','summarize','recover','edit-title','generate-title','sync-calendar','followup-email','delete-meeting'];
+// The ⋯ menu order (2026-12-19): the meeting itself, then processing, then files and other tools, Delete last.
+const MENU_ORDER=['edit-title','generate-title','sync-calendar','followup-email','open-processing-details','process','correct','summarize','recover','files-menu','detail-secondary-actions','delete-meeting'];
 // One clear next step is a button; the other actions wait in the More menu.
 function placeActions(d) {
  const action=$('review-primary'),count=meetingReviewCount(d);action.hidden=!d.minutes_proposal&&(!count||d.notes_need_refresh||d.notes_refresh_error);action.textContent=d.minutes_proposal?'Review updated notes':'Review '+AtlantaUX.count(count,'item');action.disabled=d.status==='processing';
@@ -1072,6 +1079,7 @@ function placeActions(d) {
  const audio=d.files.includes('recording.wav');
  const primary=d.minutes_proposal?null:!$('recover').hidden&&!audio?'recover':!$('process').hidden&&!d.transcript.length?'process':d.transcript.length&&(d.notes_need_refresh||d.notes_refresh_error)?'summarize':d.transcript.length&&!d.minutes?'summarize':null;
  for(const id of ACTIONS) { const button=$(id); if(id===primary){button.className=action.hidden?'primary':'secondary';$('primary-action').append(button);} else {button.className=id==='delete-meeting'?'danger-text':'';$('more-actions').append(button);} }
+ for(const id of MENU_ORDER)if($(id).parentElement!==$('primary-action'))$('more-actions').append($(id));
 }
 // Floating menus: the "…" menus of meetings, rows, sources, projects and tasks. One menu is open at a time.
 // A click outside, a choice or Escape closes it; Escape returns the focus to its trigger.
@@ -1333,7 +1341,7 @@ async function reviewNotes(action,accept) {
  lastFingerprint=JSON.stringify(detail); if($('review-dialog').open) $('review-dialog').close(); renderDetail();
 }
 function consolidationProof(audit){
- if(audit.status==='failed'){const note=el('p','notice warning consolidation-failed','Some statements may appear twice. The AI could not merge the repeated statements of '+AtlantaUX.count(audit.parts||0,'part')+' of this long meeting. Choose Generate new AI notes to try again; finished parts are reused.');
+ if(audit.status==='failed'){const note=el('p','notice warning consolidation-failed','Some statements may appear twice. The AI could not merge the repeated statements of '+AtlantaUX.count(audit.parts||0,'part')+' of this long meeting. Choose Generate notes to try again; finished parts are reused.');
   // The technical reason helps support, not the reader of the notes.
   if(audit.error)note.title='Technical reason: '+audit.error;return note;}
  const box=el('details','consolidation-proof'),groups=Object.values(audit.groups||{}).filter(group=>(group.members||[]).length>1);
@@ -6520,6 +6528,8 @@ function renderFollowupEmail(data){
  if(share){const notices=[(data.excluded_emails||[]).length?'Your addresses are excluded from recipients.':'Choose your profile with “This is me” in My Work to exclude all your addresses.',(data.missing_participants||[]).length?'Participants without a known email: '+data.missing_participants.join(', '):''];const before=$('followup-status').textContent;followupEmailStatus([before,...notices].filter(Boolean).join(' '),!!data.missing_participants?.length);}
  $('followup-result').hidden=true;$('followup-auth-link').hidden=true;
 }
+// Processing details live at the end of Analytics (2026-12-19); the menu item is a way there, not a second copy.
+$('open-processing-details').onclick=()=>{$('more-menu').open=false;switchTab('analytics');$('processing-details').scrollIntoView({block:'start'});};
 $('followup-email').onclick=()=>perform(async()=>{
  if(!(await leaveEdits()))return;const data=await api('/api/followup-email/prepare',{meeting_id:selected});followupEmailMeeting=selected;
  followupEmailMode='followup';renderFollowupEmail(data);editorDirty.clear('dialog:followup-dialog');$('followup-dialog').showModal();$('followup-subject').focus();

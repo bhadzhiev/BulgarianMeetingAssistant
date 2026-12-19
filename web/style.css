@@ -1660,6 +1660,12 @@ dl.notes-overview .notes-holds:hover{text-decoration:underline}
 label.required-label:has(>:is(input:not([type=checkbox]):not([type=radio]),select,textarea)){display:grid;grid-template-columns:auto 1fr;column-gap:0;align-content:start}
 label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,textarea){grid-column:1/-1;order:2}
 
+/* Project colour in New project (2026-12-19, Stitch): a swatch of its own size, not a bar across the dialog; the swatch
+   inside it has the rounded corners of the box. */
+#project-form input[type=color]{display:block;width:56px;height:36px;padding:3px;border-radius:10px}
+#project-form input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+#project-form input[type=color]::-webkit-color-swatch{border:0;border-radius:7px}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

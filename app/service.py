@@ -2408,7 +2408,7 @@ class MeetingService:
                     repository_usage={r:sum(i['kind']=='task' and (i.get('destination_repository') or '').casefold()==r.casefold() for i in items_here) for r in p.get('repositories',[])},
                     repository_projects={r:[q['name'] for q in projects if any(v.casefold()==r.casefold() for v in q.get('repositories',[]))] for r in p.get('repositories',[])},
                     open_tasks=sum(i['kind']=='task' and i['status']=='open' and i.get('workflow_state')!='cancelled' and i.get('acceptance_state')!='proposed' and not i.get('dismissed') for i in items_here),
-                    open_questions=sum(i['kind']=='question' and i['status']=='open' for i in items_here),
+                    open_questions=sum(i['kind']=='question' and i['status'] in ('open','asked') for i in items_here),
                     milestones=(rows_here := [milestone_status(m, items_here, today) for m in p.get('milestones') or []]),
                     schedule=(plan := project_schedule(p, items_here, rows_here, today)),
                     health=project_health(p, items_here, rows_here, plan, today)))
@@ -3403,6 +3403,8 @@ class MeetingService:
                 return graph.review(body['id'], body['revision'], body['action'],
                     target_id=body.get('target_id'), target_revision=body.get('target_revision'),
                     snoozed_until=body.get('snoozed_until'),edited_text=body.get('text'))
+            if action == 'question_meta':
+                return graph.question_meta(body.get('id'), body.get('revision'), body.get('changes'))
             if action == 'question':
                 source = body.get('source')
                 if source is not None and not body.get('id'):
@@ -3422,13 +3424,15 @@ class MeetingService:
                     if question and body.get('answer') is None:result = copy.deepcopy(question)
                     else:result = graph.question(body.get('text'), item_id=question['id'] if question else None,
                         revision=question.get('revision') if question else None, answer=body.get('answer'), source=source,
-                        answered_by=body.get('answered_by'), answer_sources=body.get('answer_sources'), recorded_by=body.get('recorded_by'))
+                        answered_by=body.get('answered_by'), answer_sources=body.get('answer_sources'), recorded_by=body.get('recorded_by'),
+                                      partial=body.get('partial', False))
                     for entry in entries:entry['item_id'] = result['id']
                     from meeting_assistant import save_minutes
                     save_minutes(directory, minutes)
                     return result
                 return graph.question(body.get('text'), item_id=body.get('id'), revision=body.get('revision'), answer=body.get('answer'), source=source,
-                                      answered_by=body.get('answered_by'), answer_sources=body.get('answer_sources'), recorded_by=body.get('recorded_by'))
+                                      answered_by=body.get('answered_by'), answer_sources=body.get('answer_sources'), recorded_by=body.get('recorded_by'),
+                                      partial=body.get('partial', False))
             if action == 'relate':
                 return graph.relate(body['from_id'], body['to_id'], body['kind'], body['from_revision'], body['to_revision'])
             raise ValueError('Unknown work graph action')

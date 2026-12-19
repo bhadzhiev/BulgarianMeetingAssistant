@@ -78,7 +78,7 @@ def build(meetings: list[dict], minutes: dict, registry: list[dict], markers: di
             for entry in (minutes.get(meeting['id']) or {}).get(field, []):
                 text = entry['text'] if isinstance(entry, dict) else str(entry)
                 tracked = tracked_question(all_items, meeting['id'], entry) if isinstance(entry, dict) else None
-                if tracked and tracked['status'] == 'answered':continue
+                if tracked and tracked['status'] in ('answered', 'not_needed'):continue
                 # A newer meeting asked the same thing already; keep the newest wording.
                 if any(similarity(text, known['text']) >= MATCH for known in questions):
                     continue

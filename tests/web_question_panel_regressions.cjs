@@ -5,10 +5,10 @@ const panel=app.slice(app.indexOf('async function openQuestionPanel('),app.index
 assert.match(app,/function questionLink\(id\)\{return location\.origin\+'\/\?view=work&tab=questions&question='\+encodeURIComponent\(id\);\}/);
 assert.match(panel,/if\(!q\|\|q\.kind!=='question'\)throw new Error\('This question is no longer available\.'\);/);
 assert.match(panel,/navigator\.clipboard\.writeText\(questionLink\(q\.id\)\)/,'Copy link');
-assert.match(panel,/taskFormLayout\(\[label\('Question',text\),answerBox,attribution,\.\.\.\(versions\.length\?\[history_\]:\[\]\),context,history\],\[status,projectAssignment\(q\),tasks\],'Question parameters'\)/,'the Edit task layout');
+assert.match(panel,/taskFormLayout\(\[label\('Question',text\),answerBox,attribution,\.\.\.\(versions\.length\?\[history_\]:\[\]\),context,history\],\[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment\(q\),tasks\],'Question parameters'\)/,'the Edit task layout');
 // Save writes only what changed: the text through the item, the answer through the question action.
 assert.match(panel,/if\(value!==q\.text\)current=await api\('\/api\/items\/'\+q\.id,\{text:q\.text,revision:q\.revision,changes:\{text:value\}\}\);/);
-assert.match(panel,/if\(answerChanged&&\(written\|\|q\.answer\)\)current=await api\('\/api\/work\/question',written\?\{id:current\.id,revision:current\.revision,answer:written,answered_by:answerPerson\(by\.value\),answer_sources:sources,recorded_by:managerSelf\?\{person_id:managerSelf\}:null\}:\{id:current\.id,revision:current\.revision,answer:null\}\);/);
+assert.match(panel,/if\(answerChanged&&\(written\|\|q\.answer\)\)current=await api\('\/api\/work\/question',written\?\{id:current\.id,revision:current\.revision,answer:written,answered_by:answerPerson\(by\.value\),answer_sources:sources,recorded_by:managerSelf\?\{person_id:managerSelf\}:null,partial:partial\.checked\}:\{id:current\.id,revision:current\.revision,answer:null\}\);/);
 assert.match(panel,/editorDirty\.set\('question-panel',editing\)/,'unsaved edits ask before they go');
 assert.match(panel,/taskPanelId='';questionPanelId=q\.id;showTaskPanel\(dialog\);syncRoute\(true\);/);
 // The address opens the panel; closing it or opening a task removes the address.
@@ -16,7 +16,7 @@ assert.match(app,/q\.set\('tab',workTab\);if\(questionPanelId\)q\.set\('question
 assert.match(app,/if\(\/\^\[a-f0-9\]\{16\}\$\/\.test\(q\.get\('question'\)\|\|''\)\)await openQuestionPanel\(q\.get\('question'\)\);/);
 assert.match(app,/editorDirty\.clear\('question-panel'\);if\(questionPanelId\)\{questionPanelId='';syncRoute\(true\);\}/);
 // Jump to lists open questions; the card text and Answer… open the panel.
-assert.match(app,/filter\(i=>i\.kind==='question'&&i\.status!=='answered'&&!i\.dismissed\)\.map\(i=>\(\{group:'Questions',[^\n]*run:\(\)=>openQuestionPanel\(i\.id\)\}\)\)/);
+assert.match(app,/filter\(i=>i\.kind==='question'&&questionOpen\(i\)&&!i\.dismissed\)\.map\(i=>\(\{group:'Questions',[^\n]*run:\(\)=>openQuestionPanel\(i\.id\)\}\)\)/);
 assert.match(app,/qText\.onclick=\(\)=>perform\(\(\)=>openQuestionPanel\(q\.id\)\);/);
 assert.match(app,/function taskDocks\(\)\{return view==='tasks'&&\['task','questions'\]\.includes\(workTab\)&&TASK_DOCK\.matches;\}/);
 assert.match(css,/\.question-context>button>span\{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis\}/);

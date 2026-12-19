@@ -25,6 +25,6 @@ assert.match(app,/pick=el\('label','today-tile attention-pick'\);pick\.append\(e
 assert(app.indexOf('if(ask)box.append(ask);')<app.indexOf('box.append(me);'));
 // Questions: the empty state counts the questions from notes and opens them.
 assert.match(app,/' from meeting notes '\+\(fromNotes===1\?'waits':'wait'\)\+' below: track the ones that still need an answer\.'/);
-assert.match(app,/candidates\.open=!open\.length;/);
+assert.match(app,/candidates\.open=!counted\.some\(questionOpen\);/);
 assert.match(app,/' · '\+\(itemsData\.meeting_questions\.length\)\+' from notes'/);
 console.log('Self prompt PASS: the Google account suggests the profile; Not me hides it; questions from notes are counted and open.');

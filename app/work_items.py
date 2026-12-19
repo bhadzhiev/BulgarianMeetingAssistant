@@ -58,7 +58,7 @@ WORKFLOW_STATES = ('todo', 'in_progress', 'waiting', 'blocked', 'review', 'done'
 
 
 def normalize(item):
-    states = {'task': {'open', 'done'}, 'decision': {'proposed', 'accepted', 'superseded'}, 'question': {'open', 'answered'}}
+    states = {'task': {'open', 'done'}, 'decision': {'proposed', 'accepted', 'superseded'}, 'question': {'open', 'asked', 'answered', 'not_needed'}}
     if (item.get('kind') not in states or item.get('status') not in states[item['kind']]
             or not isinstance(item.get('text'), str) or not item['text'].strip()
             or not isinstance(item.get('id'), str) or not re.fullmatch(r'[a-f0-9]{1,64}', item['id'])
@@ -282,6 +282,8 @@ class WorkItemStore:
                 raise ValueError('Missing WorkItem source evidence')
             if item['kind'] == 'question' and item['status'] == 'answered' and not (item.get('answer') or '').strip():
                 raise ValueError('An answered question needs its answer')
+            if item['kind'] == 'question' and item['status'] == 'not_needed' and not (item.get('not_needed_reason') or '').strip():
+                raise ValueError('A question that is not needed needs its reason')
         with closing(self.connect()) as db:
             try:
                 db.execute('BEGIN IMMEDIATE')

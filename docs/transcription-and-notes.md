@@ -510,6 +510,16 @@ People, a name or an email address; no profile is needed. **Recorded by** is the
 leaves it empty when nobody is chosen. **Sources** are meeting moments and links, up to ten; an answer may have none.
 Every saved answer stays under **Answer versions** with its time, people and sources. A reopen keeps the versions, and an
 answer from before the versions is the first version, without a time. The card shows a plain excerpt of the answer.
+
+A tracked question has four states (2026-12-19): **Open**, **Asked**, **Answered** and **Not needed**. **Asked to** and
+**Raised by** take a person, a name or an email address. A question with an **Asked to** is Asked; without one it is
+Open. **Answered** comes only with an answer. **Not needed** closes a question without an answer and needs a reason;
+**Open again** brings it back. A **Partial answer** keeps the question Open or Asked, so it stays in view. A **Due date**
+that has passed shows **Overdue** on an open question.
+
+My Work → Questions has four views: **All questions**, **Raised by me**, **For me** and **Waiting for others** (the last
+three use This is me). A filter shows one state with its count, and **Search questions** looks through the text, the
+answer, the people and the reason. Overdue questions come first. There are no pages.
 **Edit** and **Delete** work on every question, task and
 decision, also on items with saved sources. Delete removes the links to other items; the saved source
 quotes stay. Proposal Link adds sources without merging away IDs or history.

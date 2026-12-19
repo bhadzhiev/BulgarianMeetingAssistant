@@ -1789,6 +1789,16 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .row-tag{font:500 10px/1.6 var(--mono);letter-spacing:.06em;text-transform:uppercase;border-radius:999px}
 .row-tag.needs_reply{background:var(--accent-soft);color:var(--green)}
 
+/* Status colours after the palette change (2026-12-19): --green became the indigo accent of actions in 2026-12-18, but a few
+   older rules still used it to mean "verified", "OK" or "done". A status takes --ok, so these match their green marks. */
+.note-item.note-item.verified{border-left-color:var(--ok)}
+.review-badge.review-badge.verified{color:var(--ok)}
+.decision-check.decision-check.ok{color:var(--ok)}
+/* The check takes the page colour (near white in light, near black in dark), so it shows on the green in both themes. */
+.task-tile.work-card-closed .task-done-toggle.task-done-toggle{color:var(--paper);background:var(--ok)}
+/* The check icon of card actions takes --action-positive (green); on this green circle it takes the button colour. */
+.task-tile.work-card-closed .task-done-toggle>.icon[data-icon]{color:inherit}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

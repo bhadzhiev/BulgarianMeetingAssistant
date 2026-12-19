@@ -614,7 +614,7 @@ function currentRoute(){
  else if(view==='weekly'){q.set('view','weekly');if(weeklyWeek&&weeklyWeek!==weeklyData?.this_week)q.set('week',weeklyWeek);}
  else if(view==='tasks'){q.set('view','work');q.set('tab',workTab);if(workTab==='gmail'&&mailThread)q.set('source',mailThread);if(workTab==='chat'&&chatSpace)q.set('source',chatSpace);if(workTab==='github'){if(ghSection==='reports'){q.set('section','reports');if(repoReportId)q.set('report',repoReportId);}else if(ghItem)q.set('source',String(ghItem));}}
  else if(view==='projects'){q.set('view','projects');const project=$('workspace-project').value;if(project)q.set('project',project);if(workspaceSection!=='overview')q.set('section',workspaceSection);if(workspaceSection==='work'&&workspaceWorkKind)q.set('kind',workspaceWorkKind);}
- else if(view==='team'){q.set('view','team');if(teamHistoryPersonId)q.set('person',teamHistoryPersonId);if(teamReviewId)q.set('review',teamReviewId);else if(teamTab!=='members')q.set('tab',teamTab);}
+ else if(view==='team'){q.set('view','team');if(teamHistoryPersonId)q.set('person',teamHistoryPersonId);if(teamReviewId)q.set('review',teamReviewId);else if(teamTab!=='attention')q.set('tab',teamTab);}
  else if(view==='prepare'){q.set('view','prepare');if(prepareScope.project)q.set('project',prepareScope.project);if(prepareScope.series)q.set('series',prepareScope.series);if(prepareScope.type)q.set('type',prepareScope.type);}
  else if(view==='importing')q.set('view','importing');
  else if(view==='calendar'){q.set('view','calendar');q.set('day',calendarDay);if($('calendar-project').value)q.set('project',$('calendar-project').value);}

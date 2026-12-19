@@ -8,7 +8,7 @@ assert.match(decision,/if\(item\.status==='proposed'\)meta\.append\(change\)/);
 assert.match(decision,/if\(item\.status!=='proposed'\)menuActions\.prepend\(change\)/);
 // Questions: the shared card, a status badge, Answer… (or Mark answered… in the notes) and Reopen; Edit and Delete are direct controls.
 const notes=slice('function renderMeetingQuestions(','\n}\n');
-assert.match(notes,/el\('div','entity-card question-card meeting-question'\)/);assert.match(notes,/'Mark answered…'/);
+assert.match(notes,/el\('div','entity-card question-card meeting-question'\)/);assert.match(notes,/'Answer…',\(\)=>perform\(\(\)=>answerQuestion\(\{text:q\.text,source\}\)\)/);
 const tracked=slice('function trackedQuestionCard(q){','\n}\n');
 // A project shows a tracked question with the same card as My Work.
 assert.match(app,/if\(full\.kind==='question'&&byId\[item\.id\]\)return trackedQuestionCard\(full\)/);

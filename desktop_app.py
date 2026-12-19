@@ -563,6 +563,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.chat.start('spaces',restart=body.get('restart',False))
             elif path == '/api/chat/sync':
                 result = service.chat.start('messages',body['space'],body.get('restart',False))
+            elif path == '/api/chat/older':
+                result = service.chat.start('older',body['space'])
             elif path == '/api/chat/refresh':
                 result = service.chat.start('refresh',body['name'])
             elif path == '/api/chat/cancel':

@@ -14,7 +14,12 @@ from .work_items import canonical
 
 SPACE = re.compile(r'spaces/[A-Za-z0-9_-]{1,128}')
 MESSAGE = re.compile(r'spaces/[A-Za-z0-9_-]{1,128}/messages/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}')
-PAGE_SIZE, MAX_MESSAGES = 20, 200
+# New messages and older history are two separate reads (2026-12-20). A sync reads from the newest time it covered
+# (less two days, so recent edits and deletions arrive) up to now, newest first; history is a continuation below the
+# oldest saved message and can never hold back new messages. Before, both shared one 30-day window: an unfinished
+# window kept its old end and missed every newer message, while the list showed newer activity.
+PAGE_SIZE, MAX_MESSAGES = 100, 200
+RECENT_LIMIT, OLDER_BATCH, OVERLAP_DAYS, READER_LIMIT = 500, 200, 2, 1000
 # One refresh reads the whole conversation list (2026-11-23). One page per run missed new group chats on a later
 # page, because Google does not list spaces by activity.
 MAX_SPACES, RECENT_DAYS, RECENT_FETCH = 500, 30, 40
@@ -82,7 +87,16 @@ class ChatSync:
     def _state(self,account,space):
         with closing(self.connect()) as db:
             row=db.execute('SELECT document FROM state WHERE account=? AND space=?',(account,space)).fetchone()
-        return json.loads(row[0]) if row else {}
+        state=json.loads(row[0]) if row else {}
+        return self._upgrade(state) if space else state
+    @staticmethod
+    def _upgrade(state):
+        """A state from before 2026-12-20 had one window. A finished window covered everything up to its end; an
+        unfinished one is dropped, so the next sync reads the newest messages first."""
+        if not state or 'latest' in state:return state
+        done=bool(state.get('complete'))
+        return dict(latest=state.get('upper') if done else None,last_sync=state.get('last_sync') if done else None,
+                    history=dict(cutoff=state.get('cutoff'),before=None,page=None,complete=done and not state.get('limited')),limited=False)
     def _label(self,account):
         status=self.google.status()
         return status.get('account',account) if status.get('chat_account_id')==account else account
@@ -100,7 +114,7 @@ class ChatSync:
         with closing(self.connect()) as db:
             accounts=[dict(id=row[0],label=row[1]) for row in db.execute('SELECT id,label FROM accounts ORDER BY label')]
             rows=db.execute('SELECT space,document FROM state WHERE account=?',(account,)).fetchall()
-        states={space:{key:value for key,value in json.loads(document).items() if key!='pending'} for space,document in rows}
+        states={space:{key:value for key,value in (self._upgrade(json.loads(document)) if space else json.loads(document)).items() if key not in ('pending','run')} for space,document in rows}
         return dict(connected=bool(google.get('capabilities',{}).get('chat') and account),account=google.get('account',''),
                     account_id=account,cached_accounts=accounts,states=states,job=job)
     def spaces(self):
@@ -121,7 +135,7 @@ class ChatSync:
         if not isinstance(space,str) or not SPACE.fullmatch(space):raise ValueError('Invalid Chat space')
         account=self._account()
         with closing(self.connect()) as db:
-            rows=db.execute('SELECT document FROM messages WHERE account=? AND space=? ORDER BY date DESC LIMIT ?',(account,space,MAX_MESSAGES)).fetchall()
+            rows=db.execute('SELECT document FROM messages WHERE account=? AND space=? ORDER BY date DESC LIMIT ?',(account,space,READER_LIMIT)).fetchall()
         return [json.loads(row[0]) for row in reversed(rows)]
     def messages(self,space):
         if not isinstance(space,str) or not SPACE.fullmatch(space):raise ValueError('Invalid Chat space')
@@ -152,8 +166,8 @@ class ChatSync:
         body='\n'.join((record['sender']+': ' if len(senders)>1 else '')+record['body'] for record in order)
         return dict(records=order,body=body,senders=senders)
     def start(self,kind,resource='',restart=False):
-        if kind not in {'spaces','messages','refresh'} or type(restart) is not bool:raise ValueError('Invalid Chat sync action')
-        if kind=='messages' and (not isinstance(resource,str) or not SPACE.fullmatch(resource)):raise ValueError('Choose a Chat space')
+        if kind not in {'spaces','messages','older','refresh'} or type(restart) is not bool:raise ValueError('Invalid Chat sync action')
+        if kind in {'messages','older'} and (not isinstance(resource,str) or not SPACE.fullmatch(resource)):raise ValueError('Choose a Chat space')
         if kind=='refresh' and (not isinstance(resource,str) or not MESSAGE.fullmatch(resource)):raise ValueError('Invalid Chat message')
         account=self._account()
         with self.lock:
@@ -166,7 +180,8 @@ class ChatSync:
     def _run(self,account,kind,resource,restart):
         try:
             if kind=='spaces':self._discover(account,restart)
-            elif kind=='messages':self._messages(account,resource,restart)
+            elif kind=='messages':self._messages(account,resource,restart);self._done({})
+            elif kind=='older':self._older(account,resource);self._done({})
             else:self._refresh(account,resource)
         except InterruptedError as exc:
             with self.lock:self.job=dict(running=False,status=str(exc),error=None)
@@ -180,7 +195,7 @@ class ChatSync:
                 except Exception:pass
             with self.lock:self.job=dict(running=False,status='error',error=str(exc) if isinstance(exc,CalendarError) else 'Chat data could not be processed. Restart the recent window or retry.')
     def _done(self,state):
-        with self.lock:self.job=dict(running=False,status='synced' if state.get('complete',True) else 'continue',error=None)
+        with self.lock:self.job=dict(running=False,status='synced',error=None)
     def _discover(self,account,restart):
         found,page=[],None
         while True:
@@ -205,42 +220,91 @@ class ChatSync:
             db.execute('INSERT OR REPLACE INTO accounts VALUES (?,?)',(account,self._label(account)))
             db.executemany('INSERT OR REPLACE INTO spaces VALUES (?,?,?)',[(account,row['name'],canonical(row)) for row in found])
             db.execute('INSERT OR REPLACE INTO state VALUES (?,?,?)',(account,'',canonical(state)))
-            synced={row[0] for row in db.execute('SELECT space FROM state WHERE account=? AND space!=?',(account,''))}
-        # A conversation active in the last 30 days without a local copy gets its newest messages now. A group chat
-        # without a name then shows its people and its message count, not a space ID (2026-11-23).
+            synced={row[0]:self._upgrade(json.loads(row[1])).get('last_sync') or 0 for row in db.execute('SELECT space,document FROM state WHERE account=? AND space!=?',(account,''))}
+        # A conversation active in the last 30 days gets its new messages now: one without a local copy, and one whose
+        # Google activity is newer than its last sync (2026-12-20). Before, a conversation synced once never refreshed
+        # from the list. A group chat without a name then shows its people, not a space ID (2026-11-23).
         since=time.time()-RECENT_DAYS*86400
-        recent=sorted((row for row in found if row['active']>=since and row['name'] not in synced),key=lambda row:-row['active'])
-        for row in recent[:RECENT_FETCH]:
-            with self.lock:self.job=dict(running=True,status='syncing recent conversations',error=None)
+        recent=sorted((row for row in found if row['active']>=since and row['active']>synced.get(row['name'],0)),key=lambda row:-row['active'])[:RECENT_FETCH]
+        for index,row in enumerate(recent,1):
+            with self.lock:self.job=dict(running=True,status=f'syncing recent conversations · {index} of {len(recent)}',error=None)
             self._messages(account,row['name'],False)
         self._done(state)
-    def _messages(self,account,space,restart):
-        state=self._state(account,space)
-        if restart or not state or state.get('complete'):
-            upper=dt.datetime.now(dt.timezone.utc)
-            state=dict(cutoff=(upper-dt.timedelta(days=30)).isoformat(),upper=upper.isoformat(),page=None,count=0,pending=[],complete=False)
-            self._save(account,space,state)
-        if not state.get('pending') and 'next_page' not in state:
+    def _page(self,account,space,run,limit):
+        """One page of the current run. The records wait in the state as pending until each one is committed, so an
+        interrupted run resumes without reading the page again. It returns the token of the next page, or None."""
+        if not run.get('fetched'):
             query=dict(pageSize=PAGE_SIZE,orderBy='createTime desc',showDeleted='true',
-                       filter=f'createTime > "{state["cutoff"]}" AND createTime < "{state["upper"]}"')
-            if state.get('page'):query['pageToken']=state['page']
+                       filter=f'createTime > "{run["since"]}" AND createTime < "{run["upper"]}"')
+            if run.get('page'):query['pageToken']=run['page']
             result=self._get(account,space+'/messages',query)
             rows=result.get('messages',[])
             if not isinstance(rows,list) or len(rows)>PAGE_SIZE:raise ValueError('Invalid Chat messages page')
             records=[message_record(row,space) for row in rows]
-            remaining=max(0,MAX_MESSAGES-state['count'])
-            state.update(pending=records[:remaining],next_page=result.get('nextPageToken'),page_limited=len(records)>remaining)
-            self._save(account,space,state)
-        for record in list(state['pending']):
+            remaining=max(0,limit-run['count'])
+            run.update(pending=records[:remaining],next=result.get('nextPageToken'),cut=len(records)>remaining,fetched=True)
+            self._save_run(account,space,run)
+        for record in list(run['pending']):
             with self.lock:
                 self._check(account);self.on_message(account,record)
-                state['pending'].pop(0);state['count']+=1
-                self._save(account,space,state,record)
-        page=state.pop('next_page',None)
-        truncated=state.pop('page_limited',False)
-        state.update(page=page,complete=not page or state['count']>=MAX_MESSAGES,limited=bool((page or truncated) and state['count']>=MAX_MESSAGES),last_sync=time.time())
-        if state['complete']:state['page']=None
-        self._save(account,space,state);self._done(state)
+                run['pending'].pop(0);run['count']+=1
+                if record['date']:run['oldest']=min(run.get('oldest') or record['date'],record['date'])
+                self._save_run(account,space,run,record)
+        token=run.get('next')
+        if run.get('cut') or token and run['count']>=limit:
+            run['limited']=True;return None
+        run.update(page=token,fetched=False,next=None)
+        if token:self._save_run(account,space,run)
+        return token
+    def _save_run(self,account,space,run,record=None):
+        state=self._state(account,space);state['run']=run;self._save(account,space,state,record)
+    def _messages(self,account,space,restart):
+        """New messages: from the newest time covered (less the overlap) up to now, newest first, every page."""
+        state=self._state(account,space)
+        if restart:state=dict(history=state.get('history') or {})
+        run=state.get('run') if (state.get('run') or {}).get('mode')=='recent' and not restart else None
+        if not run:
+            upper=dt.datetime.now(dt.timezone.utc)
+            latest=state.get('latest')
+            since=(dt.datetime.fromisoformat(latest)-dt.timedelta(days=OVERLAP_DAYS)) if latest else upper-dt.timedelta(days=RECENT_DAYS)
+            run=dict(mode='recent',since=since.isoformat(),upper=upper.isoformat(),page=None,pending=[],count=0)
+            state['run']=run;self._save(account,space,state)
+        while self._page(account,space,run,RECENT_LIMIT):pass
+        state=self._state(account,space);state.pop('run',None)
+        history=state.get('history') or {}
+        history.setdefault('cutoff',run['since']);history.setdefault('complete',False);history.setdefault('page',None);history.setdefault('before',None)
+        if not history['cutoff'] or dt.datetime.fromisoformat(run['since'])<dt.datetime.fromisoformat(history['cutoff']):history['cutoff']=run['since']
+        # The run stopped at its limit with older messages left in its window: history goes on below the oldest one read.
+        if run.get('limited'):
+            oldest=dt.datetime.fromtimestamp(run['oldest'],dt.timezone.utc).isoformat() if run.get('oldest') else run['upper']
+            history.update(before=oldest,page=None,complete=False)
+        state.update(history=history,limited=bool(run.get('limited')),latest=run['upper'],last_sync=time.time())
+        self._save(account,space,state)
+    def _older(self,account,space):
+        """Older history: below the oldest saved message (or the gap a limited run left), down to the history cutoff,
+        one batch per call. It never changes the newest time covered."""
+        state=self._state(account,space)
+        history=state.get('history') or {}
+        if not state.get('latest'):
+            raise ValueError('Sync the new messages of this conversation first.')
+        if history.get('complete'):return
+        run=state.get('run') if (state.get('run') or {}).get('mode')=='older' else None
+        if not run:
+            before=history.get('before')
+            if not before:
+                with closing(self.connect()) as db:
+                    oldest=db.execute('SELECT min(date) FROM messages WHERE account=? AND space=? AND date>0',(account,space)).fetchone()[0]
+                before=dt.datetime.fromtimestamp(oldest,dt.timezone.utc).isoformat() if oldest else state['latest']
+            run=dict(mode='older',since=history.get('cutoff') or (dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=RECENT_DAYS)).isoformat(),
+                     upper=before,page=history.get('page'),pending=[],count=0)
+            state['run']=run;self._save(account,space,state)
+        while self._page(account,space,run,OLDER_BATCH):pass
+        state=self._state(account,space);state.pop('run',None);history=state.get('history') or {}
+        if run.get('limited'):
+            oldest=dt.datetime.fromtimestamp(run['oldest'],dt.timezone.utc).isoformat() if run.get('oldest') else run['upper']
+            history.update(before=oldest,page=None,complete=False)
+        else:history.update(before=None,page=None,complete=True)
+        state['history']=history;self._save(account,space,state)
     def _refresh(self,account,name):
         space=name.rsplit('/messages/',1)[0]
         try:record=message_record(self._get(account,name),space,expected=name)

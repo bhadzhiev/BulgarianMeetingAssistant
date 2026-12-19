@@ -5409,7 +5409,9 @@ function reviewConversationCard(r,drafts){
  const original=r.conversation_at?localInput(r.conversation_at):'';
  date.oninput=()=>{drafts.conversation_at=date.value;editorDirty.set('team-conversation',date.value!==original);};
  if(drafts.conversation_at!==undefined)editorDirty.set('team-conversation',date.value!==original);
- card.append(el('h3','','Conversation'),el('p','hint','Finalizing fixes the preparation. Record the conversation date separately, after it happens. Times are in Europe/Sofia.'),date,actionBtn('secondary small-action','Save conversation date',async()=>{teamReview=await api('/api/team/review/conversation',{id:r.id,revision:teamReview.revision,conversation_at:date.value||null});delete drafts.conversation_at;editorDirty.clear('team-conversation');renderTeamReview();}));return card;
+ // The date and its button stand in one row (2026-12-19, Stitch).
+ const row=el('div','team-conversation-row');row.append(date,actionBtn('secondary small-action','Save conversation date',async()=>{teamReview=await api('/api/team/review/conversation',{id:r.id,revision:teamReview.revision,conversation_at:date.value||null});delete drafts.conversation_at;editorDirty.clear('team-conversation');renderTeamReview();}));
+ card.append(el('h3','','Conversation'),el('p','hint','Finalizing fixes the preparation. Record the conversation date separately, after it happens. Times are in Europe/Sofia.'),row);return card;
 }
 $('team-context-close').onclick=$('team-context-cancel').onclick=()=>$('team-context-dialog').close();
 function privatePreparationCard(r){

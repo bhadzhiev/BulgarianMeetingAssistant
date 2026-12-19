@@ -1578,6 +1578,13 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 .weekly-priorities>textarea{margin-left:38px;width:calc(100% - 38px)}
 .weekly-priorities>.action-group{margin-left:38px}
 
+/* Processing details (2026-12-19, Stitch): the disclosure is a mono chip beside the playback card, and it takes the accent
+   while it is open, so it reads as a control and not as loose text. */
+.detail-strip .processing-details>summary{width:fit-content;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);cursor:pointer;transition:border-color var(--motion-state) ease-out,color var(--motion-state) ease-out}
+.detail-strip .processing-details>summary:hover{border-color:var(--line-strong);color:var(--ink)}
+.detail-strip .processing-details[open]{flex:1 1 100%}
+.detail-strip .processing-details[open]>summary{border-color:color-mix(in srgb,var(--accent-fill) 45%,transparent);color:var(--green);background:var(--accent-soft)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

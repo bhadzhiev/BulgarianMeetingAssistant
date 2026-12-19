@@ -1636,6 +1636,11 @@ dl.notes-overview>dt{font:500 10px var(--mono);letter-spacing:.08em;text-transfo
 dl.notes-overview .notes-holds{color:var(--green);font-weight:600}
 dl.notes-overview .notes-holds:hover{text-decoration:underline}
 
+/* Update an existing task after the daily (2026-12-19): the required mark of Task stands beside its label, not in a grid row
+   of its own under the select, as in the task editor (1982). The fields of a row line up on the bottom edge. */
+.daily-update-form label.required-label{grid-template-columns:auto 1fr;column-gap:0;align-content:end}
+.daily-update-form label.required-label>:is(input,select){grid-column:1/-1;order:2}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

@@ -1548,6 +1548,15 @@ main .empty-note{padding:10px 14px;border:1px dashed var(--line);border-radius:1
 .question-answer:is(p,span){border-left-color:var(--ok)}
 .question-card.work-card .question-answer:is(p,span){padding:8px 12px;border-left:2px solid var(--ok);border-radius:0 8px 8px 0;background:var(--surface);color:var(--text-strong)}
 
+/* Email recipients (2026-12-19, Stitch): the people as one bordered list, each person a row with the address in mono, and a
+   chosen person in the soft accent, so the choice reads at a glance. */
+.followup-people{gap:0;max-height:220px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.followup-people>.followup-person{padding:8px 12px;border-top:1px solid var(--line-soft);cursor:pointer;transition:background var(--motion-state) ease-out}
+.followup-people>.followup-person:first-child{border-top:0}
+.followup-people>.followup-person:hover{background:var(--surface)}
+.followup-people>.followup-person:has(input:checked){background:var(--accent-soft)}
+.followup-people>.followup-person .hint{font:500 11px var(--mono);color:var(--muted)}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

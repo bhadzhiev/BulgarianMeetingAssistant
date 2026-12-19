@@ -1753,6 +1753,27 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .report-status-collecting,.report-status-queued{color:var(--info);background:var(--info-soft)}
 .report-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 0}
 
+/* Report findings (2026-12-19, Stitch): each kind has its colour, as a dot in the mono group label and as the edge of its
+   cards; the code evidence is a soft quote with the file in mono. Suggest a task shows on hover, on keyboard focus and on a
+   touch screen, as the other rows; it stays in the Tab order. */
+.report-findings[data-kind=change]{--kind:var(--accent-fill)}
+.report-findings[data-kind=impact]{--kind:var(--info)}
+.report-findings[data-kind=risk]{--kind:var(--warn)}
+.report-findings[data-kind=verification]{--kind:var(--ok)}
+.report-findings[data-kind=follow_up]{--kind:var(--muted)}
+.report-findings[data-kind]>h4{display:flex;align-items:center;gap:8px;margin:20px 0 8px;font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.report-findings[data-kind]>h4::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--kind)}
+.report-findings[data-kind]>.finding-card{margin:0 0 8px;padding:12px 14px;border-left:3px solid var(--kind)}
+.finding-card .finding-evidence>summary{font:500 11px var(--mono);color:var(--muted);cursor:pointer}
+.finding-card .finding-evidence>blockquote{margin:6px 0 2px;border-left:0;border-radius:8px;background:var(--surface)}
+.finding-card .finding-evidence>a{font:500 11px var(--mono)}
+.report-findings[data-kind]>.finding-card{position:relative}
+.finding-card .action-group{position:absolute;top:10px;right:12px;margin:0;opacity:0;transition:opacity var(--motion-state) ease-out}
+.finding-card>.entity-main{padding-right:130px}
+@media(max-width:700px){.finding-card .action-group{position:static;margin-top:8px}.finding-card>.entity-main{padding-right:0}}
+.finding-card:is(:hover,:focus-within) .action-group{opacity:1}
+@media(pointer:coarse){.finding-card .action-group{opacity:1}}
+
 /* One button scale (measured: 24 heights before). Standard: 32px, 13px text, for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

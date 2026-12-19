@@ -2833,7 +2833,7 @@ function renderRepoReport(){
   const groups={change:'What changed',impact:'Practical effect',risk:'Risks and uncertainties',verification:'Checks to make',follow_up:'Suggested follow-ups'};
   if(!findings.length)box.append(el('p','empty-note',r.analysis.complete?'Analysis complete. No supported findings were returned.':'No completed analysis parts yet.'));
   for(const [kind,title] of Object.entries(groups)){
-   const rows=findings.filter(f=>f.kind===kind);if(!rows.length)continue;const section=el('section','report-findings');section.append(el('h4','',title));
+   const rows=findings.filter(f=>f.kind===kind);if(!rows.length)continue;const section=el('section','report-findings');section.dataset.kind=kind;section.append(el('h4','',title));
    for(const f of rows)section.append(findingCard(f,r,busy));box.append(section);
   }
  }

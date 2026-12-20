@@ -30,7 +30,10 @@ Only a new project chooses its stage here.
 
 The editor also has a **short code** (for example SAP-PRINT: 2 to 16 letters, digits or hyphens, unique without regard
 to case), a **description** and **Links and documentation** (2026-12-20). The short code shows next to the name on the
-project page and card, and project search and Jump to find it; task IDs do not change. Each link has a category, a
+project page and card, and project search and Jump to find it; task IDs do not change. **One project identity**
+(2026-12-20): a compact chip (on tasks, meetings, conversations and team cards) shows the short code, or the name when
+there is none; hover or focus shows the full name and the stage. Project lists show "CODE — Name", and search results
+show the full name with the code. Each link has a category, a
 title, an https address and an optional description. An address with a user name or password is refused, and you must
 not paste passwords or tokens. The description and the links stay on this Mac: no AI request reads them. A backup keeps
 them; a restore leaves out a short code that the library already uses. **New project…** in the meeting project dialog still needs only

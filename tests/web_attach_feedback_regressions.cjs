@@ -6,7 +6,7 @@ assert.doesNotMatch(html,/data-project-section="conversations"/);
 // The Gmail and Chat readers show which projects hold the thread; saving refreshes them.
 assert.match(app,/attachExternal\('gmail',thread\.id\)\);showReaderProjects\('gmail',thread\.id,attach,request\)/);
 assert.match(app,/showReaderProjects\('google_chat',key,attach,null\)/);
-assert.match(app,/'Projects: '\+projects\.map\(p=>p\.name\)\.join\(', '\)\+' · Change…'/);
+assert.match(app,/'Projects: '\+projects\.map\(projectShort\)\.join\(', '\)\+' · Change…'/);
 assert.equal((app.match(/refreshReaderProjects\(\);/g)||[]).length,2);
 // Saving project links on a snapshot always says what happened and offers the project.
 assert.match(app,/toast\(ids\.length\?'Project links saved · '\+projectNames\(ids\):'Project links removed'\)/);

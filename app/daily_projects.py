@@ -35,6 +35,20 @@ def choices(directory) -> list[dict]:
     return [r for r in rows if isinstance(r, dict) and isinstance(r.get('id'), str) and isinstance(r.get('stamps'), list)] if isinstance(rows, list) else []
 
 
+def note_choices(directory) -> list[dict]:
+    """The projects that the person chose for single lines of the notes, in any meeting (2026-12-20)."""
+    saved = read_json(directory / FILE, {})
+    rows = saved.get('notes') if isinstance(saved, dict) else None
+    return [r for r in rows if isinstance(r, dict) and isinstance(r.get('id'), str) and isinstance(r.get('project_ids'), list)] if isinstance(rows, list) else []
+
+
+def _write(directory, **parts) -> None:
+    """One write of the file that keeps the parts it does not change: daily topics and their choices, and the notes lines."""
+    whole = dict(version=1, topics=sorted(_seen_topics(directory)), choices=choices(directory), notes=note_choices(directory))
+    whole.update(parts)
+    atomic_json(directory / FILE, whole)
+
+
 def _seen_topics(directory) -> frozenset:
     saved = read_json(directory / FILE, {})
     return frozenset(saved.get('topics') or []) if isinstance(saved, dict) else frozenset()
@@ -44,7 +58,10 @@ def forget(directory, project_id) -> None:
     """A deleted project leaves the choices: its topics wait for a new one."""
     rows = choices(directory)
     if any(c.get('project_id') == project_id for c in rows):
-        atomic_json(directory / FILE, dict(version=1, topics=sorted(_seen_topics(directory)), choices=[c for c in rows if c.get('project_id') != project_id]))
+        _write(directory, choices=[c for c in rows if c.get('project_id') != project_id])
+    notes = note_choices(directory)
+    if any(project_id in n['project_ids'] for n in notes):
+        _write(directory, notes=[dict(n, project_ids=[p for p in n['project_ids'] if p != project_id]) for n in notes if [p for p in n['project_ids'] if p != project_id]])
 
 
 def units(minutes, transcript) -> list[dict]:
@@ -275,7 +292,7 @@ def save(service, meeting_id, body) -> dict:
             kept.pop(entry['id'], None)
             if not entry.get('clear'):
                 kept[entry['id']] = dict(target, project_id=project_id, at=now)
-        atomic_json(directory / FILE, dict(version=1, topics=sorted(u['id'] for u in rows if u['topic']), choices=list(kept.values())))
+        _write(directory, topics=sorted(u['id'] for u in rows if u['topic']), choices=list(kept.values()))
         return dict(saved=len(entries))
 
 
@@ -283,7 +300,98 @@ def remap(directory, mapping) -> None:
     """A restored meeting follows its projects when the import gave them other IDs."""
     rows = choices(directory)
     if any(mapping.get(c.get('project_id'), c.get('project_id')) != c.get('project_id') for c in rows):
-        atomic_json(directory / FILE, dict(version=1, topics=sorted(_seen_topics(directory)), choices=[dict(c, project_id=mapping.get(c['project_id'], c['project_id'])) for c in rows]))
+        _write(directory, choices=[dict(c, project_id=mapping.get(c['project_id'], c['project_id'])) for c in rows])
+    notes = note_choices(directory)
+    if any(mapping.get(p, p) != p for n in notes for p in n['project_ids']):
+        _write(directory, notes=[dict(n, project_ids=[mapping.get(p, p) for p in n['project_ids']]) for n in notes])
+
+
+# Projects of single notes lines (2026-12-20): every meeting type, not only dailies. The person chooses; nothing suggests a
+# project here by itself, and the meeting keeps its own project. A line is found again by its section and its words.
+def note_key(field, text) -> str:
+    return field + ':' + digest(norm(text))
+
+
+def _note_lines(minutes):
+    for field, rows in (minutes or {}).items():
+        if isinstance(rows, list):
+            for index, row in enumerate(rows):
+                words = row.get('text') or row.get('task') if isinstance(row, dict) else None
+                if isinstance(words, str) and words.strip():
+                    yield field, index, words, row
+
+
+def note_projects(service, meeting_id) -> dict:
+    """{'field:index': [project IDs]} for the current lines of the notes that have a chosen project."""
+    directory = service.library.directory(meeting_id)
+    saved = {n['id']: n['project_ids'] for n in note_choices(directory)}
+    if not saved:
+        return {}
+    known = {p['id'] for p in service.projects.data['projects']}
+    result = {}
+    for field, index, words, _ in _note_lines(service._minutes(meeting_id)):
+        ids = [p for p in saved.get(note_key(field, words), []) if p in known]
+        if ids:
+            result[f'{field}:{index}'] = ids
+    return result
+
+
+def note_revision(directory) -> str:
+    return digest(note_choices(directory))
+
+
+def save_notes(service, meeting_id, body) -> dict:
+    """Set the projects of single notes lines. A new project must take the meeting; a project already on the line stays."""
+    entries = body.get('choices')
+    if not isinstance(entries, list) or not 1 <= len(entries) <= 200:
+        raise ValueError('Choose projects for 1 to 200 lines')
+    with service.lock, service.projects.lock:
+        meeting = service.library.get(meeting_id)
+        if meeting_id == service.active or meeting_id in service.busy:
+            raise ValueError('Wait until recording or processing finishes')
+        directory = service.library.directory(meeting_id)
+        if body.get('revision') != service._minutes_revision(directory):
+            raise WorkItemConflict('The notes changed. Reload the meeting before you choose projects.')
+        if body.get('projects_revision') != note_revision(directory):
+            raise WorkItemConflict('The projects of these notes changed in another window. Reload the meeting.')
+        lines = {(field, index): (words, row) for field, index, words, row in _note_lines(service._minutes(meeting_id))}
+        saved = {n['id']: n for n in note_choices(directory)}
+        day = meeting.get('started_at') or meeting.get('created') or ''
+        now = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
+        for entry in entries:
+            if not isinstance(entry, dict) or (entry.get('field'), entry.get('index')) not in lines:
+                raise WorkItemConflict('This line of the notes changed. Reload the meeting.')
+            ids = entry.get('project_ids')
+            if not isinstance(ids, list) or len(ids) > 20 or any(not isinstance(p, str) or not service.projects.get('projects', p) for p in ids):
+                raise ValueError('Choose existing projects')
+            words, row = lines[(entry['field'], entry['index'])]
+            key = note_key(entry['field'], words)
+            before = saved.get(key, {}).get('project_ids', [])
+            for project_id in ids:
+                if project_id not in before:
+                    service.projects.require_meeting(project_id, day)
+            if ids:
+                saved[key] = dict(id=key, field=entry['field'], text=words[:500], timestamp=row.get('evidence_timestamp'), project_ids=sorted(set(ids)), at=now)
+            else:
+                saved.pop(key, None)
+        _write(directory, notes=list(saved.values()))
+        return dict(note_projects=note_projects(service, meeting_id), note_projects_revision=note_revision(directory))
+
+
+def note_moments(service, project_id) -> list[dict]:
+    """The notes lines that the person put into this project, in any meeting, for its timeline and its Meetings tab."""
+    events = []
+    for meeting in service.library.list():
+        directory = service.library.directory(meeting['id'])
+        if not any(project_id in n['project_ids'] for n in note_choices(directory)):
+            continue
+        chosen = note_projects(service, meeting['id'])
+        lines = [dict(text=words, field=field, timestamp=row.get('evidence_timestamp'))
+                 for field, index, words, row in _note_lines(service._minutes(meeting['id'])) if project_id in chosen.get(f'{field}:{index}', [])]
+        if lines:
+            events.append(dict(id='notes:' + meeting['id'], kind='notes', at=meeting.get('started_at') or meeting['created'], text=meeting['title'],
+                               meeting_id=meeting['id'], meeting_title=meeting['title'], lines=lines))
+    return events
 
 
 def moments(service, project_id) -> list[dict]:

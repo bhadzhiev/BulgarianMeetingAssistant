@@ -279,8 +279,9 @@ class Conversations:
             if row['kind']=='notes':event.update(meeting_id=row['locator']['meeting_id'],timestamp=row['locator'].get('evidence_timestamp'))
             events.append(event)
         if project and project!='__none__':
-            from .daily_projects import moments
+            from .daily_projects import moments, note_moments
             events.extend(dict(event,at=iso(event['at'])) for event in moments(self.service,project))
+            events.extend(dict(event,at=iso(event['at'])) for event in note_moments(self.service,project))
         by_id={i['id']:i for i in items}
         for item in items:
             for n,event in enumerate(item.get('history',[])):

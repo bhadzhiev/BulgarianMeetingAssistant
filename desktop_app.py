@@ -680,6 +680,9 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/daily/agenda':
                 from app.daily import change_agenda
                 result = change_agenda(service, body)
+            elif re.fullmatch(r'/api/meetings/[a-f0-9]{32}/note-projects', path):
+                from app.daily_projects import save_notes
+                result = save_notes(service, path.split('/')[3], body)
             elif re.fullmatch(r'/api/daily/[a-f0-9]{32}/projects', path):
                 from app.daily_projects import save
                 result = save(service, path.split('/')[3], body)

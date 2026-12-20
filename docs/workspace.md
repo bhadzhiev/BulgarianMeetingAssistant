@@ -15,6 +15,13 @@ project opens with **Now**, its milestones, risks and open work.
 the type, the owner and the dates, the GitHub repositories and named links (they open in the browser), the goal and the
 folded **Project description**, with **Edit project** beside the name.
 
+**Projects of single notes lines** (2026-12-20, extends the daily topic projects to every meeting type): each line of
+the notes has a small **＋** that adds a project that takes this meeting, and each chosen project shows as a chip with
+**×**. A change saves at once and offers Undo. The meeting keeps its own project, no task changes, and nothing suggests a
+project here by itself. A line is found again by its section and its words, so it keeps its projects when the notes get
+new lines; other words are another line. The project shows these lines under **Discussed in other meetings** in its
+Meetings tab and in its Timeline.
+
 **Add existing work** (2026-12-20): Project → Work has **Add existing work** beside **New task in this project**, for
 projects that take work. It lists the open tasks, accepted decisions or open questions that are not in the project, with
 **All**, **No project** and **Other projects**, and a search by title, ID (`#TASK-…`), owner or project name and short

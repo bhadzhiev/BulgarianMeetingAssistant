@@ -1127,7 +1127,7 @@ dialog.dialog-scrolls .dialog-foot{border-top:1px solid var(--line);padding-top:
 .primary-navigation .nav-group:first-child{margin-top:4px}
 @media(max-width:1000px){.primary-navigation .nav-group{width:28px;height:1px;margin:6px auto;padding:0;overflow:hidden;font-size:0;background:var(--side-line)}.primary-navigation .nav-group:first-child{display:none}}
 @media(min-width:1001px){body.rail-collapsed .primary-navigation .nav-group{width:28px;height:1px;margin:6px auto;padding:0;overflow:hidden;font-size:0;background:var(--side-line)}body.rail-collapsed .primary-navigation .nav-group:first-child{display:none}}
-#tasks.source-mode .work-tabs-row{display:none}.project-picker-menu>summary::-webkit-details-marker{display:none}
+#tasks.source-mode .work-tabs-row{display:none}.project-picker.note-projects .project-picker-chips>.hint{display:none}.project-picker-menu>summary::-webkit-details-marker{display:none}
 .github-more-filters>summary::-webkit-details-marker{display:none}
 /* Compact rows in the expanded sidebar of a wide window (2026-12-19): the groups add rows, so a row is 32px and the gaps are
    small; the icon rail keeps its own sizes. */
@@ -1670,6 +1670,7 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-matching{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}#project-matching>summary{cursor:pointer;color:var(--text-secondary)}
 .project-details .milestone-top .project-edit{margin-left:auto}
 #workspace-more .menu-items>button{text-align:left}
+.project-picker.note-projects{display:inline-flex}.discussed-card{display:grid;gap:4px}.discussed-line{margin:0;display:flex;gap:6px;align-items:baseline}
 .selection-toolbar{position:fixed;z-index:40;display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px var(--shadow-strong,rgba(0,0,0,.18))}
 .selection-toolbar>button{background:transparent;color:var(--text-strong);padding:4px 10px;border-radius:6px;font-size:var(--font-sm);font-weight:var(--weight-medium)}.selection-toolbar>button:hover{background:var(--surface)}
 .selection-actions:not([hidden]){display:flex;gap:6px;flex-wrap:wrap}.summary-panel>.selection-actions{margin-bottom:8px}#notes-project-quote{margin:8px 0;white-space:pre-wrap}

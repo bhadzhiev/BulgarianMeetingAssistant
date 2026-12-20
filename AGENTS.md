@@ -125,7 +125,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   (https only, no credentials) are local: no AI request reads them; only the goal goes to AI. Every new project field
   needs validation in `_valid_library`, a rule in `merge` (restore) and tests in the same PR. The project type (`kind`,
   2026-12-20): Delivery by default (not stored) or Ongoing by explicit choice; Ongoing setup and health need no target date
-  or milestone (`project_health.health`, `setupSteps`).
+  or milestone (`project_health.health`, `setupSteps`). One project identity (2026-12-20): `projectShort` (chips),
+  `projectTitle` (hover: full name, code, stage), `projectOptionText`/`projectLabel` (lists: "CODE — Name"); do not write
+  `project.name` into a chip or a list directly.
 - A task is always in the project of its milestone, on every path that moves it (`_foreign_milestone`, 2026-12-17). A deleted project or
   person leaves every task first: names stay as text, links go, and the history keeps the change.
 - A change in several stores goes through `_as_a_whole` (`app/recovery.py`, 2026-12-17): name every file that it can write before the first

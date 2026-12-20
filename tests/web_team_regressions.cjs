@@ -17,7 +17,7 @@ const card=slice('function teamCard(member,person){');
 assert.match(card,/'Leave the team…'/);assert.match(card,/'Rejoin the team…'/);assert.match(card,/'team period'/);
 // Team rows (2026-12-18, Stitch): at most three project chips and a named "+N"; the one action at the right of the row.
 assert.match(card,/for\(const project of projects\.slice\(0,3\)\)chips\.append\(projectChip\(project\)\);/);
-assert.match(card,/if\(projects\.length>3\)\{const rest=projects\.slice\(3\)\.map\(p=>p\.name\)\.join\(', '\),more=el\('span','entity-more','\+'\+\(projects\.length-3\)\);more\.title=rest;more\.setAttribute\('aria-label'/);
+assert.match(card,/if\(projects\.length>3\)\{const rest=projects\.slice\(3\)\.map\(projectTitle\)\.join\(', '\),more=el\('span','entity-more','\+'\+\(projects\.length-3\)\);more\.title=rest;more\.setAttribute\('aria-label'/);
 assert.match(card,/card\.append\(avatar\(person\.name\),main\);if\(actions\)card\.append\(actions\);return card;/);
 // A change sends the person revision and replaces the local People list.
 assert.match(app,/api\('\/api\/team\/membership',\{id:chosen\.id,revision:/);

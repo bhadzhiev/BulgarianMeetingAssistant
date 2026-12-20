@@ -2367,7 +2367,7 @@ function globalTaskRow(item,today,{select=true,showProject=true,nested=false}={}
   else if(['waiting','blocked'].includes(AtlantaTasks.workflow(item))){fact.classList.add('ready');fact.append(document.createTextNode('Ready to continue'));fact.title='Every task it waited for is finished';stateFact.after(fact);}}
  {const blocker=typeof blockerFact==='function'?blockerFact(item):null;if(blocker)stateFact.after(blocker);}
  const head=el('div','entity-top task-tile-head'),tags=el('div','task-tile-tags'),chips=el('div','entity-chips'),tools=el('div','task-tile-tools');
- if(showProject&&!nested)for(const project of projects){const chip=projectChip(project);chip.title=project.name;chip.querySelector('.project-dot').style.background='currentColor';chips.append(chip);}
+ if(showProject&&!nested)for(const project of projects){const chip=projectChip(project);chip.querySelector('.project-dot').style.background='currentColor';chips.append(chip);}
  // The project closes the facts row (2026-11-21), so the title reads from edge to edge.
  if(chips.childNodes.length)meta.append(chips);
  const panels=el('div','card-expansions'),contextTools=el('div','task-context-tools');panels.hidden=true;
@@ -3749,7 +3749,12 @@ function projectTakes(project,purpose,day){
  return !!day&&!!project.lifecycle_at&&String(day).slice(0,10)<=project.lifecycle_at;
 }
 function projectStageOf(project){return project.archived?'archived':project.lifecycle||'active';}
-function projectLabel(project){const stage=projectStageOf(project);return project.name+(stage==='active'?'':' · '+STAGE_LABEL[stage]);}
+// One project identity (2026-12-20): the short code where space is small, with the full name and the stage on hover;
+// the name alone when a project has no short code. Lists show "CODE — Name". Every chip, list and selector uses these.
+function projectShort(project){return project?.short_code||project?.name||'';}
+function projectTitle(project){return project.name+(project.short_code?' ('+project.short_code+')':'')+' · '+STAGE_LABEL[projectStageOf(project)];}
+function projectOptionText(project){return project.short_code?project.short_code+' — '+project.name:project.name;}
+function projectLabel(project){const stage=projectStageOf(project);return projectOptionText(project)+(stage==='active'?'':' · '+STAGE_LABEL[stage]);}
 // Three kinds of project list: an assignment ('work' or 'meeting') lists only the projects that take it; the current project
 // of existing work stays as a marked option. A history filter (no purpose) lists every project, grouped by its stage.
 function projectOptions({purpose=null,day=null,keep=null}={}){
@@ -4332,7 +4337,7 @@ function renderToday(attention,upcoming={}){
  // Checks and delegated work need the person's profile, as in Needs me.
  if(!attention.person_id){const ask=selfPrompt(()=>perform(loadToday));const select=el('select');select.setAttribute('aria-label','My profile');select.append(option('Choose my profile…',''),...(state.people||[]).map(p=>option(p.name,p.id)));
   select.onchange=()=>{managerSelf=select.value;store('manager-self',select.value);perform(loadToday);};const note=el('div','notice today-profile');note.append(el('span','','Choose your profile to see the checks on your tasks and the work you delegated.'),select);body.append(ask||note);}
- const task=(item,reason,day)=>({text:item.text,task_id:item.id,reason,date:day,project:(item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)?.name).filter(Boolean).join(', ')});
+ const task=(item,reason,day)=>({text:item.text,task_id:item.id,reason,date:day,project:(item.effective_project_ids||[]).map(id=>projectShort(projectList().find(p=>p.id===id))).filter(Boolean).join(', ')});
  // Recent conversations (2026-12-18, Stitch): the last three ready meetings from the list the app already holds, as small
 // cards with the duration in mono. No new read.
  let recentSection=null;const recent=(state.meetings||[]).filter(m=>m.status==='ready').slice(0,3);
@@ -4488,7 +4493,7 @@ function resultRow(result) {
  const project=result.project_id&&projectList().find(p=>p.id===result.project_id),row=el('article','entity-card result-card '+result.kind),main=el('div','entity-main'),top=el('div','entity-top'),meta=el('div','entity-meta'),chips=el('div','entity-chips');
  if(project?.color){row.classList.add('has-project-line');row.style.setProperty('--project-color',project.color);}
  const title=btn('entity-title',withDate(result.meeting_title,result.meeting_date),()=>perform(async()=>{await openMeeting(result.meeting_id);if(result.timestamp&&detail.transcript.length)showMoment(result.timestamp);else switchTab('outcomes');}));title.title='Open the meeting at this moment';
- if(project)chips.append(projectChip(project));top.append(title,chips);
+ if(project)chips.append(projectChip(project,{full:true}));top.append(title,chips);
  meta.append(el('span','change-kind',RESULT_LABELS[result.kind]||result.kind));
  if(result.status)meta.append(el('span','decision-status '+result.status,STATUS_LABELS[result.status]||result.status));
  const facts=[result.speaker,result.timestamp].filter(Boolean);if(facts.length)meta.append(el('span','',facts.join(' · ')));
@@ -4827,7 +4832,7 @@ $('audio-source').onchange=()=>{if(!detail)return;const audio=$('audio'),positio
 let workspaceData=null, workspaceSection='overview', workspaceSequence=0;
 function projectAssignment(item){
  const box=el('details','project-assignment'), projects=(item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)).filter(Boolean);
- const summary=el('summary'); if(projects.length){summary.append(document.createTextNode('Project: '));projects.forEach((project,i)=>{if(i)summary.append(document.createTextNode(' · '));if(project.color)summary.append(projectDot(project));summary.append(document.createTextNode(project.name));});}else summary.textContent='Project: none · assign';
+ const summary=el('summary'); if(projects.length){summary.append(document.createTextNode('Project: '));projects.forEach((project,i)=>{if(i)summary.append(document.createTextNode(' · '));if(project.color)summary.append(projectDot(project));summary.append(document.createTextNode(projectShort(project)));});}else summary.textContent='Project: none · assign';
  box.append(summary);
  const hint=el('p','hint',Array.isArray(item.project_ids)?'Manual assignment · preserved during sync':projects.length?'Inherited from linked meetings':'No project inherited. Select projects below, or assign a project to a linked meeting.');box.append(hint);
  const choices=[];
@@ -5360,7 +5365,7 @@ function teamCard(member,person){
  top.append(btn('entity-title',person.name,()=>perform(()=>openTeamPerson(person.id))));
  // At most three project chips (2026-12-18, Stitch): the others stand behind "+N", named in its tooltip.
  for(const project of projects.slice(0,3))chips.append(projectChip(project));
- if(projects.length>3){const rest=projects.slice(3).map(p=>p.name).join(', '),more=el('span','entity-more','+'+(projects.length-3));more.title=rest;more.setAttribute('aria-label',AtlantaUX.count(projects.length-3,'more project')+': '+rest);chips.append(more);}
+ if(projects.length>3){const rest=projects.slice(3).map(projectTitle).join(', '),more=el('span','entity-more','+'+(projects.length-3));more.title=rest;more.setAttribute('aria-label',AtlantaUX.count(projects.length-3,'more project')+': '+rest);chips.append(more);}
  const change=member.active?btn('quiet','Leave the team…',()=>openTeamDialog('leave',person)):btn('quiet','Rejoin the team…',()=>openTeamDialog('join',person));
  top.append(chips,rowMenu('More actions for '+person.name,btn('quiet','Open profile',()=>perform(()=>openPerson(person.id))),change));
  const identity=personIdentity(person);if(identity)meta.append(el('span','',identity));
@@ -6198,7 +6203,7 @@ function meetingStatus(m){
 }
 // A project colour comes from a free colour picker. Chips keep only its hue, at the palette's saturation and lightness, so every project reads well in both themes (2026-11-21).
 function projectTone(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return null;const n=parseInt(m[1],16),[r,g,b]=[n>>16&255,n>>8&255,n&255].map(v=>v/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,l=(max+min)/2,s=d?d/(1-Math.abs(2*l-1)):0;let h=0;if(d){h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4;h=Math.round(h*60)%360;}return s<.15?{dark:'hsl('+h+' 8% 70%)',light:'hsl('+h+' 8% 38%)'}:{dark:'hsl('+h+' 70% 70%)',light:'hsl('+h+' 60% 34%)'};}
-function projectChip(project){const chip=el('span','project-chip');chip.append(projectDot(project),document.createTextNode(project.name));const tone=projectTone(project?.color);if(tone){chip.style.setProperty('--project-dark',tone.dark);chip.style.setProperty('--project-light',tone.light);}return chip;}
+function projectChip(project,{full=false}={}){const chip=el('span','project-chip');chip.append(projectDot(project),document.createTextNode(full?project.name+(project.short_code?' · '+project.short_code:''):projectShort(project)));chip.title=projectTitle(project);chip.setAttribute?.('aria-label','Project '+projectTitle(project));const tone=projectTone(project?.color);if(tone){chip.style.setProperty('--project-dark',tone.dark);chip.style.setProperty('--project-light',tone.light);}return chip;}
 function clockTime(value){const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';}
 function meetingReadiness(m){
  if(!m.readiness)return null;
@@ -6248,7 +6253,7 @@ async function showReaderProjects(provider,id,button,request){
  let row;try{row=await api('/api/conversations/external?provider='+provider+'&id='+encodeURIComponent(id));}catch{return;}
  if(readerProjects?.button!==button||(request&&!readers.current(request)))return;
  const projects=(row.project_ids||[]).map(key=>projectList().find(p=>p.id===key)).filter(Boolean);
- button.textContent=projects.length?'Projects: '+projects.map(p=>p.name).join(', ')+' · Change…':'Attach to project';
+ button.textContent=projects.length?'Projects: '+projects.map(projectShort).join(', ')+' · Change…':'Attach to project';
  button.nextElementSibling?.classList.contains('reader-projects')&&button.nextElementSibling.remove();
  if(projects.length){const chips=el('span','reader-projects');for(const project of projects){const chip=btn('quiet small-action','Open '+project.name,()=>perform(()=>openProjectConversations(project.id)));chip.prepend(projectDot(project));chips.append(chip);}button.after(chips);}
 }

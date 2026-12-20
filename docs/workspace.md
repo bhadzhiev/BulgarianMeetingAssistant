@@ -240,8 +240,8 @@ Explicit WorkItem project assignments are preserved. A series is retained only
 when its parent project stays the same, unless a new series is selected. A meeting
 always keeps its team series.
 
-From a saved transcript choose **Attach excerpt to project** and select speaker
-turns or a time range. Ranges include complete overlapping transcript segments,
+From a saved transcript choose **Add to project** (2026-12-20, was Attach excerpt to project), choose one or more
+projects that take work (with a search when the list is long), and select speaker turns or a time range. Ranges include complete overlapping transcript segments,
 up to 500 segments per excerpt. The app checks the transcript revision and saves
 a pinned quote with its timestamps, speaker labels and original meeting link.
 It does not copy audio. Editing or removing the transcript preserves the quote

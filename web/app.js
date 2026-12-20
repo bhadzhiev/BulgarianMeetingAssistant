@@ -951,7 +951,7 @@ function transcriptTurns(segments) {
 function transcriptElement(index) { return $('transcript').querySelector('[data-segment-index="'+index+'"]'); }
 function renderTranscript(d,busy) {
  const target=$('transcript');target.replaceChildren();if(transcriptEditing&&!dirtyTranscript)transcriptBaseline=structuredClone(d.transcript);
- $('edit-transcript').disabled=busy||!d.transcript.length;$('save-transcript').hidden=!transcriptEditing;$('save-transcript').disabled=!dirtyTranscript||busy;$('save-excerpt').hidden=true;
+ $('edit-transcript').disabled=busy||!d.transcript.length;$('save-transcript').hidden=!transcriptEditing;$('save-transcript').disabled=!dirtyTranscript||busy;$('save-excerpt').hidden=$('task-from-selection').hidden=$('link-from-selection').hidden=true;
  // The participant count shows once, in the Participants disclosure below (2026-11-23).
  $('transcript-heading').textContent='Transcript · '+AtlantaUX.count(d.transcript.length,'segment');
  if(!d.transcript.length){target.append(emptyNote(d.live?.segments?.length?'Your saved live draft is below. The final transcript appears after processing.':busy?'Your transcript will appear here when processing finishes.':'Your recording is saved. Choose Transcribe to turn it into text.'));return;}
@@ -3084,6 +3084,37 @@ function meetingMatchCard(p,ev){
  else actions.append(el('span','hint',p.state==='linked'?'Linked':p.state==='accepted'?'New task':p.state==='dismissed'?'Skipped':p.state));
  card.append(actions);return card;
 }
+// Link to existing task (2026-12-20): one searchable choice for every place that links evidence to existing work. It
+// returns the chosen item, or null; the caller links it, and linking never changes the item's facts.
+let pickItem=null;
+const PICK_KINDS={task:'task',decision:'decision',question:'question'};
+function pickCandidates(kind,words,project,closed,items,exclude=[]){
+ const open=i=>kind==='task'?AtlantaTasks.isOpen(i):kind==='question'?questionOpen(i):i.status==='accepted';
+ return items.filter(i=>i.kind===kind&&!i.dismissed&&i.acceptance_state!=='proposed'&&!exclude.includes(i.id)&&(closed||open(i)))
+  .filter(i=>!project||(project==='__none__'?!(i.effective_project_ids||[]).length:(i.effective_project_ids||[]).includes(project)))
+  .filter(i=>{if(!words)return true;const projects=(i.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)).filter(Boolean);
+   return [i.text,i.id,i.kind+'-'+i.id.slice(0,6),i.owner||'',...projects.flatMap(p=>[p.name,p.short_code||''])].some(value=>String(value).toLocaleLowerCase().includes(words));});
+}
+function renderPickItem(){
+ const {kind,exclude}=pickItem,rows=pickCandidates(kind,$('pick-item-search').value.trim().toLocaleLowerCase(),$('pick-item-project').value,$('pick-item-closed').checked,itemsData?.items||[],exclude);
+ $('pick-item-list').replaceChildren(...rows.map(item=>{const row=el('label','add-existing-row'),radio=el('input'),projects=(item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)).filter(Boolean);
+  radio.type='radio';radio.name='pick-item';radio.checked=pickItem.chosen===item.id;radio.onchange=()=>{pickItem.chosen=item.id;$('pick-item-ok').disabled=false;};
+  const text=el('span','add-existing-text');text.append(el('strong','',item.text),el('span','hint',['#'+(item.kind==='task'?'TASK':item.kind==='question'?'Q':'D')+'-'+item.id.slice(0,6),projects.map(projectShort).join(', ')||'No project',item.owner,item.kind==='task'?AtlantaTasks.STATES[AtlantaTasks.workflow(item)]:item.status].filter(Boolean).join(' · ')));
+  row.append(radio,text);return row;}));
+ if(!rows.length)$('pick-item-list').append(emptyNote($('pick-item-search').value.trim()?'Nothing matches the search.':'Nothing to link here.'));
+ $('pick-item-ok').disabled=!rows.some(i=>i.id===pickItem.chosen);
+}
+async function chooseWorkItem({kind='task',title='Link to existing task',ok='Link',exclude=[],project=''}={}){
+ if(!itemsData?.items)itemsData=await api('/api/items?light=1');
+ return new Promise(resolve=>{
+  pickItem={kind,exclude,chosen:null};$('pick-item-title').textContent=title;$('pick-item-ok').textContent=ok;$('pick-item-search').value='';$('pick-item-closed').checked=false;
+  fillProjects($('pick-item-project'),project,'All projects',[option('No project','__none__')]);
+  $('pick-item-search').oninput=$('pick-item-project').onchange=$('pick-item-closed').onchange=renderPickItem;renderPickItem();
+  const dialog=$('pick-item-dialog');dialog.returnValue='';
+  $('pick-item-ok').onclick=()=>dialog.close('ok');$('pick-item-cancel').onclick=$('pick-item-close').onclick=()=>dialog.close('');
+  dialog.onclose=()=>resolve(dialog.returnValue==='ok'?(itemsData.items||[]).find(i=>i.id===pickItem.chosen)||null:null);dialog.showModal();$('pick-item-search').focus();
+ });
+}
 // Add existing work to a project (2026-12-20): one item, several projects, never a copy. The list holds the open tasks,
 // accepted decisions or open questions that are not in the project; search finds a title, an ID, an owner or a project
 // (name or short code). Keep their other projects is the default; without it the work moves here, after a question.
@@ -3151,8 +3182,7 @@ function renderProposals(graph,sources,evidence,today){
   if(p.state==='pending'){
    button('Edit & accept',()=>{const title=card.querySelector('.proposal-text');inlineEdit(title,p.text,async value=>{await review('accept',{text:value});},p.kind+' text');});
    button('Accept',()=>review('accept'),'accept');actions.lastChild.className='primary small-action';
-   const select=el('select');select.setAttribute('aria-label','Link proposal to existing item');select.append(option('Link to existing…',''),...itemsData.items.filter(i=>i.kind===p.kind).map(i=>option(i.text,i.id)));actions.append(select);
-   button('Link',async()=>{const target=itemsData.items.find(i=>i.id===select.value);if(!target){toast('Choose an existing item');return;}await review('link',{target_id:target.id,target_revision:target.revision});});
+   button('Link to existing '+p.kind+'…',async()=>{const target=await chooseWorkItem({kind:p.kind,title:'Link to existing '+p.kind});if(target)await review('link',{target_id:target.id,target_revision:target.revision});});
    button(p.snoozed_until?'Unsnooze':'Snooze',async()=>{if(p.snoozed_until)return review('snooze',{snoozed_until:null});const day=new Date();day.setDate(day.getDate()+1);const value=await askDate('Snooze proposal until dd.mm.yyyy',AtlantaUX.iso(day));if(value!==null)await review('snooze',{snoozed_until:value});},'snooze');
    button('Skip proposal',()=>review('dismiss'),'dismiss');
   }else if(p.state==='stale'){if(source)button('Open source',()=>openSource(source));button('Skip proposal',()=>review('dismiss'),'dismiss');}
@@ -6173,9 +6203,14 @@ async function loadMoreConversations(){
   const rows=mergeConversationRows(page.rows,batch.rows);conversationPage={...page,rows,total:rows.length===page.rows.length?rows.length:batch.total};conversationOffset=rows.length;rememberConversationFilters();renderConversations();}
  finally{conversationLoadingMore=false;}
 }
+// Add to project (2026-12-20): one checklist of the projects that take work, with a search by name or short code when the
+// list is long. The current projects of existing work stay, marked with their stage.
+let excerptChoices=null;
 function conversationProjectChoices(ids=[]){
- const box=el('div','conversation-project-choices'),choices=[];
- for(const p of projectList().filter(p=>projectTakes(p,'work')||ids.includes(p.id))){const label=el('label','project-choice'),check=el('input');check.type='checkbox';check.checked=ids.includes(p.id);label.append(check,document.createTextNode(projectTakes(p,'work')?p.name:projectLabel(p)));box.append(label);choices.push([p.id,check]);}
+ const box=el('div','conversation-project-choices'),choices=[],rows=projectList().filter(p=>projectTakes(p,'work')||ids.includes(p.id));
+ if(rows.length>6){const search=el('input');search.type='search';search.placeholder='Search by name or code';search.setAttribute('aria-label','Search projects');
+  search.oninput=()=>{const words=search.value.trim().toLocaleLowerCase();for(const [, ,label,p] of choices)label.hidden=!!words&&!p.name.toLocaleLowerCase().includes(words)&&!(p.short_code||'').toLocaleLowerCase().includes(words);};box.append(search);}
+ for(const p of rows){const label=el('label','project-choice'),check=el('input');check.type='checkbox';check.checked=ids.includes(p.id);label.append(check,document.createTextNode(projectTakes(p,'work')?projectOptionText(p):projectLabel(p)));box.append(label);choices.push([p.id,check,label,p]);}
  return {box,value:()=>choices.filter(([,check])=>check.checked).map(([id])=>id)};
 }
 function attachmentCard(row){return conversationCard(row,{onChange:loadWorkspace});}
@@ -6392,13 +6427,13 @@ function openExcerpt(){
  if(!detail?.transcript?.length){error('Finish transcription before selecting an excerpt.');return;}
  const turns=transcriptTurns(detail.transcript),first=$('excerpt-first'),last=$('excerpt-last');first.replaceChildren();last.replaceChildren();
  for(const turn of turns){const start=turn.segments[0],end=turn.segments.at(-1),label=time(start.segment.start)+' · '+(turn.speaker||'Speaker')+' · '+turn.segments.map(s=>s.segment.text).join(' ').slice(0,90);first.append(option(label,String(start.index)));last.append(option(label,String(end.index)));}
- last.value=String(turns[0].segments.at(-1).index);if(excerptSelection){for(const [control,index] of [[first,excerptSelection.first],[last,excerptSelection.last]]){if(![...control.options].some(o=>o.value===String(index)))control.append(option(time(detail.transcript[index].start)+' · Selected segment',String(index)));control.value=String(index);}}$('excerpt-from').value=time(detail.transcript[0].start);$('excerpt-to').value=time(Math.ceil(detail.transcript.at(-1).end));fillProjects($('excerpt-project'),detail.project_id||'','Choose a project');$('excerpt-error').hidden=true;$('excerpt-dialog').showModal();
+ last.value=String(turns[0].segments.at(-1).index);if(excerptSelection){for(const [control,index] of [[first,excerptSelection.first],[last,excerptSelection.last]]){if(![...control.options].some(o=>o.value===String(index)))control.append(option(time(detail.transcript[index].start)+' · Selected segment',String(index)));control.value=String(index);}}$('excerpt-from').value=time(detail.transcript[0].start);$('excerpt-to').value=time(Math.ceil(detail.transcript.at(-1).end));excerptChoices=conversationProjectChoices(projectTakes(projectList().find(p=>p.id===detail.project_id),'work')?[detail.project_id]:[]);$('excerpt-projects').replaceChildren(excerptChoices.box);$('excerpt-error').hidden=true;$('excerpt-dialog').showModal();
 }
 $('save-excerpt').onclick=openExcerpt;
 $('excerpt-first').onchange=()=>{if(Number($('excerpt-last').value)<Number($('excerpt-first').value)){const first=Number($('excerpt-first').value),turn=transcriptTurns(detail.transcript).find(t=>t.segments[0].index===first);$('excerpt-last').value=String(turn.segments.at(-1).index);}};
 $('excerpt-mode').onchange=()=>{$('excerpt-times').hidden=$('excerpt-mode').value!=='range';$('excerpt-turns').hidden=$('excerpt-mode').value==='range';};
 $('excerpt-cancel').onclick=()=>$('excerpt-dialog').close();
-$('excerpt-form').onsubmit=async event=>{event.preventDefault();$('excerpt-error').hidden=true;const button=event.submitter||$('excerpt-form').querySelector('[type=submit]');button.disabled=true;try{const body={provider:'excerpt',meeting_id:detail.id,transcript_revision:detail.transcript_revision,first:Number($('excerpt-first').value),last:Number($('excerpt-last').value),project_ids:[$('excerpt-project').value]};if($('excerpt-mode').value==='range'){const seconds=value=>{if(!/^\d{2,}:\d{2}:\d{2}$/.test(value)||value.split(':').slice(1).some(n=>Number(n)>59))throw new Error('Use HH:MM:SS for the time range');return value.split(':').reduce((n,v)=>n*60+Number(v),0);};body.range=[seconds($('excerpt-from').value),seconds($('excerpt-to').value)];}const saved=await api('/api/conversations/attach',body);$('excerpt-dialog').close();await openAttachment(saved.id);}catch(exc){$('excerpt-error').textContent=exc.message;$('excerpt-error').hidden=false;}finally{button.disabled=false;}};
+$('excerpt-form').onsubmit=async event=>{event.preventDefault();$('excerpt-error').hidden=true;const button=event.submitter||$('excerpt-form').querySelector('[type=submit]');button.disabled=true;try{const body={provider:'excerpt',meeting_id:detail.id,transcript_revision:detail.transcript_revision,first:Number($('excerpt-first').value),last:Number($('excerpt-last').value),project_ids:excerptChoices.value()};if(!body.project_ids.length)throw new Error('Choose at least one project');if($('excerpt-mode').value==='range'){const seconds=value=>{if(!/^\d{2,}:\d{2}:\d{2}$/.test(value)||value.split(':').slice(1).some(n=>Number(n)>59))throw new Error('Use HH:MM:SS for the time range');return value.split(':').reduce((n,v)=>n*60+Number(v),0);};body.range=[seconds($('excerpt-from').value),seconds($('excerpt-to').value)];}const saved=await api('/api/conversations/attach',body);$('excerpt-dialog').close();await openAttachment(saved.id);}catch(exc){$('excerpt-error').textContent=exc.message;$('excerpt-error').hidden=false;}finally{button.disabled=false;}};
 
 $('prepare-type').onchange=()=>{prepareScope.type=$('prepare-type').value;perform(loadPrepare);};
 function githubVerificationLabel(link){
@@ -6512,7 +6547,14 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
   link.append(option(source.link_only?'Choose an existing task…':'Create a new task',source.link_only?'__choose__':''),...itemsData.items.filter(i=>i.kind==='task'&&i.acceptance_state!=='proposed'&&(!agentMailSource||!i.dismissed)&&i.id!==source.proposal_item_id).map(i=>option(i.text,i.id)));
   link.value=source.capture_target&&itemsData.items.some(i=>i.id===source.capture_target&&i.acceptance_state!=='proposed')?source.capture_target:source.link_only?'__choose__':'';
   link.onchange=()=>{editorDirty.set('task-draft',true);controls();};
-  parts.push(label('Create or link',link),el('p','hint',agentMailSource?'Save the reply as a progress update with its source.':'Link adds this evidence to an existing task; its wording, owner and state stay unchanged.'));
+  // Create or link (2026-12-20): two choices, and the searchable Link to existing task dialog instead of one long list.
+  // The hidden list keeps the value that the rest of the dialog reads.
+  link.hidden=true;const linkChoice=el('div','segmented task-link-choice'),chosenLine=el('p','hint task-link-chosen'),chooseTask=btn('secondary small-action','Choose task…',()=>perform(async()=>{
+   const target=await chooseWorkItem({kind:'task',exclude:source.proposal_item_id?[source.proposal_item_id]:[]});if(!target)return;if(![...link.options].some(o=>o.value===target.id))link.append(option(target.text,target.id));link.value=target.id;link.onchange();drawLink();}));
+  const drawLink=()=>{const linking=link.value!=='';if(typeof segmentedChoice==='function')segmentedChoice(linkChoice,[...(source.link_only?[]:[['create','Create a new task']]),['link','Link to existing task']],linking?'link':'create',value=>{link.value=value==='create'?'':link.value||'__choose__';link.onchange();drawLink();});
+   const target=(itemsData.items||[]).find(i=>i.id===link.value);chosenLine.textContent=target?'Links to: '+target.text:'Choose the task to link.';chosenLine.hidden=chooseTask.hidden=!linking;};drawLink();
+  const linkField=el('div','project-field task-link-field');linkField.append(el('span','project-field-label','Create or link'),linkChoice,chosenLine,chooseTask,link);
+  parts.push(linkField,el('p','hint',agentMailSource?'Save the reply as a progress update with its source.':'Link adds this evidence to an existing task; its wording, owner and state stay unchanged.'));
   if(agentMailSource){
    updateText=el('textarea');updateText.maxLength=5000;updateText.rows=3;
    updateText.placeholder='Summarize the reply or keep its wording';
@@ -7190,7 +7232,8 @@ const dialogPolicies={
  'task-hierarchy-dialog':{close:'task-hierarchy-close',cancel:'task-hierarchy-cancel'},
  'ask-dialog':{transient:true},// A typed project name is an edit: Cancel and Escape ask before they discard it.
  'project-dialog':{cancel:'project-cancel',dismiss:()=>$('project-dialog').close()},
- 'add-existing-dialog':{close:'add-existing-close',cancel:'add-existing-cancel'}
+ 'add-existing-dialog':{close:'add-existing-close',cancel:'add-existing-cancel'},
+ 'pick-item-dialog':{close:'pick-item-close',cancel:'pick-item-cancel',transient:true}
 };
 // The values before the first edit. pointerdown and keydown come before the change they cause.
 const dialogBaselines=new WeakMap();
@@ -7304,8 +7347,10 @@ function selectedTranscriptRange(){
  const indices=[...root.querySelectorAll('[data-segment-index]')].filter(node=>range.intersectsNode(node)).map(node=>Number(node.dataset.segmentIndex));
  return indices.length?{first:Math.min(...indices),last:Math.max(...indices)}:null;
 }
-document.addEventListener('selectionchange',()=>{clearTimeout(excerptSelectionTimer);excerptSelectionTimer=setTimeout(()=>{if($('excerpt-dialog').open)return;excerptSelection=selectedTranscriptRange();$('save-excerpt').hidden=!excerptSelection;$('task-from-selection').hidden=!excerptSelection;$('save-excerpt').textContent='Attach selection to project';},100);});
+document.addEventListener('selectionchange',()=>{clearTimeout(excerptSelectionTimer);excerptSelectionTimer=setTimeout(()=>{if($('excerpt-dialog').open)return;excerptSelection=selectedTranscriptRange();$('save-excerpt').hidden=$('task-from-selection').hidden=$('link-from-selection').hidden=!excerptSelection;},100);});
+// The three actions on a selection (2026-12-20): Create task, Link to existing task and Add to project, the same words everywhere.
 $('task-from-selection').onclick=()=>perform(async()=>{const range=excerptSelection;if(!range)return;await suggestTask($('task-from-selection'),{provider:'meeting',id:detail.id,revision:detail.transcript_revision,...range});});
+$('link-from-selection').onclick=()=>perform(async()=>{const range=excerptSelection;if(!range)return;await suggestTask($('link-from-selection'),{provider:'meeting',id:detail.id,revision:detail.transcript_revision,...range,link_only:true});});
 for(const button of document.querySelectorAll('.sidebar>button,.primary-navigation a,.sidebar footer button')){
  button.setAttribute('aria-label',button.id==='open-tasks'?'My Work':button.textContent.replace(/↗/g,'').trim());button.title=button.getAttribute('aria-label');
  for(const node of [...button.childNodes])if(node.nodeType===3&&node.textContent.trim()){const label=el('span','nav-label',node.textContent);node.replaceWith(label);}

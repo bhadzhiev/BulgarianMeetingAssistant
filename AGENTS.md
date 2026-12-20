@@ -115,6 +115,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   Answers carry `claims` (AI PR 7, `search.checked_claims`): confirmed / reported / interpretation, checked by code.
   Saved chats (AI PR 8, `app/ask_history.py`, `ask-chats.json`) are read only by the panel history: never by search,
   exports or another chat; each source keeps an evidence digest, so a reopened answer shows when its evidence changed.
+  The retrieval baseline (AI PR 9, `app/retrieval_benchmark.py`, `scripts/evaluate_retrieval.py`) is code only: no AI,
+  no download, no write; cases stay outside the repository. Embeddings only after this baseline, with approval and a measured gain.
 - Answer evidence (2026-12-20, Ask Atlanta PR 1, `app/retrieval.py`): transcript hits become windows with their turns,
   windows merge, notes and windows share one budget, and `coverage` reports what matched and what was used; say when
   coverage is incomplete. AI PR 2: `retrieval.expand` adds registered other names (projects, vocabulary aliases);

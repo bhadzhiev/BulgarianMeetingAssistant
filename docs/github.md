@@ -109,7 +109,7 @@ the previous repository list to reject stale edits and freeze the editor while s
 After Connect, the GitHub tab lists every open issue and pull request that the token can read, from all
 repositories (`GET /issues`, at most 300 per filter, newest change first). You do not choose a repository
 first. The first visit syncs the list. Choose **All open**, **Assigned to me**, **Created by me** or
-**Mentioning me**; each filter keeps its own result set. Narrow the list by kind, repository or text.
+**Mentioning me**; each filter keeps its own result set. Narrow the list by kind, repository, text or **Filters**.
 **Sync** reads the list again. Open pull requests also read their PR record, so their revision matches
 a single-item refresh.
 
@@ -126,6 +126,12 @@ starts with the facts: created by, assigned to, created, last activity, close da
 comments; a pull request adds its state, requested review, branch, **Mergeable on GitHub** (yes, no or unknown yet;
 it says what GitHub reports, not that every merge rule is met), its changes and who merged it. A person of People
 with the same GitHub id shows by name; otherwise the GitHub login shows.
+
+**Filters** (2026-12-20) narrow the list on this Mac, with no request to GitHub: author, assignee (or Unassigned),
+label, created (last 7 days, last 30 days, more than 30 days ago), no activity for 7, 14 or 30 days, and **Hide bots**.
+The button shows how many filters are on; **Reset filters** clears them. The search also finds people by GitHub login
+or People name, labels, the milestone and the repository. An item cached before the metadata does not match a person
+or label filter until its next sync.
 
 The source revision of an item covers only what a task quotes: its identity, title, body and state. A new comment,
 a label, an assignee or a newer update time is metadata and does not change the revision, so task evidence and

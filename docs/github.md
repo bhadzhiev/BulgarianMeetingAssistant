@@ -113,6 +113,18 @@ first. The first visit syncs the list. Choose **All open**, **Assigned to me**, 
 **Sync** reads the list again. Open pull requests also read their PR record, so their revision matches
 a single-item refresh.
 
+Each item keeps the metadata that these answers already contain (2026-12-20), with no extra request or permission:
+the author and the assignees with their GitHub logins (a bot is marked), the creation, update and close dates,
+labels, the milestone, the comment count and the close reason. A pull request also keeps its draft state, requested
+reviewers and review teams, the source and target branch, the mergeability that GitHub reports (`unknown` while
+GitHub has not computed it yet), who merged it and when, and its commit, file and line counts. An item cached
+before keeps working and gets this metadata at its next sync.
+
+The source revision of an item covers only what a task quotes: its identity, title, body and state. A new comment,
+a label, an assignee or a newer update time is metadata and does not change the revision, so task evidence and
+pending proposals stay current. A source linked before 2026-12-20 keeps its evidence while its text is the same.
+A change of the title, the body or the state still makes a new revision and marks pending proposals stale.
+
 The per-repository search sync (`/api/github/sync`) remains for compatibility. Each action handles at
 most 20 search matches and at most 200 per repository/filter refresh. Search indexing can lag or report
 incomplete results. This is not a full mirror or a webhook subscription; absence from the capped

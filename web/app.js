@@ -2810,8 +2810,13 @@ function renderGitHubKinds(){segmentedChoice($('github-kinds'),[['all','All'],['
 // how old it is. A person of People with the same GitHub id shows by name; the GitHub login always stays.
 function ghPerson(person){if(!person)return '';const known=(state?.people||[]).find(p=>p.github?.id!=null&&String(p.github.id)===String(person.id));return (known?known.name:'@'+(person.login||person.id))+(person.bot&&!String(person.login||'').endsWith('[bot]')?' (bot)':'');}
 function ghAge(stamp){const t=Date.parse(stamp||'');if(!t)return '';const days=Math.floor((Date.now()-t)/86400000);return days<1?'today':days+'d';}
+// Reviews (2026-12-20, GitHub PR 4): the latest decision of each reviewer. An approval counts as current only for the head
+// commit; an approval of an earlier commit shows apart. The list has a short form, the detail the full one.
+function ghReviews(meta,head){const rows=Array.isArray(meta?.reviews)?meta.reviews:meta?.reviews?.reviewers||[],groups={approved:[],earlier:[],changes:[],dismissed:[],commented:[]};
+ for(const row of rows){if(row.state==='APPROVED')(head&&row.commit&&row.commit!==head?groups.earlier:groups.approved).push(row.person);else if(row.state==='CHANGES_REQUESTED')groups.changes.push(row.person);else if(row.state==='DISMISSED')groups.dismissed.push(row.person);else groups.commented.push(row.person);}
+ return groups;}
 function ghRowMeta(r){const m=r.meta;if(!m)return '';const parts=[m.author&&'by '+ghPerson(m.author)];
- if(r.kind==='pull_request'){parts.push(m.draft?'Draft':(m.requested_reviewers||[]).length?'Review: '+m.requested_reviewers.map(ghPerson).join(', '):'');if(m.mergeable==='no')parts.push('Conflicts');}
+ if(r.kind==='pull_request'){const reviews=ghReviews(m,m.head_sha);parts.push(m.draft?'Draft':reviews.changes.length?'Changes requested':reviews.approved.length&&!(m.requested_reviewers||[]).length?'Approved':(m.requested_reviewers||[]).length?'Review: '+m.requested_reviewers.map(ghPerson).join(', '):reviews.approved.length?'Approved':'');if(m.mergeable==='no')parts.push('Conflicts');}
  else parts.push((m.assignees||[]).length?'→ '+m.assignees.map(ghPerson).join(', '):'Unassigned');
  parts.push(m.created&&ghAge(m.created)+' old',...(m.labels||[]).slice(0,2).map(l=>typeof l==='string'?l:l.name));return parts.filter(Boolean).join(' · ');}
 // Filters on the open items (2026-12-20, GitHub PR 3): author, assignee, label, created, no activity and bots, from the
@@ -2837,6 +2842,7 @@ function fillGitHubFilters(){
  fill('github-author-filter','Anyone',[],byName(people));fill('github-assignee-filter','Anyone',[option('Unassigned','__none__')],byName(assignees));
  fill('github-label-filter','Any label',[],[...labels].sort((a,b)=>a.localeCompare(b)).map(l=>option(l,l)));
 }
+const ghReviewAsked={};
 function renderGitHubList(){
  const query=$('github-search').value.trim().toLocaleLowerCase(),repo=$('github-repo-filter').value,list=$('github-items');const focused=list.contains(document.activeElement);
  const filters=ghFilterValues(),active=GH_FILTERS.filter(key=>filters[key]).length+(filters.bots?1:0);$('github-filter-count').textContent=active?'('+active+')':'';
@@ -2860,6 +2866,11 @@ function ghFacts(r){
  if(r.kind==='pull_request'){
   add('State',m.draft?'Draft':'Ready for review');
   const reviewers=[...(m.requested_reviewers||[]).map(ghPerson),...(m.requested_teams||[]).map(t=>'team '+(t.name||t.slug))];add('Requested review',reviewers.length?reviewers.join(', '):'Nobody');
+  const reviews=ghReviews(m,r.head_sha),names=list=>list.map(ghPerson).join(', ');
+  if(m.reviews){if(reviews.approved.length)add('Approved',names(reviews.approved));if(reviews.earlier.length)add('Approved an earlier commit',names(reviews.earlier));
+   if(reviews.changes.length)add('Changes requested',names(reviews.changes));if(m.reviews.last_review)add('Last review',when(m.reviews.last_review));
+   add('Reviews read',relTime(m.reviews.fetched_at*1000)+(relTime(m.reviews.fetched_at*1000)==='now'?'':' ago'));}
+  else add('Reviews','Read when you open this pull request');
   if(m.head_ref)add('Branch',m.head_ref+' → '+(m.base_ref||'?'));
   // GitHub computes mergeability later; this says what GitHub reports, not that every merge rule is met.
   add('Mergeable on GitHub',{yes:'Yes',no:'No · conflicts',unknown:'Unknown yet'}[m.mergeable]||'Unknown yet');
@@ -2870,6 +2881,9 @@ function ghFacts(r){
 }
 async function openGitHubItem(key){
  const request=readers.start('github-item'),r=await api('/api/github/item?id='+key);if(!readers.current(request)||view!=='tasks'||workTab!=='github')return;ghItem=key;syncRoute(true);renderGitHubList();
+ // An open pull request reads its reviews again when they are missing or older than ten minutes, also with the same head:
+ // a decision can change without a new commit. Once per ten minutes, never during a recording or processing.
+ if(r.kind==='pull_request'&&r.available&&(!r.meta?.reviews||Date.now()/1000-r.meta.reviews.fetched_at>600)&&Date.now()-(ghReviewAsked[key]||0)>600000&&!chatMacBusy()){ghReviewAsked[key]=Date.now();api('/api/github/refresh',{id:key}).then(()=>{ghWasRunning=true;return loadGitHub();}).catch(()=>{});}
  const head=el('div','reader-head'),title=el('h3','',r.title),meta=el('div','entity-meta');
  // The GitHub state and the age of the local copy are two facts: a badge and a separate note.
  meta.append(el('span','',r.repository+' #'+r.number+' · '+(r.kind==='issue'?'Issue':'Pull request')),statusBadge({tone:r.state==='open'?'muted':'ok',label:r.state?r.state[0].toUpperCase()+r.state.slice(1):'State unknown'}),r.available?el('span','','Local copy from '+dateTime(r.fetched_at*1000)):statusBadge({tone:'warn',label:'Source unavailable'}));head.append(title,meta);

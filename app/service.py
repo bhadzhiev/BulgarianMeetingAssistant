@@ -2390,6 +2390,10 @@ class MeetingService:
 
     def create_project(self, name, color=None, goal=None):
         with self.lock, self.projects.lock:
+            # A new project never reuses a finished one with this name in silence (2026-12-20): open or reopen it instead.
+            same = self.projects._same_name('projects', ' '.join(name.split())) if isinstance(name, str) and name.strip() else None
+            if same and not accepts_work(same):
+                raise ValueError(f'A project named {same["name"]} already exists and takes no new work. Open it and reopen it, or choose another name.')
             key = self.projects.ensure_project({'name': name, **({'color': color} if color else {}), **({'goal': goal} if goal else {})})
             self.projects.save()
             return dict(id=key, projects=self.projects.data)

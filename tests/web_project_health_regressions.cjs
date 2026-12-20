@@ -13,7 +13,7 @@ const risks=slice('function riskBlock(','// Project owner and dates');
 assert.match(risks,/sort\(\(a,b\)=>Number\(b\.open\)-Number\(a\.open\)\|\|order\[a\.impact\]-order\[b\.impact\]/);
 assert.match(risks,/row\.open\?'Close':'Reopen'/);
 assert.match(risks,/await ask\('Delete the risk "'\+row\.text\+'"\?',\{ok:'Delete',danger:true\}\)/);
-assert.match(risks,/emptyNote\('No risks recorded\. Add what may go wrong, its impact and how you plan to handle it\.'\)/);
+assert.match(risks,/'No risks recorded\.':'No risks recorded\. Add what may go wrong, its impact and how you plan to handle it\.'\)\)/);
 assert.match(slice('function riskForm(','function riskBlock('),/changeRisk\(\{project_id:project\.id,action:row\?'edit':'add',id:row\?\.id,text:text\.value,impact:impact\.value,mitigation:mitigation\.value\}\)/);
 assert.match(app,/async function changeRisk\(body\)\{state\.projects=\(await api\('\/api\/projects\/risk',body\)\)\.projects;/);
 assert.match(css,/\.risk-row\.closed strong\{/);

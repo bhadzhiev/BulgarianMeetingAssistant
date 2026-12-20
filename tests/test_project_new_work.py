@@ -105,6 +105,17 @@ class ServiceTests(Library):
             self.s.set_scope(late['id'], dict(id=self.garden))
 
 
+class ReopenTests(Library):
+    def test_a_new_project_never_reuses_a_finished_one_and_reopen_restores_new_work(self):
+        self.assertEqual(self.s.create_project('garden')['id'], self.garden)
+        self.stage('completed')
+        with self.assertRaisesRegex(ValueError, 'A project named Garden already exists and takes no new work'):
+            self.s.create_project(' Garden ')
+        self.stage('active')
+        self.task(project_id=self.garden)
+        self.assertEqual(self.s.create_project('Garden')['id'], self.garden)
+
+
 class InheritanceTests(Library):
     """A new task never takes a finished project from its meeting (2026-12-20); older tasks keep what they inherit."""
 

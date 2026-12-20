@@ -406,7 +406,7 @@
 <dialog id="scope-dialog" aria-labelledby="scope-title"><form id="scope-form">
 <div class="card-heading"><div><p class="eyebrow">Group meetings</p><h2 id="scope-title">Project and series</h2></div><button id="scope-close" class="quiet" type="button" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div id="scope-error" class="error" role="alert" hidden></div>
-<label for="scope-project">Project</label><select id="scope-project"></select><input id="scope-project-name" maxlength="80" placeholder="New project, for example DevOps or Client X" aria-label="New project name" hidden>
+<label for="scope-project">Project</label><select id="scope-project"></select><input id="scope-project-name" maxlength="80" placeholder="New project, for example DevOps or Client X" aria-label="New project name" hidden><p id="scope-project-history" class="hint" hidden>A Completed or Cancelled project shows here only for a meeting on or before its last day.</p>
 <label for="scope-series">Series of recurring meetings (optional)</label><select id="scope-series"></select><input id="scope-series-name" maxlength="80" placeholder="New series, for example Weekly sync" aria-label="New series name" hidden>
 <p class="hint">A series groups meetings that repeat. A team series needs no project, for people who work in several projects. Prepare me uses it to get you ready for the next one.</p>
 <div class="review-footer"><button id="scope-cancel" class="secondary dismiss-action" type="button">Cancel</button><button class="primary" type="submit">Save</button></div>

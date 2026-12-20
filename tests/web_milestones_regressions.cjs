@@ -14,7 +14,7 @@ assert.match(app,/const MILESTONE_STATES=\{reached:\['ok','Reached'\],late:\['da
 assert.match(block,/row\.reached\?'Reopen':'Mark reached'/);
 // Delete asks first and says that the tasks stay.
 assert.match(block,/await ask\('Delete the milestone '\+row\.name\+'\? '\+AtlantaUX\.count\(row\.total,'linked task'\)\+' stay in the project without it\.',\{ok:'Delete',danger:true\}\)/);
-assert.match(block,/emptyNote\('No milestones yet\. Add one, then link tasks to it in the task editor\.'\)/);
+assert.match(block,/'No milestones\.':'No milestones yet\. Add one, then link tasks to it in the task editor\.'\)\)/);
 assert.match(app,/async function changeMilestone\(body\)\{state\.projects=\(await api\('\/api\/projects\/milestone',body\)\)\.projects;/);
 console.log('Milestones overview PASS: order, state and reasons, reach/reopen, delete keeps the tasks.');
 // The task editor: one milestone of the task's project; the list follows the project chosen in the editor.

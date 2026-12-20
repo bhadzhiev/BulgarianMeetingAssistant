@@ -10,7 +10,7 @@ vm.runInNewContext(slice('function closingSummary(','function projectStage(')+';
 const items=[{kind:'task',status:'done',workflow_state:'done'},{kind:'task',status:'open',workflow_state:'review'},{kind:'task',status:'open',workflow_state:'todo'},
  {kind:'task',status:'open',acceptance_state:'proposed'},{kind:'task',status:'open',dismissed:true},{kind:'question',status:'open'},{kind:'question',status:'answered'}];
 const project={milestones:[{state:'reached'},{state:'late'}],risks:[{open:true},{open:false}]};
-assert.deepEqual(JSON.parse(JSON.stringify(ctx.run(project,items))),{done:['✓ 1 completed task','✓ 1 reached milestone'],
+assert.deepEqual(JSON.parse(JSON.stringify(ctx.run(project,items))),{done:['✓ 1 completed task','✓ 1 answered question','✓ 1 reached milestone'],
  left:['⚠ 2 open tasks','⚠ 1 result awaiting acceptance','⚠ 1 open question','⚠ 1 open risk','⚠ 1 milestone not reached']});
 assert.deepEqual(JSON.parse(JSON.stringify(ctx.run({},[]))),{done:[],left:[]});
 console.log('Project lifecycle summary PASS: done and remaining work, proposed and hidden tasks left out.');
@@ -18,7 +18,7 @@ console.log('Project lifecycle summary PASS: done and remaining work, proposed a
 const stage=slice('function projectStage(','function fieldLabel(');
 assert.match(stage,/if\(\['completed','cancelled'\]\.includes\(value\)\)/);
 assert.match(stage,/'\\n\\nOpen work stays open\. Close or move it yourself\.':'\\n\\nNo open work remains\.'/);
-assert.match(stage,/if\(!\(await ask\(text,\{ok:verb\+' project',cancel:'Not now'\}\)\)\)\{stage\.value=project\.lifecycle\|\|'active';return;\}/);
+assert.match(stage,/if\(!\(await ask\(text,\{ok:left\.length\?verb\+' anyway':verb\+' project',cancel:'Not now'\}\)\)\)\{stage\.value=project\.lifecycle\|\|'active';return;\}/);
 assert.match(stage,/api\('\/api\/projects\/change',\{kind:'projects',id:project\.id,action:'lifecycle',value\}\)/);
 assert.match(app,/if\(current&&stageBadge\(current\)\)title\.append\(' ',stageBadge\(current\)\);/);
 assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);

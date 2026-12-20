@@ -258,6 +258,7 @@ def create(service, body):
     if not isinstance(operation,str) or not re.fullmatch('[a-f0-9]{32}',operation):raise ValueError('A task operation ID is required')
     projects=body.get('project_ids')
     if projects is not None and (not isinstance(projects,list) or len(projects)>50 or any(not isinstance(p,str) or not service.projects.get('projects',p) for p in projects)):raise ValueError('Choose existing projects')
+    if projects:service.projects.require_work(projects,what='a new task')
     if body.get('milestone_id') is not None:fields['milestone_id']=service._milestone_of(body['milestone_id'],projects)
     if body.get('depends_on'):fields['depends_on']=service._dependencies(dict(id=''),body['depends_on'])
     provider=body.get('provider')

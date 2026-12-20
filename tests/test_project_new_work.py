@@ -27,7 +27,7 @@ class PolicyTests(unittest.TestCase):
         self.assertFalse(projects.accepts_correction(dict(done, archived=True), '2026-01-01'))
 
 
-class ServiceTests(unittest.TestCase):
+class Library(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup); root = Path(tmp.name)
         self.s = MeetingService(root / 'library', PROJECT, google=FakeGoogle(), backup_dir=root / 'backups'); self.addCleanup(self.s.close)
@@ -41,6 +41,8 @@ class ServiceTests(unittest.TestCase):
         self.n += 1
         return self.s.create_task(dict(text=f'Task {self.n}', request_id=f'{self.n:032x}', **fields))
 
+
+class ServiceTests(Library):
     def test_a_new_task_needs_a_planning_or_active_project(self):
         self.stage('planning'); self.task(project_id=self.garden)
         for value in ('on_hold', 'completed', 'cancelled'):
@@ -101,6 +103,43 @@ class ServiceTests(unittest.TestCase):
         self.s.projects.get('projects', self.garden).pop('lifecycle_at'); self.s.projects.save()
         with self.assertRaisesRegex(ValueError, 'Garden is Completed'):
             self.s.set_scope(late['id'], dict(id=self.garden))
+
+
+class InheritanceTests(Library):
+    """A new task never takes a finished project from its meeting (2026-12-20); older tasks keep what they inherit."""
+
+    def meeting(self, project):
+        key = self.s.library.create('Pump check', 'in_person', {})['id']
+        self.s.library.update(key, status='ready', project_id=project)
+        return key
+
+    def test_a_task_of_a_meeting_in_a_finished_project_has_no_project(self):
+        held, active = self.meeting(self.garden), self.meeting(self.pond)
+        older = self.task(meeting_id=held)
+        self.stage('on_hold')
+        made = self.task(meeting_id=held); new = self.s.items.items[made['id']]
+        self.assertEqual((new['project_ids'], new['links'][0]['meeting_id']), ([], held))
+        self.assertEqual(new['history'][-1]['changes'], {'project_ids': [None, []]})
+        self.assertEqual(self.s.effective_project_ids(self.s.items.items[older['id']]), [self.garden])
+        made = self.task(meeting_id=active)
+        self.assertNotIn('project_ids', self.s.items.items[made['id']])
+
+    def test_accepting_a_proposal_drops_the_finished_project(self):
+        held = self.meeting(self.garden)
+        key = self.s.items.create('task', dict(task='Clean the filter', status='open'), held); self.s.items.save()
+        self.stage('cancelled')
+        item = self.s.items.items[key]
+        accepted = self.s.update_item(key, item['text'], dict(acceptance_state='accepted'), item['revision'])
+        self.assertEqual(accepted['project_ids'], [])
+
+    def test_use_meeting_projects_is_a_new_association(self):
+        held = self.meeting(self.garden)
+        task = self.task(meeting_id=held, project_id=self.pond)
+        self.stage('completed')
+        with self.assertRaisesRegex(ValueError, 'Garden is Completed'):
+            self.s.update_item(task['id'], task['text'], dict(project_ids=None), task['revision'])
+        with self.assertRaisesRegex(ValueError, 'Garden is Completed'):
+            self.s.work_graph_action('project', dict(id=task['id'], revision=task['revision'], project_ids=None))
 
 
 if __name__ == '__main__':

@@ -39,7 +39,7 @@ from .question_sources import tracked_question, tracked_decision
 from . import meeting_types
 from . import search
 from .events import Watcher
-from .projects import Projects
+from .projects import Projects, accepts_work
 from .recovery import Recovery
 from .meeting_templates import Templates
 from .conversations import Conversations
@@ -2963,6 +2963,20 @@ class MeetingService:
         """A finished recording can play from any moment; a meeting that is still recording has none yet."""
         return meeting_id != self.active and (self.library.directory(meeting_id) / 'recording.wav').is_file()
 
+    def _no_finished_inheritance(self, item) -> None:
+        """A new or accepted task never takes a project without new work from its meetings (2026-12-20).
+
+        It keeps the projects that take work, as its own choice; the meeting stays linked as evidence. An older task keeps
+        what it inherits, because only a new association is checked.
+        """
+        if item.get('kind') != 'task' or 'project_ids' in item:
+            return
+        inherited = self.effective_project_ids(item)
+        kept = [key for key in inherited if accepts_work(self.projects.get('projects', key))]
+        if kept != inherited:
+            item['project_ids'] = kept
+            self.items._event(item, 'projects_changed', None, {'project_ids': [None, kept]}, by='system')
+
     def effective_project_ids(self, item, meetings=None):
         """A person's project choice, or else the projects of the meetings that discussed the item."""
         meetings = self._meeting_refs() if meetings is None else meetings
@@ -3417,8 +3431,8 @@ class MeetingService:
                     if not item or type(body.get('revision')) is not int or item.get('revision') != body.get('revision'):
                         raise items.WorkItemConflict('Work item changed. Reload and try again.')
                     previous = item.get('project_ids')
-                    if ids is not None:
-                        self.projects.require_work(ids, self.effective_project_ids(item), 'new work')
+                    after = ids if ids is not None else self.effective_project_ids({k: v for k, v in item.items() if k != 'project_ids'})
+                    self.projects.require_work(after, self.effective_project_ids(item), 'new work')
                     if ids is None: item.pop('project_ids', None)
                     else: item['project_ids'] = sorted(set(ids))
                     moved = {'project_ids': [previous, ids]}
@@ -3698,6 +3712,7 @@ class MeetingService:
                     seen=dict(task=item['text'],owner=item['owner'],deadline=None,due_date=due,status='open')))
             self.items.items[key]=item
             self.items._event(item,'created',meeting_id,by='user');self.items._date_creation(item)
+            self._no_finished_inheritance(item)
             if new_question:
                 self.items.items[question['id']]=question
                 self.items._event(question,'created',None,by='user')
@@ -3752,7 +3767,8 @@ class MeetingService:
                 clean[name]=value
             elif name=='project_ids':
                 if value is not None and (not isinstance(value,list) or len(value)>50 or any(not isinstance(p,str) or not self.projects.get('projects',p) for p in value)):raise ValueError('Choose existing projects')
-                if value is not None:self.projects.require_work(value,self.effective_project_ids(item),'new work')
+                # Use meeting projects is a new association too: a meeting project without new work is refused.
+                self.projects.require_work(value if value is not None else self.effective_project_ids({k:v for k,v in item.items() if k!='project_ids'}),self.effective_project_ids(item),'new work')
                 clean[name]=None if value is None else sorted(set(value))
             elif name in {'requester_person_id','assigned_by_person_id','follower_person_id','reviewed_by_person_id'}:
                 if value is not None and not self.people.get(value):raise ValueError('Choose an existing person')
@@ -3933,6 +3949,7 @@ class MeetingService:
                 self.items.update(item_id, clean)
                 keep_confirmed(self.items.items[item_id],before,clean)
                 if clean.get('acceptance_state')=='accepted' or item['kind']=='decision' and clean.get('status')=='accepted':
+                    if clean.get('acceptance_state')=='accepted':self._no_finished_inheritance(self.items.items[item_id])
                     from .meeting_review import accept_content, confirm_linked
                     confirmed=accept_content(self.items.items[item_id])
                     if 'owner' in confirmed:self.items._event(self.items.items[item_id],'confirmed',changes={'owner':confirmed['owner']},by='user')
@@ -4265,6 +4282,7 @@ class MeetingService:
                 mention['item_id'] = self.items.create(kind, mention, meeting_id)
                 if kind == 'task':
                     self.items.accept_new(mention['item_id'])
+                    self._no_finished_inheritance(self.items.items[mention['item_id']])
             elif action == 'replaces':
                 mention['item_id'] = self.items.replace(item_id, mention, meeting_id)
             else:

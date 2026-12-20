@@ -29,7 +29,8 @@ class ProjectEditorTests(Base):
                                                                           other_names=['beds', 'Beds', 'Garden'], lifecycle='planning'))
         garden = self.get(made['id'])
         self.assertEqual(self.s.project_profile(garden), dict(name='Garden', color='#5b8def', goal='Grow food', owner_person_id=self.ana,
-                                                              start_date='2026-03-01', target_date='2026-09-30', other_names=['Beds']))
+                                                              start_date='2026-03-01', target_date='2026-09-30', other_names=['Beds'],
+                                                              description=None, short_code=None, links=[]))
         self.assertEqual(garden['lifecycle'], 'planning')
         again = self.s.create_project('garden', profile=dict(target_date='2027-01-01'))
         self.assertEqual((again['id'], again['existing'], self.get(made['id'])['target_date']), (made['id'], True, '2026-09-30'))
@@ -83,6 +84,51 @@ class RepositoryAddressTests(Base):
             self.s.save_project_profile(dict(id=made['id'], values=dict(repositories=['org/other'])))
         self.s.set_project_repositories(made['id'], ['https://github.com/org/print', 'https://github.com/org/site'])
         self.assertEqual(self.get(made['id'])['repositories'], ['org/print', 'org/site'])
+
+
+class ProfileTextTests(Base):
+    """Description, short code and named links (2026-12-20): local fields with their own checks."""
+    LINK = dict(title='Runbook', url='https://docs.example.com/garden', category='documentation')
+
+    def test_the_fields_are_saved_checked_and_cleared(self):
+        key = self.s.create_project('Garden', profile=dict(description='Beds and paths\nin the yard', short_code='GDN-1', links=[dict(self.LINK, description='How to water')]))['id']
+        garden = self.get(key)
+        self.assertEqual((garden['description'], garden['short_code'], garden['links']), ('Beds and paths\nin the yard', 'GDN-1', [dict(self.LINK, description='How to water')]))
+        other = self.s.create_project('Pond')['id']
+        with self.assertRaisesRegex(ValueError, 'Garden already has the short code GDN-1'):
+            self.s.save_project_profile(dict(id=other, values=dict(short_code='gdn-1')))
+        for url, message in (('http://docs.example.com', 'https address'), ('https://ana:secret@docs.example.com', 'user name or password'),
+                             ('https://token@docs.example.com/x', 'user name or password'), ('javascript:alert(1)', 'https address'), ('https://', 'https address')):
+            with self.assertRaisesRegex(ValueError, message, msg=url):
+                self.s.save_project_profile(dict(id=other, values=dict(links=[dict(self.LINK, url=url)])))
+        for links, message in (([dict(self.LINK, category='secret')], 'category'), ([dict(self.LINK, title=' ')], 'title'), ([dict(self.LINK, token='x')], 'Invalid project link')):
+            with self.assertRaisesRegex(ValueError, message):
+                self.s.save_project_profile(dict(id=other, values=dict(links=links)))
+        with self.assertRaisesRegex(ValueError, 'short code has 2 to 16'):
+            self.s.save_project_profile(dict(id=other, values=dict(short_code='A B')))
+        self.s.save_project_profile(dict(id=key, values=dict(description='', short_code='', links=[])))
+        self.assertFalse({'description', 'short_code', 'links'} & set(self.get(key)))
+
+    def test_backup_and_restore_keep_the_fields_and_a_used_short_code_stays_out(self):
+        self.s.create_project('Garden', profile=dict(description='Beds', short_code='GDN', links=[self.LINK]))
+        name = self.s.create_backup()['created']['name']
+        other = MeetingService(self.root / 'other', PROJECT, google=FakeGoogle(), backup_dir=self.root / 'backups'); self.addCleanup(other.close)
+        other.create_project('Shed', profile=dict(short_code='gdn'))
+        other.restore_backup(name)
+        garden = next(p for p in other.projects.data['projects'] if p['name'] == 'Garden')
+        self.assertEqual((garden['description'], garden.get('short_code'), garden['links']), ('Beds', None, [self.LINK]))
+        third = MeetingService(self.root / 'third', PROJECT, google=FakeGoogle(), backup_dir=self.root / 'backups'); self.addCleanup(third.close)
+        third.restore_backup(name)
+        self.assertEqual(next(p for p in third.projects.data['projects'] if p['name'] == 'Garden')['short_code'], 'GDN')
+
+    def test_a_file_with_a_bad_field_or_a_repeated_code_is_refused(self):
+        from app.projects import Projects
+        base = dict(projects=[dict(id='a' * 12, name='A', short_code='X1'), dict(id='b' * 12, name='B')], series=[])
+        Projects._valid_library(None, base)
+        for change in (dict(short_code='x1'), dict(links=[dict(title='T', url='http://x.example', category='other')]), dict(description=''), dict(short_code='')):
+            data = dict(base, projects=[base['projects'][0], dict(base['projects'][1], **change)])
+            with self.assertRaises(ValueError, msg=change):
+                Projects._valid_library(None, data)
 
 
 if __name__ == '__main__':

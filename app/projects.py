@@ -77,6 +77,70 @@ def _color(value) -> str | None:
 
 
 GOAL_LIMIT = 500
+# The project profile (2026-12-20): a description, a short code and named links. They stay local: no AI request reads them.
+DESCRIPTION_LIMIT = 2000
+SHORT_CODE = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{1,15}')
+LINK_CATEGORIES = ('documentation', 'production', 'development', 'testing', 'monitoring', 'infrastructure', 'api', 'design', 'vendor', 'other')
+LINKS_LIMIT = 30
+
+
+def _description(value) -> str | None:
+    """The context and scope of a project: free text with newlines; empty or None means none."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or len(value.strip()) > DESCRIPTION_LIMIT or any(ord(c) < 32 and c not in '\n\t' for c in value):
+        raise ValueError(f'A project description must be text of at most {DESCRIPTION_LIMIT} characters')
+    return value.strip() or None
+
+
+def _short_code(value) -> str | None:
+    """A compact reference such as SAP-PRINT: 2 to 16 letters, digits or hyphens. Empty or None means none."""
+    if value is None or isinstance(value, str) and not value.strip():
+        return None
+    if not isinstance(value, str) or not SHORT_CODE.fullmatch(value.strip()):
+        raise ValueError('A short code has 2 to 16 letters, digits or hyphens, for example SAP-PRINT')
+    return value.strip()
+
+
+def _link_url(value) -> str:
+    """An https address without a user name or password in it: a link must never carry credentials."""
+    from urllib.parse import urlsplit
+    if not isinstance(value, str) or len(value.strip()) > 2000 or any(ord(c) <= 32 for c in value.strip()):
+        raise ValueError('Enter a link as an https address')
+    try:
+        parts = urlsplit(value.strip())
+        parts.port
+    except ValueError:
+        raise ValueError('Enter a link as an https address') from None
+    if parts.scheme != 'https' or not parts.hostname:
+        raise ValueError('Enter a link as an https address')
+    if parts.username is not None or parts.password is not None or '@' in parts.netloc:
+        raise ValueError('A link cannot contain a user name or password')
+    return value.strip()
+
+
+def _links(value) -> list[dict]:
+    """Named links of a project: a title, an https address, a category and an optional description."""
+    if not isinstance(value, list) or len(value) > LINKS_LIMIT:
+        raise ValueError(f'A project can have at most {LINKS_LIMIT} links')
+    result = []
+    for row in value:
+        if not isinstance(row, dict) or set(row) - {'title', 'url', 'category', 'description'}:
+            raise ValueError('Invalid project link')
+        title = row.get('title')
+        if not isinstance(title, str) or not title.strip() or len(title.strip()) > 80 or any(ord(c) < 32 for c in title):
+            raise ValueError('A link needs a title of 1 to 80 characters')
+        category = row.get('category') or 'other'
+        if category not in LINK_CATEGORIES:
+            raise ValueError('Choose a link category')
+        note = row.get('description') or ''
+        if not isinstance(note, str) or len(note.strip()) > 200 or any(ord(c) < 32 for c in note):
+            raise ValueError('A link description has at most 200 characters')
+        link = dict(title=' '.join(title.split()), url=_link_url(row.get('url')), category=category)
+        if note.strip():
+            link['description'] = note.strip()
+        result.append(link)
+    return result
 
 
 def _details(owner, start, target):
@@ -146,6 +210,9 @@ class Projects(SafeJSON):
                 if kind=='projects' and 'risks' in entry:
                     from .project_health import validate as valid_risks
                     valid_risks(entry['risks'])
+                if kind=='projects' and 'description' in entry and _description(entry['description']) is None:raise ValueError('Invalid project description')
+                if kind=='projects' and 'short_code' in entry and _short_code(entry['short_code']) is None:raise ValueError('Invalid project short code')
+                if kind=='projects' and 'links' in entry and _links(entry['links'])!=entry['links']:raise ValueError('Invalid project links')
                 if kind=='projects' and any(k in entry for k in ('owner_person_id','start_date','target_date')):
                     try:_details(entry.get('owner_person_id'),entry.get('start_date'),entry.get('target_date'))
                     except ValueError:raise ValueError('Invalid project owner or dates')
@@ -157,6 +224,8 @@ class Projects(SafeJSON):
                     type_id=entry.get('type')
                     # Unknown legacy type names fall back to General on read/merge.
                     if type_id is not None and (not isinstance(type_id,str) or len(type_id)>128):raise ValueError('Invalid series type')
+        codes=[p['short_code'].casefold() for p in data['projects'] if p.get('short_code')]
+        if len(codes)!=len(set(codes)):raise ValueError('Two projects have the same short code')
         return data
 
     def save(self) -> None:
@@ -297,6 +366,29 @@ class Projects(SafeJSON):
         if not project:
             raise ValueError('This project no longer exists. Reload and try again.')
         for name, value in zip(('owner_person_id', 'start_date', 'target_date'), _details(owner, start, target)):
+            if value:
+                project[name] = value
+            else:
+                project.pop(name, None)
+
+    def set_profile_text(self, project_id, description, short_code, links) -> None:
+        """The description, the short code and the named links of a project (2026-12-20). None leaves one as it is."""
+        self.guard_write()
+        project = self.get('projects', project_id)
+        if not project:
+            raise ValueError('This project no longer exists. Reload and try again.')
+        changes = {}
+        if description is not None:
+            changes['description'] = _description(description)
+        if short_code is not None:
+            code = _short_code(short_code)
+            other = next((p for p in self.data['projects'] if p['id'] != project_id and code and (p.get('short_code') or '').casefold() == code.casefold()), None)
+            if other:
+                raise ValueError(f'{other["name"]} already has the short code {other["short_code"]}')
+            changes['short_code'] = code
+        if links is not None:
+            changes['links'] = _links(links) or None
+        for name, value in changes.items():
             if value:
                 project[name] = value
             else:
@@ -511,6 +603,15 @@ class Projects(SafeJSON):
                     except ValueError:
                         details = (None, None, None)
                     added.update({k: v for k, v in zip(('owner_person_id', 'start_date', 'target_date'), details) if v})
+                if kind == 'projects':
+                    # The profile text comes back as it was; a short code that this library already uses stays out.
+                    for field, check in (('description', _description), ('short_code', _short_code), ('links', _links)):
+                        try:
+                            value = check(entry[field]) if field in entry else None
+                        except ValueError:
+                            value = None
+                        if value and not (field == 'short_code' and any((p.get('short_code') or '').casefold() == value.casefold() for p in self.data['projects'])):
+                            added[field] = value
                 if kind == 'projects' and entry.get('risks'):
                     from .project_health import validate as valid_risks
                     try:

@@ -2393,13 +2393,14 @@ class MeetingService:
             return rows
         return self.github_links.for_resource(kind, key)
 
-    PROFILE_FIELDS = ('name', 'color', 'goal', 'owner_person_id', 'start_date', 'target_date', 'other_names')
+    PROFILE_FIELDS = ('name', 'color', 'goal', 'owner_person_id', 'start_date', 'target_date', 'other_names', 'description', 'short_code', 'links')
 
     @staticmethod
     def project_profile(project) -> dict:
         """The fields of the project editor (2026-12-20), as the editor sends them back to check a concurrent change."""
         return dict(name=project['name'], color=project.get('color'), goal=project.get('goal'), owner_person_id=project.get('owner_person_id'),
-                    start_date=project.get('start_date'), target_date=project.get('target_date'), other_names=project.get('other_names') or [])
+                    start_date=project.get('start_date'), target_date=project.get('target_date'), other_names=project.get('other_names') or [],
+                    description=project.get('description'), short_code=project.get('short_code'), links=project.get('links') or [])
 
     def _apply_profile(self, project_id, values, creating=False) -> None:
         """Write the fields of the project editor. The caller holds the locks and takes the memory back on an error."""
@@ -2423,6 +2424,8 @@ class MeetingService:
             self.projects.set_other_names(project_id, values['other_names'])
         if values.get('repositories'):
             self.projects.set_repositories(project_id, values['repositories'])
+        if {'description', 'short_code', 'links'} & set(values):
+            self.projects.set_profile_text(project_id, *((values[k] or ('' if k != 'links' else [])) if k in values else None for k in ('description', 'short_code', 'links')))
         # A new project starts as Planning or Active (2026-12-20); later stages need the completion review.
         if values.get('lifecycle') not in (None, 'active'):
             if values['lifecycle'] != 'planning':

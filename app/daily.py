@@ -39,8 +39,9 @@ def create_series(service, body):
         # Without a project it is a team series (2026-12-16): the people of a daily work in several projects.
         project_id = body.get('project_id')
         project = service.projects.get('projects', project_id)
-        if project_id is not None and (not project or project.get('archived')):
+        if project_id is not None and not project:
             raise ValueError('Choose an active project')
+        service.projects.require_meeting(project_id)
         name = body.get('name')
         if not isinstance(name, str):
             raise ValueError('Enter a daily series name')

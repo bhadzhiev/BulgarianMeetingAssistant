@@ -18,6 +18,13 @@ done and the work that remains: open tasks, results that wait for acceptance, op
 and milestones that are not reached. Nothing closes by itself; open work stays open until you close or
 move it.
 
+**New work** (2026-12-20): only a Planning or Active project takes a new task, a new conversation, a new milestone or a
+new risk. An On hold project also takes a new meeting, because a meeting can be about resuming the project. A Completed,
+Cancelled or archived project takes nothing new: reopen or restore it first. Atlanta checks only a new association.
+Existing tasks, meetings and conversations keep their project, and you can still finish, correct or move them out. A
+Completed or Cancelled project still takes a meeting dated on or before the day of its stage, as a correction of the
+history. Without that day, it does not.
+
 A **Completed** project with later work offers **Make project active** (2026-12-17): an open task that was not open when you
 completed it, or one that was finished and reopened after that. **Keep Completed** hides the offer until there is later work. Atlanta never
 changes the stage by itself.

@@ -668,6 +668,7 @@ class MeetingService:
         """The project, series and type of a new recording or import. An unknown one is refused before anything is saved."""
         with self.projects.lock:
             project_id = self.projects.ensure_project({'id': project_id} if project_id else None)
+            self.projects.require_meeting(project_id)
             series_id = self.projects.ensure_series({'id': series_id} if series_id else None, project_id)
         # A new meeting of a series starts with the type of the series; a different choice is the person's own.
         inherited = self._series_type(series_id)
@@ -1610,10 +1611,12 @@ class MeetingService:
             self.library.get(meeting_id)
             # The new project, the meeting and the tasks that follow it change together (2026-12-17).
             with self._as_a_whole('the move of a meeting', self._scope_files([meeting_id])):
+                meeting = self.library.get(meeting_id)
                 project_id = self.projects.ensure_project(project)
+                # A finished project takes only a meeting of its last day or earlier: a historical correction.
+                self.projects.require_meeting(project_id, meeting.get('started_at') or meeting.get('created') or '', before=meeting.get('project_id'))
                 series_id = self.projects.ensure_series(series, project_id)
                 self.projects.save()
-                meeting = self.library.get(meeting_id)
                 changes = dict(project_id=project_id, series_id=series_id)
                 # A type that the person chose stays; otherwise the meeting follows its series.
                 if meeting.get('meeting_type_source') != 'manual':
@@ -1834,6 +1837,8 @@ class MeetingService:
         if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'close', 'reopen', 'delete'}:
             raise ValueError('Invalid risk change')
         with self.lock, self.projects.lock:
+            if body['action'] == 'add':
+                self.projects.require_work([body.get('project_id')], what='a new risk')
             risk_id = self.projects.change_risk(body.get('project_id'), body['action'], body)
             self.projects.save()
             return dict(id=risk_id, projects=self.projects.data)
@@ -1843,6 +1848,8 @@ class MeetingService:
         if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'reach', 'reopen', 'delete'}:
             raise ValueError('Invalid milestone change')
         with self.lock, self.items.lock, self.projects.lock:
+            if body['action'] == 'add':
+                self.projects.require_work([body.get('project_id')], what='a new milestone')
             if body['action'] == 'delete':
                 with self._as_a_whole('the deletion of a milestone'):
                     milestone_id = self.projects.change_milestone(body.get('project_id'), 'delete', body)
@@ -3410,6 +3417,8 @@ class MeetingService:
                     if not item or type(body.get('revision')) is not int or item.get('revision') != body.get('revision'):
                         raise items.WorkItemConflict('Work item changed. Reload and try again.')
                     previous = item.get('project_ids')
+                    if ids is not None:
+                        self.projects.require_work(ids, self.effective_project_ids(item), 'new work')
                     if ids is None: item.pop('project_ids', None)
                     else: item['project_ids'] = sorted(set(ids))
                     moved = {'project_ids': [previous, ids]}
@@ -3630,6 +3639,7 @@ class MeetingService:
                 self.library.get(meeting_id)
                 if meeting_id==self.active or meeting_id in self.busy:raise ValueError('Wait for recording or processing to finish before adding a task')
             if project_id is not None and not self.projects.get('projects',project_id):raise ValueError('This project no longer exists')
+            if project_id is not None:self.projects.require_work([project_id],what='a new task')
             minutes=mention=own=question_minutes=question_entry=None
             new_question=False
             decision=decision_minutes=decision_entry=None
@@ -3742,6 +3752,7 @@ class MeetingService:
                 clean[name]=value
             elif name=='project_ids':
                 if value is not None and (not isinstance(value,list) or len(value)>50 or any(not isinstance(p,str) or not self.projects.get('projects',p) for p in value)):raise ValueError('Choose existing projects')
+                if value is not None:self.projects.require_work(value,self.effective_project_ids(item),'new work')
                 clean[name]=None if value is None else sorted(set(value))
             elif name in {'requester_person_id','assigned_by_person_id','follower_person_id','reviewed_by_person_id'}:
                 if value is not None and not self.people.get(value):raise ValueError('Choose an existing person')
@@ -3990,6 +4001,7 @@ class MeetingService:
             moved=changes['project_ids']
             if not isinstance(moved,list) or len(moved)>1 or any(not isinstance(p,str) for p in moved):raise ValueError('Choose one project')
             if moved and (not self.projects.get('projects',moved[0]) or self.projects.get('projects',moved[0]).get('archived')):raise ValueError('Choose an active project')
+            if moved:self.projects.require_work(moved,what='new work')
         # The same progress note on each selected task, for example after an overdue review (2026-11-25).
         if 'update_note' in changes and not (isinstance(changes['update_note'],str) and changes['update_note'].strip()):raise ValueError('Write the progress note')
         if not isinstance(operation,str) or not re.fullmatch('[a-f0-9]{32}',operation):raise ValueError('A bulk request ID is required')

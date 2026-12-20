@@ -177,6 +177,7 @@ class Conversations:
                 m=s.library.get(entry['id'])
                 if m['id']==s.active or m['id'] in s.busy:raise ValueError('Wait until selected meetings finish recording or processing')
                 if entry.get('revision')!=scope_revision(m):raise WorkItemConflict('A meeting moved since selection. Refresh before applying.')
+                s.projects.require_meeting(project,m.get('started_at') or m.get('created') or '',before=m.get('project_id'))
                 changes.append(dict(id=m['id'],project_id=project,series_id=series if series else (m.get('series_id') if project and project==m.get('project_id') or s.projects.is_team_series(m.get('series_id')) else None)))
             with s._as_a_whole('the move of meetings', s._scope_files(c['id'] for c in changes)):
                 s.library.assign_scopes(changes)
@@ -188,6 +189,7 @@ class Conversations:
         with s.lock,s.items.lock,s.projects.lock:
             ids=self._projects(body.get('project_ids'))
             if not ids:raise ValueError('Choose a project for this conversation')
+            s.projects.require_work(ids,what='a new conversation')
             kind=body.get('provider')
             if kind=='excerpt':
                 meeting=s.library.get(body.get('meeting_id'));path=s.library.directory(meeting['id'])/'transcript.json'
@@ -254,6 +256,7 @@ class Conversations:
             def save(data):
                 row=data['conversation_links'].get(body.get('id'))
                 if not row or type(body.get('revision')) is not int or row['revision']!=body['revision']:raise WorkItemConflict('The attachment changed. Reload before saving.')
+                s.projects.require_work(ids,row.get('project_ids') or [],'a new conversation')
                 row.update(project_ids=ids,revision=row['revision']+1,updated=now());return row
             return WorkGraph(s.items)._write(save)
 

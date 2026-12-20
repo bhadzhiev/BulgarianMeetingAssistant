@@ -133,6 +133,16 @@ The button shows how many filters are on; **Reset filters** clears them. The sea
 or People name, labels, the milestone and the repository. An item cached before the metadata does not match a person
 or label filter until its next sync.
 
+**Reviews** of a pull request (2026-12-20) are read when you open it and its reviews are missing or older than ten
+minutes, also when its head commit is the same, because a decision can change without a new commit; **Refresh** reads
+them too. This is one more GET (`pulls/{n}/reviews`) with the existing permission, never during a recording or
+processing. For each reviewer the latest decision counts: approved, changes requested or dismissed; a later comment
+does not replace it. **Approved** lists approvals of the current head commit; **Approved an earlier commit** lists the
+ones made before the last push. The detail also shows changes requested, the last review and when the reviews were
+read. The list says "Changes requested" or "Approved" (an approval of an earlier commit does not count there). The
+list sync reads no reviews and keeps the reviews read before. Reviews are metadata and do not change the source
+revision. None of this says that every merge rule of the repository is met.
+
 The source revision of an item covers only what a task quotes: its identity, title, body and state. A new comment,
 a label, an assignee or a newer update time is metadata and does not change the revision, so task evidence and
 pending proposals stay current. A source linked before 2026-12-20 keeps its evidence while its text is the same.

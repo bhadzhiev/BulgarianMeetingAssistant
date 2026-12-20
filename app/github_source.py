@@ -142,6 +142,21 @@ def item_metadata(issue,pull=None):
                     commits=_count(pull.get('commits')),additions=_count(pull.get('additions')),deletions=_count(pull.get('deletions')),
                     changed_files=_count(pull.get('changed_files')),review_comments=_count(pull.get('review_comments')))
     return meta
+REVIEW_STATES={'APPROVED','CHANGES_REQUESTED','DISMISSED','COMMENTED'}
+def review_summary(rows,head_sha):
+    """The latest deciding review of each reviewer (2026-12-20, GitHub PR 4): approved, changes requested or dismissed;
+    a later comment does not override a decision. Each keeps its commit, so an approval of an earlier commit stays apart
+    from an approval of the current head. Nothing here says that every merge rule is met."""
+    latest,last={},None
+    ordered=sorted((r for r in rows if isinstance(r,dict) and r.get('state') in REVIEW_STATES and _person(r.get('user'))),key=lambda r:r.get('submitted_at') or '')
+    for row in ordered:
+        person,state,at=_person(row['user']),row['state'],_text(row.get('submitted_at'),40)
+        if at and (not last or at>last):last=at
+        entry=dict(person=person,state=state,commit=_text(row.get('commit_id'),40),at=at)
+        known=latest.get(person['id'])
+        if state=='COMMENTED' and known and known['state']!='COMMENTED':continue
+        latest[person['id']]=entry
+    return dict(fetched_at=time.time(),head_sha=head_sha,reviewers=list(latest.values()),last_review=last)
 def item_record(issue,repo,user_id,pull=None):
     number=issue.get('number');issue_id=issue.get('id')
     if type(number) is not int or number<=0 or type(issue_id) is not int or issue_id<=0:raise ValueError('Invalid GitHub issue identity')
@@ -206,13 +221,19 @@ class GitHubSync:
         return json.loads(row[0]) if row else {}
     def _save(self,account,repo,role,state,record=None):
         with closing(self.db()) as db,db:
+            if record and record.get('kind')=='pull_request' and isinstance(record.get('meta'),dict) and 'reviews' not in record['meta']:
+                # The list sync reads no reviews; the reviews read on an item stay until the next read of that item.
+                old=db.execute('SELECT document FROM objects WHERE account=? AND id=?',(account,record['issue_id'])).fetchone()
+                reviews=((json.loads(old[0]).get('meta') or {}).get('reviews')) if old else None
+                if reviews:record['meta']['reviews']=reviews
             if record:
                 summary={k:record.get(k) for k in ('issue_id','repository_id','repository','number','kind','title','state','url','available','revision','fetched_at','assigned','created','updated','draft')}
                 meta=record.get('meta') or {}
                 # The list needs the people, the dates and the labels, not the whole metadata.
                 if meta:summary['meta']=dict(author=meta.get('author'),assignees=meta.get('assignees'),created=meta.get('created'),labels=[l['name'] for l in meta.get('labels') or []],
                                              comments=meta.get('comments'),milestone=(meta.get('milestone') or {}).get('title'),requested_reviewers=meta.get('requested_reviewers'),
-                                             mergeable=meta.get('mergeable'),draft=meta.get('draft'))
+                                             mergeable=meta.get('mergeable'),draft=meta.get('draft'),head_sha=record.get('head_sha'),
+                                             reviews=[dict(state=r['state'],commit=r['commit'],person=r['person']) for r in (meta.get('reviews') or {}).get('reviewers',[])])
                 db.execute('INSERT OR REPLACE INTO objects VALUES (?,?,?,?,?,?,?)',(account,record['issue_id'],record['repository_id'],record['kind'],record['number'],canonical(summary),canonical(record)))
                 if state.get('generation'):db.execute('INSERT OR REPLACE INTO matches VALUES (?,?,?,?,?)',(account,repo,role,record['issue_id'],state['generation']))
             if role:db.execute('INSERT OR REPLACE INTO state VALUES (?,?,?,?)',(account,repo,role,canonical(state)))
@@ -397,6 +418,17 @@ class GitHubSync:
         if issue.get('id')!=expected_id:raise ValueError('GitHub issue ID changed unexpectedly')
         pull=self._get(account,f'/repos/{repo["full_name"]}/pulls/{number}')['data'] if 'pull_request' in issue else None
         return item_record(issue,repo,account,pull)
+    def _reviews(self,account,repo,record):
+        """The reviews of one pull request, at most three pages of 100. Read on a single-item refresh only."""
+        rows=[]
+        for page in (1,2,3):
+            answer=self._get(account,f'/repos/{repo["full_name"]}/pulls/{record["number"]}/reviews',dict(per_page=100,page=page))
+            data=answer.get('data')
+            if not isinstance(data,list):raise ValueError('Invalid GitHub reviews page')
+            rows+=data
+            if not answer.get('has_next'):break
+        record.setdefault('meta',{})['reviews']=review_summary(rows,record.get('head_sha'))
+        return record
     def _run(self,account,repository,role,restart,key):
         try:
             user=self._get(account,'/user')['data']
@@ -406,7 +438,9 @@ class GitHubSync:
                 old=self.detail(key,expected_account=account)
                 with closing(self.db()) as db:row=db.execute('SELECT document FROM repos WHERE account=? AND id=?',(account,old['repository_id'])).fetchone()
                 repo=self._repo(account,json.loads(row[0])['full_name'])
-                try:record=self._read(account,repo,old['number'],key)
+                try:
+                    record=self._read(account,repo,old['number'],key)
+                    if record['kind']=='pull_request' and record['available']:record=self._reviews(account,repo,record)
                 except GitHubError as exc:
                     if getattr(exc,'status',None) not in {403,404} or getattr(exc,'rate_limited',False):raise
                     self._check(account);record=dict(old,available=False,body='',text='',fetched_at=time.time())

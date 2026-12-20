@@ -32,7 +32,7 @@ def pull(number=2,state='closed',merged=True):
 class FakeGitHub:
     def __init__(self):
         self.account='1';self.login='synthetic-user';self.connected=True;self.calls=[];self.handler=None
-        self.rows={1:issue(),2:issue(2,202,True,'closed')};self.pr=pull()
+        self.rows={1:issue(),2:issue(2,202,True,'closed')};self.pr=pull();self.reviews=[]
     def status(self):return dict(connected=self.connected,account_id=self.account,login=self.login)
     def get(self,path,query=None,expected_account=None):
         self.calls.append((path,copy.deepcopy(query),expected_account))
@@ -42,6 +42,7 @@ class FakeGitHub:
         elif path=='/repos/'+REPO['full_name']:data=REPO
         elif path=='/search/issues':data=dict(items=list(self.rows.values()),incomplete_results=False)
         elif '/issues/' in path:data=self.rows[int(path.rsplit('/',1)[1])]
+        elif path.endswith('/reviews'):data=self.reviews
         elif '/pulls/' in path:data=self.pr
         else:raise AssertionError(path)
         return dict(data=copy.deepcopy(data),has_next=False)
@@ -360,3 +361,45 @@ class MetadataServiceTests(unittest.TestCase):
         self.assertNotIn('meta',self.service.github.detail(101))
         self.run_sync(key=101)
         self.assertIn('meta',self.service.github.detail(101),'the next sync enriches it')
+
+
+class ReviewTests(unittest.TestCase):
+    """GitHub PR 4 (2026-12-20): reviews by reviewer, approvals for the current head apart from earlier ones."""
+    setUp=ServiceTests.setUp
+    run_sync=ServiceTests.run_sync
+    def review(self,user,login,state,commit,at):
+        return dict(user=dict(id=user,login=login,type='User'),state=state,commit_id=commit,submitted_at=at)
+    def open_pull(self):
+        self.connection.rows[2]=dict(self.connection.rows[2],state='open');self.connection.pr=dict(pull(state='open',merged=False),head=dict(sha='c'*40),requested_reviewers=[dict(id=31,login='synthetic-waiting',type='User')])
+    def test_a_refresh_reads_reviews_and_keeps_the_latest_decision_of_each_reviewer(self):
+        self.open_pull()
+        self.connection.reviews=[self.review(21,'synthetic-a','APPROVED','a'*40,'2026-12-01T10:00:00Z'),
+                                 self.review(22,'synthetic-b','CHANGES_REQUESTED','c'*40,'2026-12-02T10:00:00Z'),
+                                 self.review(23,'synthetic-c','APPROVED','c'*40,'2026-12-03T10:00:00Z'),
+                                 self.review(23,'synthetic-c','COMMENTED','c'*40,'2026-12-04T10:00:00Z'),
+                                 self.review(22,'synthetic-b','DISMISSED','c'*40,'2026-12-05T10:00:00Z')]
+        self.run_sync(key=202)
+        reviews=self.service.github.detail(202)['meta']['reviews']
+        states={r['person']['login']:(r['state'],r['commit']) for r in reviews['reviewers']}
+        self.assertEqual(states['synthetic-a'],('APPROVED','a'*40),'an approval of an earlier commit keeps its commit')
+        self.assertEqual(states['synthetic-c'],('APPROVED','c'*40),'a later comment does not override an approval')
+        self.assertEqual(states['synthetic-b'][0],'DISMISSED','the latest decision counts')
+        self.assertEqual((reviews['head_sha'],reviews['last_review']),('c'*40,'2026-12-05T10:00:00Z'))
+        self.assertTrue(any(c[0].endswith('/pulls/2/reviews') for c in self.connection.calls))
+    def test_reviews_are_read_again_with_the_same_head_and_change_no_revision(self):
+        self.open_pull();self.run_sync(key=202)
+        revision=self.service.github.detail(202)['revision']
+        self.connection.reviews=[self.review(24,'synthetic-d','APPROVED','c'*40,'2026-12-06T10:00:00Z')]
+        self.run_sync(key=202)
+        record=self.service.github.detail(202)
+        self.assertEqual([r['person']['login'] for r in record['meta']['reviews']['reviewers']],['synthetic-d'],'a new decision with the same head arrives')
+        self.assertEqual(record['revision'],revision,'reviews are metadata')
+    def test_the_list_sync_keeps_cached_reviews_and_reads_none(self):
+        self.open_pull();self.connection.reviews=[self.review(21,'synthetic-a','APPROVED','c'*40,'2026-12-01T10:00:00Z')]
+        self.run_sync(key=202);calls=len(self.connection.calls)
+        self.run_sync()
+        self.assertFalse(any(c[0].endswith('/reviews') for c in self.connection.calls[calls:]),'the list sync reads no reviews')
+        self.assertEqual(len(self.service.github.detail(202)['meta']['reviews']['reviewers']),1)
+        from contextlib import closing
+        with closing(self.service.github.db()) as db:summary=json.loads(db.execute('SELECT summary FROM objects WHERE id=202').fetchone()[0])
+        self.assertEqual(summary['meta']['reviews'][0]['state'],'APPROVED');self.assertEqual(summary['meta']['head_sha'],'c'*40)

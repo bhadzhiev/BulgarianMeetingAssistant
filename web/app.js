@@ -2806,20 +2806,48 @@ async function loadGitHub(){
  if(ghTimer)clearTimeout(ghTimer);ghTimer=null;if(status.job.running&&view==='tasks'&&workTab==='github'&&!document.hidden)ghTimer=setTimeout(()=>perform(loadGitHub),1500);
 }
 function renderGitHubKinds(){segmentedChoice($('github-kinds'),[['all','All'],['issue','Issues'],['pull_request','PRs']],ghKind,value=>{ghKind=value;renderGitHubKinds();renderGitHubList();});}
+// GitHub metadata in the list and the detail (2026-12-20, GitHub PR 2): who made it, who owns it, who should review it,
+// how old it is. A person of People with the same GitHub id shows by name; the GitHub login always stays.
+function ghPerson(person){if(!person)return '';const known=(state?.people||[]).find(p=>p.github?.id!=null&&String(p.github.id)===String(person.id));return (known?known.name:'@'+(person.login||person.id))+(person.bot&&!String(person.login||'').endsWith('[bot]')?' (bot)':'');}
+function ghAge(stamp){const t=Date.parse(stamp||'');if(!t)return '';const days=Math.floor((Date.now()-t)/86400000);return days<1?'today':days+'d';}
+function ghRowMeta(r){const m=r.meta;if(!m)return '';const parts=[m.author&&'by '+ghPerson(m.author)];
+ if(r.kind==='pull_request'){parts.push(m.draft?'Draft':(m.requested_reviewers||[]).length?'Review: '+m.requested_reviewers.map(ghPerson).join(', '):'');if(m.mergeable==='no')parts.push('Conflicts');}
+ else parts.push((m.assignees||[]).length?'→ '+m.assignees.map(ghPerson).join(', '):'Unassigned');
+ parts.push(m.created&&ghAge(m.created)+' old',...(m.labels||[]).slice(0,2).map(l=>typeof l==='string'?l:l.name));return parts.filter(Boolean).join(' · ');}
 function renderGitHubList(){
  const query=$('github-search').value.trim().toLocaleLowerCase(),repo=$('github-repo-filter').value,list=$('github-items');const focused=list.contains(document.activeElement);
  const rows=ghItems.filter(r=>(ghKind==='all'||r.kind===ghKind)&&(!repo||r.repository===repo)&&(!query||(r.title+' #'+r.number).toLocaleLowerCase().includes(query)));
- list.replaceChildren(...rows.map(r=>sourceRow(r.issue_id===ghItem,[el('span','row-tag '+(r.kind==='issue'?'issue':'pr'),r.kind==='issue'?'Issue':'PR'),el('span','row-who',r.repository.split('/')[1]),el('span','row-number','#'+r.number),sourceTitle('strong',r.title,sourceTasks('github','issue:'+r.issue_id)),el('span','row-when',relTime(Date.parse(r.updated)))],()=>openGitHubItem(r.issue_id))));
+ list.replaceChildren(...rows.map(r=>sourceRow(r.issue_id===ghItem,[el('span','row-tag '+(r.kind==='issue'?'issue':'pr'),r.kind==='issue'?'Issue':'PR'),el('span','row-who',r.repository.split('/')[1]),el('span','row-number','#'+r.number),(()=>{const cell=el('span','row-main'),line=ghRowMeta(r);cell.append(sourceTitle('strong',r.title,sourceTasks('github','issue:'+r.issue_id)));if(line)cell.append(el('span','row-meta',line));return cell;})(),el('span','row-when',relTime(Date.parse(r.updated)))],()=>openGitHubItem(r.issue_id))));
  if(focused)list.querySelector('.selected')?.focus();
  if(!rows.length)emptyState(list,ghItems.length?'No item matches this filter.':ghState.last_sync?'Nothing open here. Good news.':ghWasRunning?'Syncing the open items…':'No cached items. Choose Sync to try again.');
 }
 $('github-search').oninput=$('github-repo-filter').onchange=renderGitHubList;listKeys($('github-items'));
+function ghFacts(r){
+ const m=r.meta,box=el('dl','gh-facts');if(!m){box.append(el('dd','hint','People, dates and labels show after the next sync.'));return box;}
+ const add=(label,value)=>{if(value==null||value==='')return;box.append(el('dt','',label));const dd=el('dd');if(value instanceof Node)dd.append(value);else dd.textContent=value;box.append(dd);};
+ const when=stamp=>stamp?date(stamp.slice(0,10))+' · '+ghAge(stamp)+(ghAge(stamp)==='today'?'':' ago'):'';
+ add('Created by',ghPerson(m.author));add('Assigned to',(m.assignees||[]).length?m.assignees.map(ghPerson).join(', '):'Nobody');
+ add('Created',when(m.created));add('Last activity',when(m.updated));if(m.closed)add('Closed',when(m.closed)+(m.state_reason?' · '+m.state_reason.replace('_',' '):''));
+ if((m.labels||[]).length){const chips=el('span','gh-labels');for(const l of m.labels)chips.append(el('span','gh-label',l.name));add('Labels',chips);}
+ if(m.milestone)add('Milestone',m.milestone.title+(m.milestone.due?' · due '+date(m.milestone.due.slice(0,10)):''));
+ if(m.comments!=null)add('Comments',String(m.comments));
+ if(r.kind==='pull_request'){
+  add('State',m.draft?'Draft':'Ready for review');
+  const reviewers=[...(m.requested_reviewers||[]).map(ghPerson),...(m.requested_teams||[]).map(t=>'team '+(t.name||t.slug))];add('Requested review',reviewers.length?reviewers.join(', '):'Nobody');
+  if(m.head_ref)add('Branch',m.head_ref+' → '+(m.base_ref||'?'));
+  // GitHub computes mergeability later; this says what GitHub reports, not that every merge rule is met.
+  add('Mergeable on GitHub',{yes:'Yes',no:'No · conflicts',unknown:'Unknown yet'}[m.mergeable]||'Unknown yet');
+  if(m.changed_files!=null)add('Changes',AtlantaUX.count(m.changed_files,'file')+' · +'+(m.additions??0)+' −'+(m.deletions??0)+(m.commits!=null?' · '+AtlantaUX.count(m.commits,'commit'):''));
+  if(m.merged_at)add('Merged',when(m.merged_at)+(m.merged_by?' by '+ghPerson(m.merged_by):''));
+ }
+ return box;
+}
 async function openGitHubItem(key){
  const request=readers.start('github-item'),r=await api('/api/github/item?id='+key);if(!readers.current(request)||view!=='tasks'||workTab!=='github')return;ghItem=key;syncRoute(true);renderGitHubList();
  const head=el('div','reader-head'),title=el('h3','',r.title),meta=el('div','entity-meta');
  // The GitHub state and the age of the local copy are two facts: a badge and a separate note.
  meta.append(el('span','',r.repository+' #'+r.number+' · '+(r.kind==='issue'?'Issue':'Pull request')),statusBadge({tone:r.state==='open'?'muted':'ok',label:r.state?r.state[0].toUpperCase()+r.state.slice(1):'State unknown'}),r.available?el('span','','Local copy from '+dateTime(r.fetched_at*1000)):statusBadge({tone:'warn',label:'Source unavailable'}));head.append(title,meta);
- const body=el('div','reader-body');body.append(r.available&&r.body?sourceText(r.body):el('p','message-text',r.available?'No description.':'Access or source unavailable. Saved work item source quotes remain.'));
+ const body=el('div','reader-body');body.append(ghFacts(r),r.available&&r.body?sourceText(r.body):el('p','message-text',r.available?'No description.':'Access or source unavailable. Saved work item source quotes remain.'));
  const actions=el('div','reader-actions'),suggest=el('button','primary small-action','Suggest a task'),refresh=el('button','secondary small-action','Refresh'),link=el('a','secondary small-action button-link','Open on GitHub ');link.append(icon('external'));
  link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';suggest.disabled=!r.available;
  suggest.onclick=()=>perform(()=>suggestTask(suggest,{provider:'github',id:key,revision:r.revision}));

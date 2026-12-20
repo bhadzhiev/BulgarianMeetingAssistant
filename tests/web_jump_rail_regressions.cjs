@@ -38,7 +38,7 @@ const c=vm.createContext({
  openManualTask:()=>calls.push('new task'),openWeekly:()=>calls.push('weekly'),openSettings:()=>calls.push('settings'),openShortcuts:()=>calls.push('shortcuts'),
  document:{body:{classList:{set:new Set(),toggle(n,on){on?this.set.add(n):this.set.delete(n);},contains(n){return this.set.has(n);}}}},
 });
-vm.runInContext(slice('// Slim rail (2026-12-18)','const settingsGlyph='),c);
+vm.runInContext(slice('// Which projects take new work','function fillSeries(')+slice('// Slim rail (2026-12-18)','const settingsGlyph='),c);
 (async()=>{
  await vm.runInContext('openJump()',c);
  assert.deepEqual(calls.filter(x=>x.startsWith('api:')),['api:/api/items?light=1'],'a view without the task list reads it once, from this Mac');

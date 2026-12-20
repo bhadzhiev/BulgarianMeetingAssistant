@@ -2265,7 +2265,7 @@ function renderDraftRouting(draft){
  if(!draft.projects.length){
   if(resource.kind!=='item'||!projectList().length){box.append(el('p','notice warning',projectList().length?'This conversation has no project. Assign it to a project to choose a repository.':'Create a project in Projects, then link a repository to it.'));return;}
   const choose=el('select'),apply=el('button','primary small-action','Use this project'),row=el('div','work-actions');
-  choose.setAttribute('aria-label','Project for this item');choose.append(option('Choose a project…',''),...projectList().map(p=>option(p.name,p.id)));apply.type='button';apply.disabled=true;
+  choose.setAttribute('aria-label','Project for this item');choose.append(option('Choose a project…',''),...projectOptions({purpose:'work'}));apply.type='button';apply.disabled=true;
   choose.onchange=()=>{apply.disabled=!choose.value;};
   apply.onclick=()=>perform(async()=>{apply.disabled=true;try{await api('/api/work/project',{id:resource.id,revision:draft.revision,project_ids:[choose.value]});await renderDraft();perform(refreshAfterItemChange);}finally{apply.disabled=!choose.value;}});
   row.append(choose,apply);box.append(el('p','notice warning','This item has no project, so there is no repository to choose. Choose its project.'),row);return;
@@ -3514,7 +3514,7 @@ function renderBulkTasks(){
   const shared=(itemsData?.items||[]).filter(t=>taskSelection.has(t.id)&&(t.assignee_person_ids||[]).length>1).length;
   value.append(option(shared?'No owner · remove everyone':'No owner',''));if(shared)value.append(option('Remove the owner · the next person takes over ('+shared+' shared)','__next__'));value.append(...personOptions());}
  // Move to project (2026-12-15): active projects only; "No project" clears the choice. The server drops a milestone of another project.
- else if(action.value==='project_ids'){value=el('select');fillProjects(value,'','No project',[],{activeOnly:true});}
+ else if(action.value==='project_ids'){value=el('select');fillProjects(value,'','No project',[],{purpose:'work'});}
  else if(action.value==='update_note'){value=el('input');value.type='text';value.maxLength=5000;value.placeholder='What changed?';}
  else{value=el('input');value.type='date';}value.setAttribute('aria-label','Bulk value');input.append(value);
   if(['start_date','due_date','waiting'].includes(action.value))for(const [label,day] of quickDates()){const quick=btn('quiet small-action quick-date',label,()=>{value.value=day;},date(day));input.append(quick);}}
@@ -3568,7 +3568,7 @@ function renderTasks() {
  renderWorkGraph();renderManagerControls();$('manager-controls').hidden=itemKind!=='task';
  const today=state.task_summary?.today||new Date().toISOString().slice(0,10), meetings=itemsData.meetings, byId=Object.fromEntries(itemsData.items.map(item=>[item.id,item]));
  const project=$('work-project'), oldProject=project.value||stored('tasks-project')||'';
- project.replaceChildren(option('All',''),option('Unassigned','__none__'),...(state.projects?.projects||[]).map(p=>option(p.name+(p.archived?' · archived':''),p.id)));
+ project.replaceChildren(option('All',''),option('Unassigned','__none__'),...projectOptions());
  if([...project.options].some(o=>o.value===oldProject))project.value=oldProject;
  const inbox=itemKind==='task'&&managerView==='inbox';
  const archived=new Set((state.projects?.projects||[]).filter(p=>p.archived).map(p=>p.id));
@@ -3736,13 +3736,32 @@ function typeSections(type,minutes) {
 // New projects pick from muted colours that read on the dark surfaces; a saved project colour never changes (2026-11-16).
 const PROJECT_PALETTE=['#79afff','#79c995','#d9c56f','#d97bac','#b69af5','#e6a36b','#64c7ba','#d98282','#929d96'];
 function projectDot(project){const dot=el('span','project-dot');if(project?.color)dot.style.background=project.color;dot.title=project?.color?'Project color':'No project color';return dot;}
-function fillProjects(select,value,none,extra=[],{activeOnly=false}={}) { select.replaceChildren(option(none,''),...projectList().filter(p=>!activeOnly||!p.archived||p.id===value).map(p=>option(p.name+(p.archived?' · archived':''),p.id)),...extra); select.value=[...select.options].some(o=>o.value===value)?value:''; }
+function fillProjects(select,value,none,extra=[],{purpose=null,day=null,keep=value}={}) { select.replaceChildren(option(none,''),...projectOptions({purpose,day,keep}),...extra); select.value=[...select.options].some(o=>o.value===value)?value:''; }
+// Which projects take new work (2026-12-20), as app/projects.py decides: Planning and Active take tasks and conversations;
+// On hold also takes meetings; a Completed or Cancelled project takes a meeting of its last day or earlier. The backend checks too.
+const STAGE_ORDER=['active','planning','on_hold','completed','cancelled','archived'],STAGE_LABEL={active:'Active',planning:'Planning',on_hold:'On hold',completed:'Completed',cancelled:'Cancelled',archived:'Archived'};
+function projectTakes(project,purpose,day){
+ if(!project||project.archived)return false;const stage=project.lifecycle||'active';
+ if(purpose==='work')return stage==='active'||stage==='planning';
+ if(stage==='active'||stage==='planning'||stage==='on_hold')return true;
+ return !!day&&!!project.lifecycle_at&&String(day).slice(0,10)<=project.lifecycle_at;
+}
+function projectStageOf(project){return project.archived?'archived':project.lifecycle||'active';}
+function projectLabel(project){const stage=projectStageOf(project);return project.name+(stage==='active'?'':' · '+STAGE_LABEL[stage]);}
+// Three kinds of project list: an assignment ('work' or 'meeting') lists only the projects that take it; the current project
+// of existing work stays as a marked option. A history filter (no purpose) lists every project, grouped by its stage.
+function projectOptions({purpose=null,day=null,keep=null}={}){
+ const rows=projectList().filter(p=>!purpose||projectTakes(p,purpose,day)||p.id===keep),groups=STAGE_ORDER.map(stage=>[stage,rows.filter(p=>projectStageOf(p)===stage)]).filter(([,list])=>list.length);
+ const item=p=>{const node=option(purpose&&!projectTakes(p,purpose,day)?projectLabel(p)+' · current':projectLabel(p),p.id);return node;};
+ if(groups.length<2)return rows.map(item);
+ return groups.map(([stage,list])=>{const group=el('optgroup');group.label=STAGE_LABEL[stage];group.append(...list.map(item));return group;});
+}
 function fillSeries(select,projectId,value,none,extra=[]) { select.replaceChildren(option(none,''),...(projectId?seriesOf(projectId):[]).map(s=>option(s.name,s.id)),...teamSeries().map(s=>option(s.name+' · team',s.id)),...extra); select.value=[...select.options].some(o=>o.value===value)?value:''; select.disabled=select.options.length<2&&!projectId; }
 function syncProjects() {
  registerTypes();
  const signature=JSON.stringify(state.projects); if(signature===lastProjects) return; lastProjects=signature;
  fillProjects($('project-filter'),$('project-filter').value,'All projects',projectList().length?[option('No project','__none__')]:[]); $('project-filter').hidden=!projectList().length;
- fillProjects($('record-project'),$('record-project').value,'No project',[],{activeOnly:true}); fillSeries($('record-series'),$('record-project').value,$('record-series').value,'No series');
+ fillProjects($('record-project'),$('record-project').value,'No project',[],{purpose:'meeting',keep:null}); fillSeries($('record-series'),$('record-project').value,$('record-series').value,'No series');
  fillImportScope();syncRecordPrepare();
  if($('settings-dialog').open) renderProjectSettings();
  if(view==='detail'&&detail) renderScope(detail);
@@ -3762,7 +3781,7 @@ $('import-type').onchange=()=>pickTeamDaily('import');
 $('import-project').onchange=()=>{const team=isTeamSeries($('import-series').value)?$('import-series').value:'';fillSeries($('import-series'),$('import-project').value,team,'No series');if(!team)$('import-type').value=seriesType('');};
 $('import-series').onchange=()=>{$('import-type').value=seriesType($('import-series').value);};
 function fillImportScope({project=$('import-project').value,series=$('import-series').value,type=$('import-type').value}={}){
- fillTypes($('import-type'),type||'general');fillProjects($('import-project'),project,'No project',[],{activeOnly:true});fillSeries($('import-series'),$('import-project').value,series,'No series');
+ fillTypes($('import-type'),type||'general');fillProjects($('import-project'),project,'No project',[],{purpose:'meeting',keep:null});fillSeries($('import-series'),$('import-project').value,series,'No series');
 }
 const importScope=()=>({project_id:$('import-project').value||null,series_id:$('import-series').value||null,meeting_type:$('import-type').value||null});
 // A series brings its default type; the person can still choose another one for this meeting.
@@ -3797,7 +3816,7 @@ function syncScopeSeries(value) {
  $('scope-series-name').hidden=$('scope-series').value!=='__new__';
 }
 function openScopeDialog(d) {
- clearError(); fillProjects($('scope-project'),d.project_id,'No project',[option('New project…','__new__')]); syncScopeSeries(d.series_id);
+ clearError(); fillProjects($('scope-project'),d.project_id,'No project',[option('New project…','__new__')],{purpose:'meeting',day:d.started_at||d.created}); syncScopeSeries(d.series_id);
  $('scope-project-name').value=''; $('scope-series-name').value=''; $('scope-dialog').showModal();
 }
 $('scope-project').onchange=()=>{syncScopeSeries(isTeamSeries($('scope-series').value)?$('scope-series').value:'');if($('scope-project').value==='__new__')$('scope-project-name').focus();};
@@ -4818,8 +4837,8 @@ function projectAssignment(item){
  box.append(summary);
  const hint=el('p','hint',Array.isArray(item.project_ids)?'Manual assignment · preserved during sync':projects.length?'Inherited from linked meetings':'No project inherited. Select projects below, or assign a project to a linked meeting.');box.append(hint);
  const choices=[];
- for(const project of projectList()){
-  const label=el('label','project-choice'),check=el('input');check.type='checkbox';check.checked=(item.effective_project_ids||[]).includes(project.id);label.append(check);if(project.color)label.append(projectDot(project));label.append(document.createTextNode(project.name));box.append(label);choices.push([project.id,check]);
+ for(const project of projectList().filter(p=>projectTakes(p,'work')||(item.effective_project_ids||[]).includes(p.id))){
+  const label=el('label','project-choice'),check=el('input');check.type='checkbox';check.checked=(item.effective_project_ids||[]).includes(project.id);label.append(check);if(project.color)label.append(projectDot(project));label.append(document.createTextNode(projectTakes(project,'work')?project.name:projectLabel(project)));box.append(label);choices.push([project.id,check]);
  }
  const save=el('button','primary small-action','Save projects'),inherit=el('button','secondary small-action','Use meeting projects');save.type=inherit.type='button';
  save.onclick=()=>perform(()=>graphAction('project',{id:item.id,revision:item.revision,project_ids:choices.filter(([,check])=>check.checked).map(([id])=>id)}));
@@ -5047,7 +5066,7 @@ function riskBlock(project){
    actionBtn('quiet danger-text small-action','Delete…',async()=>{if(!(await ask('Delete the risk "'+row.text+'"?',{ok:'Delete',danger:true})))return;await changeRisk({project_id:project.id,action:'delete',id:row.id});toast('Risk deleted');}));
   line.append(main,actions);box.append(line);
  }
- add.append(el('summary','','＋ Risk'),riskForm(project,null));box.append(add);
+ if(projectTakes(project,'work'))add.append(el('summary','','＋ Risk'),riskForm(project,null)),box.append(add);
  return box;
 }
 // Project owner and dates (2026-12-15): the person chooses them; code compares the dates with the open work.
@@ -5146,7 +5165,7 @@ function milestoneBlock(project){
   actions.append(edit,actionBtn('quiet danger-text small-action','Delete…',async()=>{if(!(await ask('Delete the milestone '+row.name+'? '+AtlantaUX.count(row.total,'linked task')+' stay in the project without it.',{ok:'Delete',danger:true})))return;await changeMilestone({project_id:project.id,action:'delete',id:row.id});toast('Milestone deleted');}));
   line.append(main,actions);box.append(line);
  }
- add.append(el('summary','','＋ Milestone'),milestoneForm(project,null));box.append(add);
+ if(projectTakes(project,'work'))add.append(el('summary','','＋ Milestone'),milestoneForm(project,null)),box.append(add);
  return box;
 }
 async function loadWorkspace(){
@@ -5255,7 +5274,7 @@ function renderWorkspace(){
  }else if(['work','task','decision','question'].includes(workspaceSection)){
   // The tools of the Work tab stand in one row (2026-12-19, Stitch): New task, the kind and the task state.
   const tools=el('div','workspace-work-tools');box.append(tools);
-  if(data.project_id&&data.project_id!=='__none__'&&!data.projects.find(p=>p.id===data.project_id)?.archived)tools.append(actionBtn('primary','New task in this project',()=>openManualTask()));
+  if(data.project_id&&data.project_id!=='__none__'&&projectTakes(data.projects.find(p=>p.id===data.project_id),'work'))tools.append(actionBtn('primary','New task in this project',()=>openManualTask()));
   const filter=el('select');filter.setAttribute('aria-label','Work kind');filter.append(option('All work',''),...Object.entries(kinds).map(([key,title])=>option(title,key)));
   filter.value=workspaceSection==='work'?workspaceWorkKind:workspaceSection;filter.hidden=!visible.length;
   filter.onchange=()=>{workspaceSection='work';workspaceWorkKind=filter.value;workspaceTaskStatus='open';workspaceHistoryQuery='';workspaceHistoryLimit=20;renderWorkspace();syncRoute(true);};tools.append(filter);
@@ -6040,7 +6059,7 @@ const selectedConversations=new Map();
 function syncConversationFilters(){
  fillProjects($('conversation-project'),$('conversation-project').value,'All projects',[option('Unassigned','__none__')]);
  fillSeries($('conversation-series'),$('conversation-project').value,$('conversation-series').value,'All series');
- fillProjects($('conversation-bulk-project'),$('conversation-bulk-project').value,'No project');
+ fillProjects($('conversation-bulk-project'),$('conversation-bulk-project').value,'No project',[],{purpose:'meeting',keep:null});
  fillSeries($('conversation-bulk-series'),$('conversation-bulk-project').value,$('conversation-bulk-series').value,'Keep series when project stays the same');
 }
 async function openConversations(){
@@ -6070,7 +6089,7 @@ async function loadMoreConversations(){
 }
 function conversationProjectChoices(ids=[]){
  const box=el('div','conversation-project-choices'),choices=[];
- for(const p of projectList()){const label=el('label','project-choice'),check=el('input');check.type='checkbox';check.checked=ids.includes(p.id);label.append(check,document.createTextNode(p.name));box.append(label);choices.push([p.id,check]);}
+ for(const p of projectList().filter(p=>projectTakes(p,'work')||ids.includes(p.id))){const label=el('label','project-choice'),check=el('input');check.type='checkbox';check.checked=ids.includes(p.id);label.append(check,document.createTextNode(projectTakes(p,'work')?p.name:projectLabel(p)));box.append(label);choices.push([p.id,check]);}
  return {box,value:()=>choices.filter(([,check])=>check.checked).map(([id])=>id)};
 }
 function attachmentCard(row){return conversationCard(row,{onChange:loadWorkspace});}
@@ -6170,7 +6189,7 @@ function meetingCard(m,{variant='list',participants=null,select=null,onChange=nu
  for(const project of projects)chips.append(projectChip(project));
  // The project picker: "+ Add project" for a meeting without one, "Change project…" in the menu otherwise.
  const picker=el('details','project-pick'),summary=el('summary','add-project','＋ Add project'),pick=el('select'),save=el('button','primary small-action','Save'),cancel=el('button','secondary small-action','Cancel');
- compactAction(summary,'plus');summary.hidden=!!projects.length;pick.setAttribute('aria-label','Project for '+m.title);fillProjects(pick,ids[0]||'','No project');save.type=cancel.type='button';
+ compactAction(summary,'plus');summary.hidden=!!projects.length;pick.setAttribute('aria-label','Project for '+m.title);fillProjects(pick,ids[0]||'','No project',[],{purpose:'meeting',day:m.started_at||m.created});save.type=cancel.type='button';
  cancel.onclick=()=>{picker.open=false;};
  save.onclick=()=>perform(async()=>{await api('/api/meetings/'+m.id+'/scope',{project:pick.value?{id:pick.value}:null,series:m.series_id&&(pick.value&&pick.value===m.project_id||isTeamSeries(m.series_id))?{id:m.series_id}:null});picker.open=false;state=await api('/api/state');renderState();lastTasks='';toast(pick.value?'Meeting moved to '+(projectList().find(p=>p.id===pick.value)?.name||'the project'):'Meeting removed from its project');if(onChange)await onChange();});
  const pickBody=el('div','project-pick-body');pickBody.append(pick,save,cancel);picker.append(summary,pickBody);chips.append(picker);
@@ -6336,13 +6355,13 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  if(mention!==null||questionSource!==null||decisionSource!==null||question?.origin)meeting.disabled=true;
  const project=el('select');project.setAttribute('aria-label','Project');
  const initial=projectId?projectId:source?(Object.hasOwn(source,'capture_project_id')?source.capture_project_id:contextProject()):((state.meetings||[]).find(m=>m.id===meetingId)?.project_id||(view==='projects'?contextProject():($('work-project').value!=='__none__'?$('work-project').value:'')));
- fillProjects(project,initial||'','No project',[],{activeOnly:true});
+ fillProjects(project,initial||'','No project',[],{purpose:'work',keep:null});
  // A task links to one milestone of its project (2026-12-14), here as in Edit task: the list follows the project.
  const milestone=el('select');milestone.setAttribute('aria-label','Milestone');
  const milestoneOptions=()=>{const chosen=milestone.value,rows=((state.projects?.projects||[]).find(p=>p.id===project.value)?.milestones||[]).filter(m=>!m.reached).map(m=>option(m.name+(m.target_date?' · '+date(m.target_date):''),m.id));
   milestone.replaceChildren(option('No milestone',''),...rows);milestone.value=rows.some(o=>o.value===chosen)?chosen:'';milestone.closest?.('label')?.toggleAttribute('hidden',!rows.length);};
  milestone.onchange=()=>editorDirty.set(dirtyKey,true);
- let projectEdited=false;project.onchange=()=>{projectEdited=true;editorDirty.set(dirtyKey,true);milestoneOptions();};meeting.onchange=()=>{if(!projectEdited){fillProjects(project,(state.meetings||[]).find(m=>m.id===meeting.value)?.project_id||'','No project',[],{activeOnly:true});milestoneOptions();}};
+ let projectEdited=false;project.onchange=()=>{projectEdited=true;editorDirty.set(dirtyKey,true);milestoneOptions();};meeting.onchange=()=>{if(!projectEdited){fillProjects(project,(state.meetings||[]).find(m=>m.id===meeting.value)?.project_id||'','No project',[],{purpose:'work',keep:null});milestoneOptions();}};
  const actions=el('div','action-group editor-actions'),save=el('button','primary','Create task'),cancel=el('button','secondary','Cancel'),draft=btn('secondary','Draft with AI…'),improve=btn('secondary','Improve with AI');save.type=cancel.type=draft.type=improve.type='button';actions.append(cancel,draft,improve,save);
  // An action from a 1:1 starts the draft with its text, owner and due date; the person still edits and creates it.
  text.value=startText;details.value=startDetails||'';
@@ -6680,7 +6699,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  itemsData??={items:[],meetings:{},graph:{}};const at=(itemsData.items||[]).findIndex(row=>row.id===id);if(at<0)itemsData.items.push(item);else itemsData.items[at]=item;
  const dialog=$('task-panel'),box=$('task-panel-body');
  // The Project field names the current projects, so the editor shows them in one place.
- const currentProjects=(item.effective_project_ids||[]).map(key=>projectList().find(p=>p.id===key)?.name||'Removed project');
+ const currentProjects=(item.effective_project_ids||[]).map(key=>{const p=projectList().find(x=>x.id===key);return p?projectLabel(p):'Removed project';});
  const panelHead=el('div','task-panel-head');// The title is in the Title field; the heading names the action, so the title does not show two times.
  const panelTitle=el('h2','task-card-title',item.acceptance_state==='proposed'?'Proposed task':'Edit task');panelTitle.id='task-panel-title';
  const panelTags=el('div','task-panel-tags');for(const key of item.effective_project_ids||[]){const p=projectList().find(x=>x.id===key);if(p)panelTags.append(projectChip(p));}panelTags.append(el('span','task-panel-id','#TASK-'+String(item.id).slice(0,6)));
@@ -6690,7 +6709,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const area=el('textarea');area.value=item.text;area.maxLength=1000;area.rows=1;area.required=true;area.setAttribute('aria-label','Title');area.placeholder='What needs to be done?';area.autofocus=item.acceptance_state==='proposed'||!AtlantaTasks.isOpen(item);// The close mark is first in the head; a proposal starts at its title, open work at its update.
  const details=el('textarea');details.value=item.details||'';details.maxLength=5000;details.rows=4;details.setAttribute('aria-label','Description');details.placeholder='Context, scope and links (optional)';
  const criterion=el('textarea');criterion.value=item.completion_criteria||'';criterion.maxLength=5000;criterion.rows=2;criterion.setAttribute('aria-label','Expected result');criterion.placeholder='How do we know it is done? (optional)';
- const project=el('select');project.setAttribute('aria-label','Project');project.append(option(currentProjects.length?currentProjects.join(', '):'No project','keep'),...(currentProjects.length?[option('No project','none')]:[]),...(state.projects?.projects||[]).map(p=>option(p.name,p.id)));project.value='keep';
+ const project=el('select');project.setAttribute('aria-label','Project');project.append(option(currentProjects.length?currentProjects.join(', '):'No project','keep'),...(currentProjects.length?[option('No project','none')]:[]),...projectOptions({purpose:'work'}));project.value='keep';
  // A task links to one milestone of its project (2026-12-14); the list follows the project chosen here.
  const milestone=el('select');milestone.setAttribute('aria-label','Milestone');
  const milestoneOptions=()=>{const ids=project.value==='keep'?(item.effective_project_ids||[]):project.value==='none'?[]:[project.value],chosen=milestone.value||item.milestone_id||'';
@@ -7199,7 +7218,7 @@ function jumpSources(){
  return [
   go('Today','open-today'),{...go('My Work','open-tasks'),run:()=>{if(SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';return $('open-tasks').onclick();}},go('Projects','open-projects'),go('Team','open-team'),go('Library','open-conversations'),go('Calendar','open-calendar'),go('Prepare me','open-prepare'),go('Search & ask','open-find'),go('Gmail','open-gmail'),go('Google Chat','open-chat'),go('GitHub','open-github'),go('AgentMail','open-agentmail'),
   act('New meeting',()=>$('new-meeting').onclick()),act('New task',()=>openManualTask()),act('Weekly review',()=>openWeekly('')),act('Settings',()=>openSettings()),act('Keyboard shortcuts',()=>openShortcuts()),
-  ...projectList().map(p=>({group:'Projects',title:p.name,detail:p.archived?'Archived':'Project',run:()=>openProject(p.id)})),
+  ...projectList().map(p=>({group:'Projects',title:p.name,detail:projectStageOf(p)==='active'?'Project':STAGE_LABEL[projectStageOf(p)],run:()=>openProject(p.id)})),
   ...(state?.people||[]).map(p=>({group:'People',title:p.name,detail:'Person',run:()=>openTeamPerson(p.id)})),
   ...(state?.meetings||[]).map(m=>({group:'Meetings',title:m.title,detail:[date(m.created),projects.get(m.project_id)].filter(Boolean).join(' · '),run:()=>openMeeting(m.id)})),
   ...(itemsData?.items||[]).filter(i=>i.kind==='task'&&!i.dismissed&&i.acceptance_state!=='proposed'&&AtlantaTasks.isOpen(i)).map(i=>({group:'Tasks',title:i.text,detail:[AtlantaTasks.STATES[AtlantaTasks.workflow(i)],...(i.effective_project_ids||[]).map(id=>projects.get(id))].filter(Boolean).join(' · '),run:()=>openTaskPanel(i.id)})),
@@ -7259,7 +7278,7 @@ function renderCaptureSetup(){
  if(!captureInitialized){captureInitialized=true;if(saved?.data){applyCaptureSetup(recordingSetupDraft(),true);return;}}
  const errors=[];
  for(const [id,value] of Object.entries(captureMissing)){
-  const available=id==='record-project'?projectList().some(p=>p.id===value):id==='record-series'?isTeamSeries(value)||seriesOf($('record-project').value).some(p=>p.id===value):typeList().some(p=>p.id===value);
+  const available=id==='record-project'?projectList().some(p=>p.id===value&&projectTakes(p,'meeting')):id==='record-series'?isTeamSeries(value)||seriesOf($('record-project').value).some(p=>p.id===value):typeList().some(p=>p.id===value);
   if(!available){if(![...$(id).options].some(o=>o.value===value))$(id).append(option('Unavailable · choose another',value));$(id).value=value;errors.push(id==='record-project'?'Choose a project; the previous one is unavailable.':id==='record-series'?'Choose a series; the previous one is unavailable in this project.':'Choose a meeting type; the previous one is unavailable.');}
  }
  if(captureWantedMic){const matches=state.devices.filter(d=>d.name===captureWantedMic);if(matches.length===1)$('microphone').value=String(matches[0].id);else{if(![...$('microphone').options].some(o=>o.value==='__missing__'))$('microphone').append(option('Choose microphone · '+captureWantedMic,'__missing__'));$('microphone').value='__missing__';errors.push('Choose the microphone; the previous device is unavailable or ambiguous.');}}
@@ -7290,7 +7309,7 @@ function syncReviewPanel(){
 function reviewRouting(item){
  const box=el('div','review-routing'),names=ids=>ids.map(id=>projectList().find(p=>p.id===id)?.name).filter(Boolean).join(' · ');
  const project=el('select');project.setAttribute('aria-label','Project');
- project.append(option(item.project_ids===null?'Meeting project'+(item.effective_project_ids.length?' · '+names(item.effective_project_ids):' · none'):'Use the meeting project','inherit'),...projectList().map(p=>option(p.name,p.id)));
+ project.append(option(item.project_ids===null?'Meeting project'+(item.effective_project_ids.length?' · '+names(item.effective_project_ids):' · none'):'Use the meeting project','inherit'),...projectOptions({purpose:'work',keep:item.project_ids?.length===1?item.project_ids[0]:null}));
  if(item.project_ids&&item.project_ids.length>1){const several=option('Several · '+names(item.project_ids),'several');several.disabled=true;project.append(several);}
  project.value=item.project_ids===null?'inherit':item.project_ids.length===1?item.project_ids[0]:'several';
  project.onchange=()=>perform(async()=>{

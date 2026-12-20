@@ -13,7 +13,7 @@ const src=fs.readFileSync('web/app.js','utf8');
 })().catch(e=>{console.error(e);process.exitCode=1});
 // Move to project (2026-12-15): active projects only, "No project" sends an empty list, one project otherwise.
 assert.match(src,/option\('Move to project','project_ids'\),option\('Set start date','start_date'\)/);
-assert.match(src,/else if\(action\.value==='project_ids'\)\{value=el\('select'\);fillProjects\(value,'','No project',\[\],\{activeOnly:true\}\);\}/);
+assert.match(src,/else if\(action\.value==='project_ids'\)\{value=el\('select'\);fillProjects\(value,'','No project',\[\],\{purpose:'work'\}\);\}/);
 assert.match(src,/action\.value==='project_ids'\?\{project_ids:value\.value\?\[value\.value\]:\[\]\}:/);
 console.log('Bulk Move to project PASS: active projects, one or none.');
 // Move to project confirmation (2026-12-15): counted from the selected tasks before anything changes.

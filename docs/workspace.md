@@ -25,6 +25,11 @@ Existing tasks, meetings and conversations keep their project, and you can still
 Completed or Cancelled project still takes a meeting dated on or before the day of its stage, as a correction of the
 history. Without that day, it does not.
 
+The project lists follow the same rule. A list that assigns work shows only the projects that take it, in Active and
+Planning groups. The current project of existing work stays in the list, marked with its stage and "current". A filter
+for history (Library, Search & ask, Team, Prepare me) shows every project, grouped by its stage. Projects without new
+work have no **New task in this project**, **＋ Milestone** or **＋ Risk**.
+
 A **Completed** project with later work offers **Make project active** (2026-12-17): an open task that was not open when you
 completed it, or one that was finished and reopened after that. **Keep Completed** hides the offer until there is later work. Atlanta never
 changes the stage by itself.

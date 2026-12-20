@@ -3,7 +3,7 @@ const src=fs.readFileSync('web/app.js','utf8');
 function el(tag,cls='',text=''){return {tag,cls,text,children:[],append(...nodes){this.children.push(...nodes)}};}
 const walk=n=>[n,...n.children.filter(n=>typeof n==='object'&&n.children).flatMap(walk)],calls=[];
 const c=vm.createContext({el,projectList:()=>[{id:'p',name:'Platform'}],document:{createTextNode:text=>({text})},perform:fn=>fn(),graphAction:async(...args)=>calls.push(args)});
-vm.runInContext(src.slice(src.indexOf('function projectAssignment('),src.indexOf('// Saved links between work items')),c);
+vm.runInContext(src.slice(src.indexOf('// Which projects take new work'),src.indexOf('function fillSeries('))+src.slice(src.indexOf('function projectAssignment('),src.indexOf('// Saved links between work items')),c);
 c.item={id:'task',revision:7,project_ids:null,effective_project_ids:[]};let box=vm.runInContext('projectAssignment(item)',c),nodes=walk(box);
 assert.ok(nodes.find(n=>n.cls==='hint').text.startsWith('No project inherited.'));
 const actions=nodes.find(n=>n.cls.includes('project-assignment-actions'));assert.equal(actions.children.length,2);assert.equal(actions.children[0].cls,'primary small-action');

@@ -30,7 +30,7 @@ class ProjectEditorTests(Base):
         garden = self.get(made['id'])
         self.assertEqual(self.s.project_profile(garden), dict(name='Garden', color='#5b8def', goal='Grow food', owner_person_id=self.ana,
                                                               start_date='2026-03-01', target_date='2026-09-30', other_names=['Beds'],
-                                                              description=None, short_code=None, links=[], repositories=[]))
+                                                              description=None, short_code=None, links=[], repositories=[], kind='delivery'))
         self.assertEqual(garden['lifecycle'], 'planning')
         # A name in use is refused, so the editor keeps the draft; the existing project does not change (2026-12-20).
         with self.assertRaisesRegex(ValueError, 'A project named Garden already exists. Your entries are not saved'):
@@ -140,6 +140,34 @@ class ProfileTextTests(Base):
             data = dict(base, projects=[base['projects'][0], dict(base['projects'][1], **change)])
             with self.assertRaises(ValueError, msg=change):
                 Projects._valid_library(None, data)
+
+
+class ProjectKindTests(Base):
+    """Delivery or Ongoing (2026-12-20): Delivery is the default; Ongoing needs no target date and no milestone."""
+
+    def test_the_kind_is_saved_kept_in_a_backup_and_changes_nothing_else(self):
+        key = self.s.create_project('Platform', goal='Run the APIs', profile=dict(kind='ongoing'))['id']
+        self.assertEqual(self.get(key)['kind'], 'ongoing')
+        self.assertEqual(self.s.project_profile(self.get(self.s.create_project('Shed')['id']))['kind'], 'delivery')
+        with self.assertRaisesRegex(ValueError, 'Delivery or Ongoing'):
+            self.s.save_project_profile(dict(id=key, values=dict(kind='service')))
+        self.s.save_project_profile(dict(id=key, values=dict(kind='delivery')))
+        self.assertEqual((self.get(key).get('kind'), self.get(key)['goal']), (None, 'Run the APIs'))
+        self.s.save_project_profile(dict(id=key, values=dict(kind='ongoing')))
+        name = self.s.create_backup()['created']['name']
+        other = MeetingService(self.root / 'other', PROJECT, google=FakeGoogle(), backup_dir=self.root / 'backups'); self.addCleanup(other.close)
+        other.restore_backup(name)
+        self.assertEqual(next(p for p in other.projects.data['projects'] if p['name'] == 'Platform')['kind'], 'ongoing')
+
+    def test_ongoing_health_needs_no_target_date_or_milestone(self):
+        from app.project_health import health
+        task = dict(kind='task', status='open', workflow_state='todo', text='Answer requests')
+        self.assertEqual(health({}, [task], [], {}, '2026-12-20')['state'], 'no_dates')
+        self.assertEqual(health({'kind': 'ongoing'}, [task], [], {}, '2026-12-20')['state'], 'on_track')
+        self.assertEqual(health({}, [], [], {}, '2026-12-20')['state'], 'no_plan')
+        self.assertEqual(health({'kind': 'ongoing'}, [], [], {}, '2026-12-20')['state'], 'on_track')
+        late = dict(task, due_date='2026-12-01')
+        self.assertEqual(health({'kind': 'ongoing'}, [late], [], {}, '2026-12-20')['state'], 'attention', 'past due work still needs attention')
 
 
 if __name__ == '__main__':

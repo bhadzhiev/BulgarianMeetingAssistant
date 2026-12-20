@@ -123,7 +123,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - The project profile (2026-12-20, `app/projects.py`): one editor for New and Edit project (`save_project_profile`, all
   fields or none, `expected` against a concurrent change). Description, short code (unique, case-insensitive) and links
   (https only, no credentials) are local: no AI request reads them; only the goal goes to AI. Every new project field
-  needs validation in `_valid_library`, a rule in `merge` (restore) and tests in the same PR.
+  needs validation in `_valid_library`, a rule in `merge` (restore) and tests in the same PR. The project type (`kind`,
+  2026-12-20): Delivery by default (not stored) or Ongoing by explicit choice; Ongoing setup and health need no target date
+  or milestone (`project_health.health`, `setupSteps`).
 - A task is always in the project of its milestone, on every path that moves it (`_foreign_milestone`, 2026-12-17). A deleted project or
   person leaves every task first: names stay as text, links go, and the history keeps the change.
 - A change in several stores goes through `_as_a_whole` (`app/recovery.py`, 2026-12-17): name every file that it can write before the first

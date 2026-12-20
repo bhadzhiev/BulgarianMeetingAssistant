@@ -96,6 +96,12 @@ them behind one line, **N tasks in On hold projects**. These stay in Today: a ta
 and a promise or an agreement to help. A task that also has another live project that is not On hold is not paused. My Work and the project page
 show all tasks, and no task changes. When the project is Active again, its tasks return to both views.
 
+**Project type** (2026-12-20): **Delivery** (the default) or **Ongoing**, chosen in the project editor. Atlanta never
+chooses it, and a change keeps every other field. An Ongoing project, such as a service or a team, needs no target date
+and no milestone: its setup asks only for a goal and an owner, and its health is not "No plan yet" or "Not enough
+dates" because of them. Past-due, blocked and late work still need attention. It can still have dates, milestones and
+risks.
+
 A Planning or Active project without a goal, an owner, a target date or a milestone shows **Set up this project**
 (2026-12-20: On hold, Completed, Cancelled and archived projects get no setup advice). **Edit project** sets the goal,
 the owner and the target date; **Add milestone** opens the Overview with the milestone form ready. The

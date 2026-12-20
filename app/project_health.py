@@ -113,11 +113,13 @@ def health(project: dict, tasks: list[dict], milestones: list[dict], schedule: d
         return dict(state='off_track', reasons=red + amber)
     if amber:
         return dict(state='attention', reasons=amber)
-    if not (open_ or milestones or risks or project.get('target_date')):
+    # An Ongoing project (2026-12-20) needs no target date and no milestone: their absence is no gap in its plan.
+    ongoing = project.get('kind') == 'ongoing'
+    if not ongoing and not (open_ or milestones or risks or project.get('target_date')):
         return dict(state='no_plan', reasons=['No open tasks, dates, milestones or risks yet'])
     dated = project.get('target_date') or any(m.get('target_date') or m.get('start_date') for m in milestones if m.get('state') != 'reached') \
         or any(t.get('due_date') for t in open_)
-    if open_ and not dated:
+    if open_ and not dated and not ongoing:
         return dict(state='no_dates', reasons=[f'{len(open_)} open {"task" if len(open_) == 1 else "tasks"} without a due date',
                                                'Set a target date, a milestone date or due dates to measure progress'])
     reasons = [f'{len(open_)} open {"task" if len(open_) == 1 else "tasks"}, none past due or blocked'] if open_ else ['No open tasks']

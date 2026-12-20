@@ -5017,7 +5017,7 @@ function projectDetails(project){
  const box=el('section','project-details'),owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name;
  const head=el('div','milestone-top');head.append(el('h3','','Project details'));const [tone,label]=PROJECT_SCHEDULE[project.schedule?.state]||[];if(label)head.append(statusBadge({tone,label}));
  head.append(actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace)));
- const facts=el('dl','project-details-fields');for(const [name,value] of [['Short code',project.short_code||'None'],['Owner',owner||'No owner'],['Start',project.start_date?date(project.start_date):'Not set'],['Target',project.target_date?date(project.target_date):'Not set'],['Goal',project.goal||'No goal yet'],['Description',project.description||'None'],['Other names',(project.other_names||[]).join(', ')||'None']])facts.append(el('dt','',name),el('dd','',value));
+ const facts=el('dl','project-details-fields');for(const [name,value] of [['Type',project.kind==='ongoing'?'Ongoing':'Delivery'],['Short code',project.short_code||'None'],['Owner',owner||'No owner'],['Start',project.start_date?date(project.start_date):'Not set'],['Target',project.target_date?date(project.target_date):'Not set'],['Goal',project.goal||'No goal yet'],['Description',project.description||'None'],['Other names',(project.other_names||[]).join(', ')||'None']])facts.append(el('dt','',name),el('dd','',value));
  const repos=el('dd','project-links');for(const name of project.repositories||[]){const a=el('a','repo-link',name);a.href='https://github.com/'+name;a.target='_blank';a.rel='noopener noreferrer';a.title='Open '+name+' on GitHub';repos.append(a);}if(!repos.children.length)repos.textContent='None';facts.append(el('dt','','Repositories'),repos);
  const links=el('dd','project-links');for(const link of project.links||[]){const a=el('a','',LINK_CATEGORIES[link.category]+' · '+link.title);a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.title=link.description||link.url;links.append(a);}if(!links.children.length)links.textContent='None';facts.append(el('dt','','Links'),links);
  box.append(head,facts);if(project.schedule?.notes?.length)box.append(el('p','hint project-schedule',project.schedule.notes.join(' · ')));
@@ -5086,7 +5086,8 @@ function projectStage(project,items){
 }
 // Project setup (2026-12-16): a project grows its plan step by step, beside the work it already has. Code finds the
 // candidates (a task without a project whose repository is one of the project's); the person adds each one. No AI.
-function setupSteps(project){return [['goal','A goal',!!project.goal],['owner','An owner',!!project.owner_person_id],['target','A target date',!!project.target_date],['milestone','A first milestone',!!(project.milestones||[]).length]];}
+// An Ongoing project (2026-12-20) needs no target date and no milestone, so its setup has two steps.
+function setupSteps(project){return [['goal','A goal',!!project.goal],['owner','An owner',!!project.owner_person_id],['target','A target date',!!project.target_date],['milestone','A first milestone',!!(project.milestones||[]).length]].filter(([key])=>project.kind!=='ongoing'||key==='goal'||key==='owner');}
 function setupCandidates(project,items){
  const repos=new Set((project.repositories||[]).map(r=>r.toLowerCase()));if(!repos.size||typeof projectTakes==='function'&&!projectTakes(project,'work'))return [];
  return items.filter(i=>i.kind==='task'&&AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed'&&!i.dismissed&&!(i.effective_project_ids||[]).length&&repos.has((i.destination_repository||'').toLowerCase()));
@@ -5172,7 +5173,7 @@ function projectCard(project){
  if(next)card.append(el('span','project-card-next','Next: '+next.name+(next.target_date?' · '+date(next.target_date):'')));
  const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));
  card.append(el('span','hint',counts.join(' · ')||'No meetings or work yet'));
- const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,plan=[owner&&'Owner '+owner,project.start_date&&'Start '+date(project.start_date),project.target_date&&'Target '+date(project.target_date)].filter(Boolean);if(plan.length)card.append(el('span','hint project-card-plan',plan.join(' · ')));
+ const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,plan=[project.kind==='ongoing'&&'Ongoing',owner&&'Owner '+owner,project.start_date&&'Start '+date(project.start_date),project.target_date&&'Target '+date(project.target_date)].filter(Boolean);if(plan.length)card.append(el('span','hint project-card-plan',plan.join(' · ')));
  card.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('workspace-project').value=project.id;await loadWorkspace();});return card;
 }
 function renderProjectBrowser(data){
@@ -5999,7 +6000,7 @@ $('workspace-project').onchange=()=>perform(async()=>{if(!(await leaveEdits())){
 $('workspace-refresh').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;itemsData=await api('/api/items?light=1');await loadWorkspace();});
 // One project editor (2026-12-20): New project and Edit project share it. Only the name is required; the stage is chosen
 // here only for a new project, because a later stage has its own review. The dialog stays open until the save works.
-function projectProfile(p){return {name:p.name,color:p.color||null,goal:p.goal||null,owner_person_id:p.owner_person_id||null,start_date:p.start_date||null,target_date:p.target_date||null,other_names:p.other_names||[],description:p.description||null,short_code:p.short_code||null,links:p.links||[],repositories:p.repositories||[]};}
+function projectProfile(p){return {name:p.name,color:p.color||null,goal:p.goal||null,owner_person_id:p.owner_person_id||null,start_date:p.start_date||null,target_date:p.target_date||null,other_names:p.other_names||[],description:p.description||null,short_code:p.short_code||null,links:p.links||[],repositories:p.repositories||[],kind:p.kind||'delivery'};}
 // Named links (2026-12-20): https only, never a user name or password in the address, as app/projects.py checks.
 const LINK_CATEGORIES={documentation:'Documentation',production:'Production',development:'Development',testing:'Testing',monitoring:'Monitoring',infrastructure:'Infrastructure',api:'API',design:'Design',vendor:'Vendor',other:'Other'};
 function linkProblem(value){let url;try{url=new URL(String(value||'').trim());}catch{return 'Enter a link as an https address';}if(url.protocol!=='https:'||!url.hostname)return 'Enter a link as an https address';if(url.username||url.password||/@/.test(String(value).split('/')[2]||''))return 'A link cannot contain a user name or password';return '';}
@@ -6027,7 +6028,7 @@ async function refreshRepoChoices(){const turn=++repoCatalogTurn;$('project-repo
 // Unlinking a repository that tasks use as their destination asks first, as the old repository editor did.
 async function confirmUnlinks(project,repos){const card=(workspaceData?.projects||[]).find(p=>p.id===project.id)||project,removed=(project.repositories||[]).filter(r=>!repos.some(n=>n.toLowerCase()===r.toLowerCase())),used=removed.filter(r=>card.repository_usage?.[r]);
  if(!used.length)return true;return ask('Unlink '+used.join(', ')+' from '+project.name+'?\n\n'+used.map(r=>AtlantaUX.count(card.repository_usage[r],'task')+' use '+r+' as their destination and may need a new repository.').join('\n')+'\n\nExisting GitHub issues and links stay.',{ok:'Unlink and save',cancel:'Keep editing'});}
-function projectEditorValues(){return {description:$('project-description').value.trim(),short_code:$('project-code').value.trim(),links:[...$('project-links').children].map(row=>row.value()).filter(l=>l.title||l.url),name:$('project-name').value.trim(),color:$('project-color').value,goal:$('project-goal').value.trim(),owner_person_id:$('project-owner').value||null,start_date:$('project-start').value||null,target_date:$('project-target').value||null,other_names:$('project-names').value.split(',').map(n=>n.trim()).filter(Boolean)};}
+function projectEditorValues(){return {kind:$('project-kind').value,description:$('project-description').value.trim(),short_code:$('project-code').value.trim(),links:[...$('project-links').children].map(row=>row.value()).filter(l=>l.title||l.url),name:$('project-name').value.trim(),color:$('project-color').value,goal:$('project-goal').value.trim(),owner_person_id:$('project-owner').value||null,start_date:$('project-start').value||null,target_date:$('project-target').value||null,other_names:$('project-names').value.split(',').map(n=>n.trim()).filter(Boolean)};}
 function askProject(project=null,save=null,{section=null}={}){return new Promise(resolve=>{
  const dialog=$('project-dialog'),form=$('project-form'),edit=!!project;let result=null;
  $('project-dialog-title').textContent=edit?'Edit project':'New project';$('project-ok').textContent=edit?'Save project':'Create project';$('project-error').hidden=true;
@@ -6039,7 +6040,7 @@ function askProject(project=null,save=null,{section=null}={}){return new Promise
  // The choices come from the cache of GitHub sync; opening the editor never asks GitHub (2026-12-20).
  if(typeof api==='function')api('/api/github/repos/status').then(fillRepoChoices).catch(()=>{$('project-repos-status').textContent='No cached repository list. Paste an address, or connect GitHub.';});
  $('project-owner').replaceChildren(option('No owner',''),...personOptions(state.people||[]));$('project-owner').value=project?.owner_person_id||'';
- $('project-description').value=project?.description||'';$('project-code').value=project?.short_code||'';
+ $('project-description').value=project?.description||'';$('project-code').value=project?.short_code||'';$('project-kind').value=project?.kind||'delivery';
  $('project-links').replaceChildren(...(project?.links||[]).map(projectLinkRow));$('project-links-field').open=!!project?.links?.length;$('project-link-add').onclick=()=>{const row=projectLinkRow();$('project-links').append(row);row.querySelector?.('input')?.focus();};
  $('project-start').value=project?.start_date||'';$('project-target').value=project?.target_date||'';$('project-names').value=(project?.other_names||[]).join(', ');$('project-matching').open=!!project?.other_names?.length;
  form.onsubmit=event=>{event.preventDefault();if(!$('project-name').value.trim()){$('project-name').reportValidity();return;}if(!validDates(form))return;

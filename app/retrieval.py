@@ -105,3 +105,33 @@ def select(hits: list[dict], load, budget: int = BUDGET_CHARS) -> dict:
                     meetings_matched=len(meetings), meetings_used=len({r.get('meeting_id') for r in chosen if r.get('meeting_id')}),
                     complete=len(chosen) == len(notes) + len(windows) and len(hits) < CANDIDATES)
     return dict(sources=[{k: v for k, v in r.items() if k != 'rank'} for r in chosen], coverage=coverage)
+
+
+# Names of one thing (2026-12-20, Ask Atlanta PR 2): a project's name, short code and other names, and the variants of a
+# vocabulary entry. A question that uses one name also finds the others, as exact phrases. Nothing is guessed: only the
+# names that the person registered count.
+def _named(text, name) -> bool:
+    import re
+    return bool(name) and re.search(r'(?<!\w)' + re.escape(name.casefold()) + r'(?!\w)', text.casefold()) is not None
+
+
+def name_groups(projects, vocabulary_entries) -> list[list[str]]:
+    groups = []
+    for project in projects:
+        names = [project['name'], project.get('short_code') or '', *(project.get('other_names') or [])]
+        groups.append([n for n in dict.fromkeys(n.strip() for n in names) if n])
+    for entry in vocabulary_entries:
+        names = [entry['term'], *entry.get('aliases', [])]
+        group = [n for n in dict.fromkeys(n.strip() for n in names) if n]
+        if len(group) > 1:
+            groups.append(group)
+    return groups
+
+
+def expand(question: str, groups) -> tuple[str, list[str]]:
+    """The question with the other names of every name it uses, and those added names."""
+    added = []
+    for group in groups:
+        if any(_named(question, name) for name in group):
+            added += [name for name in group if not _named(question, name) and name not in added]
+    return (question + ' ' + ' '.join('"' + name.replace('"', ' ') + '"' for name in added)).strip(), added

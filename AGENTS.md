@@ -108,7 +108,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   project, because tasks without a project take the project of their meeting.
 - Answer evidence (2026-12-20, Ask Atlanta PR 1, `app/retrieval.py`): transcript hits become windows with their turns,
   windows merge, notes and windows share one budget, and `coverage` reports what matched and what was used; say when
-  coverage is incomplete.
+  coverage is incomplete. AI PR 2: `retrieval.expand` adds registered other names (projects, vocabulary aliases);
+  `MeetingService.project_evidence` is the confirmed project scope (own meetings + confirmed parts + project items);
+  related discussions only with `related`, marked `scope: related`.
 - Projects of single notes lines (2026-12-20): `daily-projects.json` also keeps `notes` choices (`daily_projects.save_notes`,
   `note_projects`, `note_moments`) for every meeting type; write the file only through `_write`, which keeps the other parts.
 - The project of a daily topic is the person's choice (`daily-projects.json` of the meeting, 2026-12-17). It keeps the moments of the topic,

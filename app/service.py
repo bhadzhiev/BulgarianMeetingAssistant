@@ -2567,7 +2567,45 @@ class MeetingService:
     SEARCH_GROUPS = {'decisions': {'decision'}, 'tasks': {'task'}, 'notes': {'summary', 'next_step', 'question', 'observation', 'marker'},
                      'transcript': {'transcript', 'draft'}}
 
-    def find(self, query, kind='', project='', limit=40):
+    def project_evidence(self, project_id):
+        """Where a project is confirmed (2026-12-20, Ask Atlanta PR 2): its meetings, and in other meetings only the parts that
+        the person put into it — notes lines, daily topics, saved excerpts and notes passages — and its tasks and decisions."""
+        from .daily_projects import note_projects, note_choices, choices, _load
+        from .search import seconds as stamp_seconds
+        meetings = {m['id']: m for m in self.library.list()}
+        own = {key for key, m in meetings.items() if m.get('project_id') == project_id}
+        parts = {}
+        for key in meetings:
+            if key in own:
+                continue
+            directory = self.library.directory(key)
+            lines = set()
+            if any(project_id in n['project_ids'] for n in note_choices(directory)):
+                lines |= {tuple(k.split(':', 1)) for k, ids in note_projects(self, key).items() if project_id in ids}
+            moments = []
+            if any(c.get('project_id') == project_id for c in choices(directory)):
+                try:
+                    rows = _load(self, key)[1]
+                except (OSError, ValueError):
+                    rows = []
+                # A daily topic of the project: the moments of its lines, with a little time around each.
+                moments = [(at - 30, at + 30) for unit in rows for r in unit['rows'] if r['project_id'] == project_id
+                           for at in [stamp_seconds(r.get('timestamp'))] if at is not None]
+            if lines or moments:
+                parts[key] = dict(lines=lines, moments=moments)
+        for link in self.items.data.get('conversation_links', {}).values():
+            where = link.get('locator') or {}
+            if project_id in link.get('project_ids', []) and where.get('meeting_id') in meetings and where['meeting_id'] not in own:
+                part = parts.setdefault(where['meeting_id'], dict(lines=set(), moments=[]))
+                if link['kind'] == 'excerpt':
+                    part['moments'].append((where['start'] - 1, where['end'] + 1))
+                elif link['kind'] == 'notes':
+                    part['lines'] |= {(n['field'], str(n['index'])) for n in where.get('notes', [])}
+        with self.items.lock:
+            items = {key for key, item in self.items.items.items() if project_id in self.effective_project_ids(item)}
+        return own, parts, items
+
+    def find(self, query, kind='', project='', limit=40, related=False):
         """Passages that match, best first, each with its meeting and moment."""
         if not isinstance(query, str) or len(query) > 500 or kind not in {'', *self.SEARCH_GROUPS} or not isinstance(project, str):
             raise ValueError('Invalid search')
@@ -2578,20 +2616,64 @@ class MeetingService:
         self.search_index.refresh(meetings, self.library.directory, registry,
                                   str(registry_path.stat().st_mtime_ns) if registry_path.exists() else '')
         by_id = {m['id']: m for m in meetings}
-        scope = {m['id'] for m in meetings if m.get('project_id') == project} if project else None
-        results = self.search_index.search(query, self.SEARCH_GROUPS.get(kind), scope, limit)
+        from . import retrieval
+        expanded, _ = self._expanded(query)
+        if project and project != '__none__':
+            own, parts, items = self.project_evidence(project)
+            if related:
+                # Include related discussions: every meeting, found by the names of the project; marked, never assigned.
+                target = self.projects.get('projects', project) or {}
+                names = retrieval.name_groups([target], [])[0] if target else []
+                expanded = (expanded + ' ' + ' '.join('"' + n.replace('"', ' ') + '"' for n in names)).strip()
+                results = self.search_index.search(expanded, self.SEARCH_GROUPS.get(kind), None, limit)
+            else:
+                with self.items.lock:
+                    item_meetings = {link['meeting_id'] for key in items if key in self.items.items for link in self.items.items[key]['links']}
+                results = self.search_index.search(expanded, self.SEARCH_GROUPS.get(kind), own | set(parts) | item_meetings, limit * 3)
+            kept = []
+            for result in results:
+                key = result['meeting_id']
+                if key in own or (result.get('item_id') and result['item_id'] in items):
+                    result['scope'] = 'assigned'
+                    # A shared item shows at its meeting in this project when it has one.
+                    link = next((l for l in (self.items.items.get(result.get('item_id')) or {}).get('links', []) if l['meeting_id'] in own), None) if key not in own else None
+                    if link:
+                        result.update(meeting_id=link['meeting_id'], start=search.seconds(link.get('evidence_timestamp')))
+                elif key in parts and (((result.get('field') or ''), str(result.get('ref'))) in parts[key]['lines']
+                                       or any(a <= (result.get('start') or -1) <= b for a, b in parts[key]['moments'])):
+                    result['scope'] = 'confirmed'
+                elif related:
+                    result['scope'] = 'related'
+                else:
+                    continue
+                kept.append(result)
+            results = kept[:limit]
+        else:
+            scope = {m['id'] for m in meetings if not m.get('project_id')} if project == '__none__' else None
+            results = self.search_index.search(expanded, self.SEARCH_GROUPS.get(kind), scope, limit)
         for result in results:
             meeting = by_id.get(result['meeting_id'], {})
             result.update(meeting_title=meeting.get('title', 'Deleted meeting'), meeting_date=meeting.get('started_at') or meeting.get('created', ''), project_id=meeting.get('project_id'),
                           timestamp=None if result['start'] is None else time_stamp(result['start']))
         return results
 
-    def ask(self, question, project='', ai=True):
+    def _expanded(self, query):
+        """Other names (2026-12-20): a question that names a project or a vocabulary term also finds its registered names."""
+        from . import retrieval
+        from .vocabulary import entries
+        try:
+            vocabulary = entries(self.settings.get('whisper_vocabulary') or '')
+        except ValueError:
+            vocabulary = []
+        return retrieval.expand(query, retrieval.name_groups(self.projects.data['projects'], vocabulary))
+
+    def ask(self, question, project='', ai=True, related=False):
         """An answer only from the passages that search finds, with a separate check for confirmed decisions."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError('Type a question')
         from . import retrieval
-        results = self.find(question, project=project, limit=retrieval.CANDIDATES)
+        results = self.find(question, project=project, limit=retrieval.CANDIDATES, related=related)
+        also = self._expanded(question)[1]
         # A replaced decision is no longer in force: it is not proposed and it is not an answer source.
         current = [r for r in results if not (r['kind'] == 'decision' and r['status'] == 'superseded')]
         # The evidence (2026-12-20, Ask Atlanta PR 1): transcript hits with the turns around them, notes and items in one
@@ -2608,7 +2690,7 @@ class MeetingService:
             if source.get('window'):
                 source['timestamp'] = time_stamp(source['start'] or 0)
         decisions = [r for r in current if r['kind'] == 'decision']
-        result = dict(question=question.strip(), sources=sources, coverage=picked['coverage'], decision_question=bool(search.DECISION_QUESTION.search(question)),
+        result = dict(question=question.strip(), sources=sources, coverage=picked['coverage'], also_searched=also, related=bool(related and project), decision_question=bool(search.DECISION_QUESTION.search(question)),
                       confirmed=[r for r in decisions if r['status'] == 'accepted'][:5],
                       proposed=[r for r in decisions if r['status'] != 'accepted'][:5], ai=None, ai_error=None,
                       provider=self.settings.get('summarizer', 'none'))

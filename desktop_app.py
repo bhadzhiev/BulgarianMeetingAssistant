@@ -241,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == '/api/find':
             query = parse_qs(url.query)
             value = lambda name: query.get(name, [''])[0]
-            return self.respond(200, self.server.service.find(value('q'), value('kind'), value('project')))
+            return self.respond(200, self.server.service.find(value('q'), value('kind'), value('project'), related=value('related') == '1'))
         if url.path == '/api/prepare':
             query = parse_qs(url.query)
             return self.respond(200, self.server.service.prepare(query.get('project', [None])[0], query.get('series', [None])[0], query.get('type', [None])[0]))
@@ -615,7 +615,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/backups/reveal':
                 result = service.reveal_backup(body['name'])
             elif path == '/api/ask':
-                result = service.ask(body['question'], body.get('project', ''), body.get('ai', True) is not False)
+                result = service.ask(body['question'], body.get('project', ''), body.get('ai', True) is not False, body.get('related') is True)
             elif path == '/api/people/channel':
                 from app.identity_channels import confirm
                 result = confirm(service,body)

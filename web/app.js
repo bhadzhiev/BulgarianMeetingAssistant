@@ -422,7 +422,7 @@ async function perform(fn) {
 function hasEdits() { return dirtyTranscript || dirtyNotes || itemEditing || speakerNaming || editorDirty.has(); }
 // What a person would lose, in their words, so the question says what it is about.
 const EDITOR_NAMES={'weekly-review':'weekly priorities','task-draft':'task draft','task-panel':'task changes','meeting-review':'review edit','inline-edit':'note edit',
- 'project-repositories':'project links','team-review':'1:1 review edit','team-notes':'conversation notes','team-agreements':'actions and goals','team-previous':'states of the last 1:1','team-context':'private preparation context','team-conversation':'conversation date','type-prompt':'meeting-type instructions','ai-prompts':'AI instructions','turn-speaker':'speaker change',
+ 'team-review':'1:1 review edit','team-notes':'conversation notes','team-agreements':'actions and goals','team-previous':'states of the last 1:1','team-context':'private preparation context','team-conversation':'conversation date','type-prompt':'meeting-type instructions','ai-prompts':'AI instructions','turn-speaker':'speaker change',
  'capture-setup':'meeting name','import-text':'pasted transcript','marker-note':'marker note'};
 function unsavedNames(){
  const names=[dirtyTranscript&&'transcript corrections',dirtyNotes&&'notes changes',itemEditing&&'task changes',speakerNaming&&'speaker name',
@@ -2271,8 +2271,8 @@ function renderDraftRouting(draft){
   row.append(choose,apply);box.append(el('p','notice warning','This item has no project, so there is no repository to choose. Choose its project.'),row);return;
  }
  for(const project of draft.projects){
-  box.append(el('p','notice warning','No repository is linked to '+project.name+'. Link one here.'));
-  box.append(repositoryEditor(project,{open:true,onSaved:async()=>{await renderDraft();perform(refreshAfterItemChange);}}));
+  // The one project editor links the repository (2026-12-20), with its address check and the save of the whole project.
+  box.append(el('p','notice warning','No repository is linked to '+project.name+'.'),actionBtn('secondary small-action','Link a repository',()=>editProject(projectList().find(p=>p.id===project.id)||project,async()=>{await renderDraft();perform(refreshAfterItemChange);},{section:'repos'})));
  }
 }
 // Who the issue goes to: a person in Atlanta with a GitHub username. A confirmed owner is the default.
@@ -4944,61 +4944,6 @@ function eventNode(event,kind){
  const ref=event.url?{url:event.url,report_id:event.report_id}:event.attachment_id?{attachment_id:event.attachment_id,...(event.meeting_id?{meeting_id:event.meeting_id,start:event.start,end:event.end}:{})}:event.source_id?{source_id:event.source_id}:event.item_id?{item_id:event.item_id}:{meeting_id:event.meeting_id};
  return {kind,label:event.text,status:event.status,ref};
 }
-// The GitHub repositories of a project: drafts and links offer them first. One repository can serve several projects.
-function repositoryEditor(project,{open=false,onSaved=null}={}){
- const box=el('section','project-repos'),chips=el('div','item-meetings'),repos=[...(project.repositories||[])];
- let baseline=[...repos],saving=false,catalogSequence=0,catalogTimer=null,available=[];
- const heading=el('div','repository-heading'),linkButton=el('button','secondary small-action','Link repository');linkButton.type='button';heading.append(el('h3','','Repositories'),linkButton);box.append(heading,chips);
- const row=el('div','work-actions'),input=el('input'),add=el('button','secondary','Add repository'),save=el('button','primary','Save links');
- const search=el('input'),list=el('select'),choose=el('button','secondary','Link selected repository'),selection=el('div','repository-picker'),manual=el('details');
- search.placeholder='Search accessible repositories';search.setAttribute('aria-label','Search repositories');list.setAttribute('aria-label','Accessible repositories');list.size=6;choose.type='button';choose.disabled=true;
- manual.append(el('summary','','Enter owner/name or a GitHub address'));manual.append(row);
- const refresh=el('button','secondary','Refresh repositories'),status=el('p','hint'),edits=el('p','hint'),validation=el('p','notice');validation.hidden=true;validation.setAttribute('role','alert');refresh.type='button';status.setAttribute('role','status');edits.setAttribute('role','status');
- input.placeholder='owner/name or https://github.com/owner/name';input.setAttribute('aria-label','Repository');add.type=save.type='button';save.disabled=true;
- const changed=()=>{const dirty=JSON.stringify(repos)!==JSON.stringify(baseline)||!!input.value.trim();editorDirty.set('project-repositories',dirty);save.disabled=saving||!dirty;edits.textContent=dirty?'Unsaved project links — use Save links to apply.':'All project links saved.';};
- const fail=message=>{validation.textContent=message;validation.hidden=false;return false;};
- const draw=()=>{chips.replaceChildren(...repos.map(name=>{const chip=el('span','source-chip src-github'),remove=el('button','quiet','Unlink');remove.type='button';remove.setAttribute('aria-label','Unlink '+name);
-  remove.onclick=()=>perform(async()=>{if(saving)return;const count=project.repository_usage?.[name]||0;if(!(await ask('Unlink '+name+' from '+project.name+'?'+(count?' '+AtlantaUX.count(count,'task')+(count===1?' uses':' use')+' this destination and may need a new repository.':'')+' Existing GitHub issues and links will be kept. Apply with Save links.',{ok:'Unlink'})))return;if(saving||!box.isConnected)return;linkButton.click();repos.splice(repos.indexOf(name),1);draw();changed();});
-  const shared=project.repository_projects?.[name]||[],link=el('a','repo-link',name);link.href='https://github.com/'+name;link.target='_blank';link.rel='noopener noreferrer';link.title='Open '+name+' on GitHub';chip.append(link,remove);if(shared.length>1)chip.append(el('small','hint','Also linked to '+shared.filter(n=>n!==project.name).join(', ')));return chip;}));if(!repos.length)chips.append(el('span','hint','No repository linked to this project.'));};
- const addName=value=>{const name=repoFromInput(value);if(!name)return fail('Enter a repository as owner/name or its github.com address.');if(repos.some(r=>r.toLowerCase()===name.toLowerCase()))return fail('This repository is already linked to the project.');if(repos.length>=30)return fail('A project can have at most 30 repositories.');repos.push(name);validation.hidden=true;draw();changed();return true;};
- const addPending=()=>{const name=input.value.trim();if(!name)return true;if(!addName(name))return false;input.value='';changed();return true;};
- add.onclick=()=>{if(!saving)addPending();};input.oninput=()=>{if(!saving){validation.hidden=true;changed();}};
- input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();add.click();}};
- const drawChoices=()=>{const old=list.value,query=search.value.trim().toLowerCase();list.replaceChildren(...available.filter(r=>r.full_name.toLowerCase().includes(query)).map(repo=>option(repo.full_name+(repo.archived?' · archived':repo.disabled?' · disabled':''),repo.full_name)));if(available.some(r=>r.full_name===old))list.value=old;choose.disabled=saving||!list.value;};
- search.oninput=drawChoices;list.onchange=()=>{choose.disabled=saving||!list.value;};choose.onclick=()=>{if(!saving&&list.value)addName(list.value);};
- save.onclick=()=>perform(async()=>{
-  if(saving||!addPending())return;saving=true;input.disabled=add.disabled=save.disabled=true;
-  try{await withEditorSave(box,async()=>{
-   const result=await api('/api/projects/repositories',{id:project.id,repositories:[...repos],expected_repositories:[...baseline]});
-   baseline=[...result.repositories];repos.splice(0,repos.length,...baseline);editorDirty.clear('project-repositories');toast('Project repository links saved');if(onSaved)await onSaved(result);else await loadWorkspace();
-  });}finally{saving=false;input.disabled=add.disabled=false;changed();}
- });
- const alive=sequence=>box.isConnected&&sequence===catalogSequence;
- async function catalog(mode='initial'){
-  const sequence=++catalogSequence;clearTimeout(catalogTimer);refresh.disabled=true;
-  try{
-   let data=await api('/api/github/repos/status');if(!alive(sequence))return;
-   available=data.repositories;drawChoices();
-   const fresh=data.current&&data.checked_at&&Date.now()-Date.parse(data.checked_at)<300000;
-   if(mode==='refresh'||mode==='initial'&&!fresh&&!data.job.running){
-    status.textContent='Refreshing repository list from GitHub…';
-    data=await api('/api/github/repos/sync',{});if(!alive(sequence))return;
-    available=data.repositories;drawChoices();
-   }
-   const running=data.job.running&&data.job.kind==='repositories',count=AtlantaUX.count(data.repositories.length,'repository','repositories');
-   status.textContent=running?data.job.status+' · cached choices remain available':
-    data.job.kind==='repositories'&&data.job.error?'Refresh failed: '+data.job.error+' Cached choices kept.':
-    data.checked_at?count+' · '+(data.current?'last checked ':'cached; last checked ')+dateTime(data.checked_at):count+' cached · full access list has not been loaded yet.';
-   refresh.disabled=running;
-   if(running)catalogTimer=setTimeout(()=>catalog('poll'),1000);
-  }catch(error){if(alive(sequence)){status.textContent='Repository list unavailable: '+error.message+' Existing links are kept. You can enter owner/name manually; access will be checked before publication.';refresh.disabled=false;}}
- }
- refresh.onclick=()=>catalog('refresh');
- row.append(input,add);selection.append(search,list,choose);box.append(selection,manual,validation,save,edits,refresh,status,el('p','hint','These repositories belong to this project. One repository can be linked to several projects. Manual entries are local references; GitHub access and Issues: Read and write are checked before publishing.'));
- const controls=[selection,manual,validation,save,edits,refresh,status,box.children[9]];for(const node of controls)node.hidden=true;let opened=false;
- linkButton.onclick=()=>{selection.hidden=manual.hidden=save.hidden=edits.hidden=refresh.hidden=status.hidden=box.children[9].hidden=false;if(!opened){opened=true;catalog();}search.focus();};
- draw();changed();if(open)linkButton.click();return box;
-}
 // Project health and risks (2026-12-15): code sets the health from the dates, milestones, open risks and open tasks,
 // and names every reason. The person records the risks; no AI judges the project.
 const PROJECT_HEALTH={off_track:['danger','Off track'],attention:['warn','Needs attention'],on_track:['ok','On track'],no_dates:['muted','Not enough dates'],no_plan:['muted','No plan yet']};
@@ -5074,6 +5019,7 @@ function projectDetails(project){
  const head=el('div','milestone-top');head.append(el('h3','','Project details'));const [tone,label]=PROJECT_SCHEDULE[project.schedule?.state]||[];if(label)head.append(statusBadge({tone,label}));
  head.append(actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace)));
  const facts=el('dl','project-details-fields');for(const [name,value] of [['Short code',project.short_code||'None'],['Owner',owner||'No owner'],['Start',project.start_date?date(project.start_date):'Not set'],['Target',project.target_date?date(project.target_date):'Not set'],['Goal',project.goal||'No goal yet'],['Description',project.description||'None'],['Other names',(project.other_names||[]).join(', ')||'None']])facts.append(el('dt','',name),el('dd','',value));
+ const repos=el('dd','project-links');for(const name of project.repositories||[]){const a=el('a','repo-link',name);a.href='https://github.com/'+name;a.target='_blank';a.rel='noopener noreferrer';a.title='Open '+name+' on GitHub';repos.append(a);}if(!repos.children.length)repos.textContent='None';facts.append(el('dt','','Repositories'),repos);
  const links=el('dd','project-links');for(const link of project.links||[]){const a=el('a','',LINK_CATEGORIES[link.category]+' · '+link.title);a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.title=link.description||link.url;links.append(a);}if(!links.children.length)links.textContent='None';facts.append(el('dt','','Links'),links);
  box.append(head,facts);if(project.schedule?.notes?.length)box.append(el('p','hint project-schedule',project.schedule.notes.join(' · ')));
  return box;
@@ -5184,7 +5130,7 @@ function milestoneBlock(project){
 async function loadWorkspace(){
  const sequence=++workspaceSequence,key=$('workspace-project').value;
  if(key!==workspaceData?.project_id){workspaceTaskStatus='open';workspaceHistoryQuery='';workspaceHistoryLimit=20;}
- const fresh=await api('/api/projects/workspace?id='+encodeURIComponent(key));if(sequence!==workspaceSequence||view!=='projects'||editorDirty.keys().includes('project-repositories'))return;
+ const fresh=await api('/api/projects/workspace?id='+encodeURIComponent(key));if(sequence!==workspaceSequence||view!=='projects')return;
  workspaceData=fresh;// Keep the project colour and the other saved fields: the cards in Projects show the colour too.
  const known=new Map((state.projects?.projects||[]).map(p=>[p.id,p]));state.projects={...state.projects,projects:fresh.projects.filter(p=>p.id!=='__none__').map(({id,name,color,archived})=>({...known.get(id),id,name,archived:!!archived,...(color?{color}:{})}))};
  fillProjects($('workspace-project'),fresh.project_id,'All projects',[option('Unassigned','__none__')]);renderWorkspace();syncRoute(true);
@@ -5265,7 +5211,7 @@ function renderWorkspace(){
   if(real){
    const setup=projectSetup(current,data),done=setupSteps(current).filter(([, ,ok])=>ok).length,settings=el('section','project-settings'),head=el('div','project-settings-head');head.append(el('h2','','Project settings'),el('span','hint',' Setup, owner and dates, repositories, archive'+(setup?' · '+done+' of 4 set up':'')));
    // An archived project keeps its settings as they were (2026-12-20): Restore comes first, as the backend requires.
-   settings.append(head,...(current.archived?[el('p','notice project-archived-note','This project is archived. Restore it to change its settings or its stage.')]:[...[setup].filter(Boolean),projectDetails(current),repositoryEditor(current),el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects.')]),
+   settings.append(head,...(current.archived?[el('p','notice project-archived-note','This project is archived. Restore it to change its settings or its stage.')]:[...[setup].filter(Boolean),projectDetails(current),el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects.')]),
     actionBtn('secondary small-action project-archive',current.archived?'Restore project':'Archive project…',async()=>{
    if(!(await leaveEdits()))return;
    if(!current.archived&&!(await ask('Archive '+current.name+'?\n'+AtlantaUX.count(current.open_tasks,'open task')+' · '+AtlantaUX.count(current.open_questions,'open question')+'. Meetings, tasks and links stay in the project.',{ok:'Archive'})))return;
@@ -6052,7 +5998,7 @@ $('workspace-project').onchange=()=>perform(async()=>{if(!(await leaveEdits())){
 $('workspace-refresh').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;itemsData=await api('/api/items?light=1');await loadWorkspace();});
 // One project editor (2026-12-20): New project and Edit project share it. Only the name is required; the stage is chosen
 // here only for a new project, because a later stage has its own review. The dialog stays open until the save works.
-function projectProfile(p){return {name:p.name,color:p.color||null,goal:p.goal||null,owner_person_id:p.owner_person_id||null,start_date:p.start_date||null,target_date:p.target_date||null,other_names:p.other_names||[],description:p.description||null,short_code:p.short_code||null,links:p.links||[]};}
+function projectProfile(p){return {name:p.name,color:p.color||null,goal:p.goal||null,owner_person_id:p.owner_person_id||null,start_date:p.start_date||null,target_date:p.target_date||null,other_names:p.other_names||[],description:p.description||null,short_code:p.short_code||null,links:p.links||[],repositories:p.repositories||[]};}
 // Named links (2026-12-20): https only, never a user name or password in the address, as app/projects.py checks.
 const LINK_CATEGORIES={documentation:'Documentation',production:'Production',development:'Development',testing:'Testing',monitoring:'Monitoring',infrastructure:'Infrastructure',api:'API',design:'Design',vendor:'Vendor',other:'Other'};
 function linkProblem(value){let url;try{url=new URL(String(value||'').trim());}catch{return 'Enter a link as an https address';}if(url.protocol!=='https:'||!url.hostname)return 'Enter a link as an https address';if(url.username||url.password||/@/.test(String(value).split('/')[2]||''))return 'A link cannot contain a user name or password';return '';}
@@ -6065,15 +6011,32 @@ function projectLinkRow(link={}){
 // A pasted repository (2026-12-20), as app/github_source.normalize_repo reads it: owner/name, its https address with or
 // without .git, or the SSH address. Anything else gives ''.
 function repoFromInput(value){const match=String(value||'').trim().match(/^(?:https:\/\/(?:www\.)?github\.com\/|git@github\.com:)?([A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?\/?$/);const name=match?.[1]||'';return name&&!['.','..'].includes(name.split('/')[1])?name:'';}
-function projectEditorRepos(){const names=[],bad=[];for(const part of $('project-repos').value.split(/[\s,]+/).filter(Boolean)){const name=repoFromInput(part);if(!name)bad.push(part);else if(!names.some(n=>n.toLowerCase()===name.toLowerCase()))names.push(name);}return {names,bad};}
+// One repository field (2026-12-20) for New and Edit project: chips that open on GitHub, a field for a cached choice or a
+// pasted address, and an explicit Refresh list. Opening it never asks GitHub; the repositories save with the project.
+let editorRepos=[],repoCatalogTurn=0;
+function drawEditorRepos(){const box=$('project-repo-chips');box.replaceChildren(...editorRepos.map(name=>{const chip=el('span','source-chip src-github'),link=el('a','repo-link',name),remove=btn('quiet small-action','Remove',()=>{editorRepos=editorRepos.filter(n=>n!==name);drawEditorRepos();});
+ link.href='https://github.com/'+name;link.target='_blank';link.rel='noopener noreferrer';link.title='Open '+name+' on GitHub';remove.setAttribute('aria-label','Remove '+name);chip.append(link,remove);return chip;}));
+ if(!editorRepos.length)box.append(el('span','hint','No repository linked.'));$('project-repos-count').textContent=editorRepos.length?' · '+editorRepos.length:'';}
+function addEditorRepos(){const bad=[];for(const part of $('project-repos').value.split(/[\s,]+/).filter(Boolean)){const name=repoFromInput(part);if(!name)bad.push(part);else if(!editorRepos.some(n=>n.toLowerCase()===name.toLowerCase()))editorRepos.push(name);}$('project-repos').value=bad.join(', ');drawEditorRepos();return bad;}
+function fillRepoChoices(data){const rows=data.repositories||[],count=AtlantaUX.count(rows.length,'repository','repositories'),job=data.job||{};$('project-repos-known').replaceChildren(...rows.map(r=>option(r.full_name+(r.archived?' · archived':''),r.full_name)));
+ $('project-repos-status').textContent=job.running&&job.kind==='repositories'?job.status:job.kind==='repositories'&&job.error?'Refresh failed: '+job.error+' The cached list stays.':data.checked_at?count+' · last checked '+dateTime(data.checked_at):count+' cached';}
+async function refreshRepoChoices(){const turn=++repoCatalogTurn;$('project-repos-refresh').disabled=true;
+ try{let data=await api('/api/github/repos/sync',{});while(turn===repoCatalogTurn&&$('project-dialog').open&&data.job?.running&&data.job.kind==='repositories'){fillRepoChoices(data);await new Promise(done=>setTimeout(done,1000));data=await api('/api/github/repos/status');}if(turn===repoCatalogTurn)fillRepoChoices(data);}
+ catch(error){$('project-repos-status').textContent='Repository list unavailable: '+error.message+' You can still paste an address.';}finally{$('project-repos-refresh').disabled=false;}}
+// Unlinking a repository that tasks use as their destination asks first, as the old repository editor did.
+async function confirmUnlinks(project,repos){const card=(workspaceData?.projects||[]).find(p=>p.id===project.id)||project,removed=(project.repositories||[]).filter(r=>!repos.some(n=>n.toLowerCase()===r.toLowerCase())),used=removed.filter(r=>card.repository_usage?.[r]);
+ if(!used.length)return true;return ask('Unlink '+used.join(', ')+' from '+project.name+'?\n\n'+used.map(r=>AtlantaUX.count(card.repository_usage[r],'task')+' use '+r+' as their destination and may need a new repository.').join('\n')+'\n\nExisting GitHub issues and links stay.',{ok:'Unlink and save',cancel:'Keep editing'});}
 function projectEditorValues(){return {description:$('project-description').value.trim(),short_code:$('project-code').value.trim(),links:[...$('project-links').children].map(row=>row.value()).filter(l=>l.title||l.url),name:$('project-name').value.trim(),color:$('project-color').value,goal:$('project-goal').value.trim(),owner_person_id:$('project-owner').value||null,start_date:$('project-start').value||null,target_date:$('project-target').value||null,other_names:$('project-names').value.split(',').map(n=>n.trim()).filter(Boolean)};}
-function askProject(project=null,save=null){return new Promise(resolve=>{
+function askProject(project=null,save=null,{section=null}={}){return new Promise(resolve=>{
  const dialog=$('project-dialog'),form=$('project-form'),edit=!!project;let result=null;
  $('project-dialog-title').textContent=edit?'Edit project':'New project';$('project-ok').textContent=edit?'Save project':'Create project';$('project-error').hidden=true;
  $('project-name').value=project?.name||'';$('project-goal').value=project?.goal||'';$('project-color').value=project?.color||PROJECT_PALETTE[projectList().length%PROJECT_PALETTE.length];
- $('project-stage').value='active';$('project-stage-field').hidden=edit;$('project-repos').value='';$('project-repos-field').hidden=edit;$('project-repos-field').open=false;
+ $('project-stage').value='active';$('project-stage-field').hidden=edit;
+ editorRepos=[...(project?.repositories||[])];repoCatalogTurn++;$('project-repos').value='';$('project-repos-status').textContent='';drawEditorRepos();$('project-repos-field').open=section==='repos'||!!editorRepos.length;
+ $('project-repo-add').onclick=()=>{const bad=addEditorRepos();$('project-error').hidden=!bad.length;if(bad.length)$('project-error').textContent='Not a GitHub repository: '+bad.join(', ')+'. Enter owner/name or a github.com address.';};
+ $('project-repos').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();$('project-repo-add').onclick();}};$('project-repos-refresh').onclick=()=>refreshRepoChoices();
  // The choices come from the cache of GitHub sync; opening the editor never asks GitHub (2026-12-20).
- if(!edit&&typeof api==='function')api('/api/github/repos/status').then(data=>{$('project-repos-known').replaceChildren(...(data.repositories||[]).map(r=>option(r.full_name,r.full_name)));}).catch(()=>{});
+ if(typeof api==='function')api('/api/github/repos/status').then(fillRepoChoices).catch(()=>{$('project-repos-status').textContent='No cached repository list. Paste an address, or connect GitHub.';});
  $('project-owner').replaceChildren(option('No owner',''),...personOptions(state.people||[]));$('project-owner').value=project?.owner_person_id||'';
  $('project-description').value=project?.description||'';$('project-code').value=project?.short_code||'';
  $('project-links').replaceChildren(...(project?.links||[]).map(projectLinkRow));$('project-links-field').open=!!project?.links?.length;$('project-link-add').onclick=()=>{const row=projectLinkRow();$('project-links').append(row);row.querySelector?.('input')?.focus();};
@@ -6081,12 +6044,13 @@ function askProject(project=null,save=null){return new Promise(resolve=>{
  form.onsubmit=event=>{event.preventDefault();if(!$('project-name').value.trim()){$('project-name').reportValidity();return;}if(!validDates(form))return;
   const values=projectEditorValues();if(!edit&&$('project-stage').value==='planning')values.lifecycle='planning';
   const linkError=values.links.map(l=>!l.title?'Each link needs a title.':linkProblem(l.url)).find(Boolean);if(linkError){$('project-links-field').open=true;$('project-error').textContent=linkError;$('project-error').hidden=false;return;}
-  if(!edit){const {names,bad}=projectEditorRepos();if(bad.length){$('project-repos-field').open=true;$('project-error').textContent='Not a GitHub repository: '+bad.join(', ')+'. Enter owner/name or a github.com address.';$('project-error').hidden=false;return;}if(names.length>30){$('project-error').textContent='A project can have at most 30 repositories.';$('project-error').hidden=false;return;}if(names.length)values.repositories=names;}
+  const bad=addEditorRepos();if(bad.length){$('project-repos-field').open=true;$('project-error').textContent='Not a GitHub repository: '+bad.join(', ')+'. Enter owner/name or a github.com address.';$('project-error').hidden=false;return;}
+  if(editorRepos.length>30){$('project-repos-field').open=true;$('project-error').textContent='A project can have at most 30 repositories.';$('project-error').hidden=false;return;}values.repositories=[...editorRepos];
   if(!save){result=values;dialog.close('ok');return;}
-  // A save that returns false keeps the draft open (2026-12-20): for example a name in use.
-  perform(async()=>{const saved=await save(values);if(saved===false)return;result=saved;dialog.close('ok');});};
- dialog.returnValue='';dialog.onclose=()=>resolve(dialog.returnValue==='ok'?result:null);dialog.showModal();$('project-name').focus();});}
-async function editProject(project,after=null){const expected=projectProfile(project);return askProject(project,async values=>{const result=await api('/api/projects/profile',{id:project.id,expected,values});state.projects=result.projects;lastProjects='';syncProjects();toast('Project saved');if(after)await after();return result;});}
+  // A save that returns false keeps the draft open (2026-12-20): for example a name in use, or Keep editing.
+  perform(async()=>{if(edit&&!(await confirmUnlinks(project,values.repositories)))return;const saved=await save(values);if(saved===false)return;result=saved;dialog.close('ok');});};
+ dialog.returnValue='';dialog.onclose=()=>{repoCatalogTurn++;resolve(dialog.returnValue==='ok'?result:null);};dialog.showModal();(section==='repos'?$('project-repos'):$('project-name')).focus();});}
+async function editProject(project,after=null,options={}){const expected=projectProfile(project);return askProject(project,async values=>{const result=await api('/api/projects/profile',{id:project.id,expected,values});state.projects=result.projects;lastProjects='';syncProjects();toast('Project saved');if(after)await after();return result;},options);}
 // One way to create a project, from Projects and from Settings → Projects.
 // A name in use never makes or changes a project (2026-12-20): the draft stays until the person leaves it. 'none' means no
 // project has the name, 'keep' goes back to the draft, and 'left' means the person opened the existing project.

@@ -98,7 +98,8 @@ The sync adapter only makes GET requests. Creating an issue or comment additiona
 
 Project repository choices use a separate paginated `GET /user/repos` listing (100 per page),
 including owner, collaborator and organization-member affiliations visible to the token. Open
-**⋯ → Project settings** of the project to load the list, or choose **Refresh repositories**.
+**Edit project** to see the cached list, and choose **Refresh list** to load it again (2026-12-20: the editor never
+loads it by itself).
 A complete successful refresh replaces the access snapshot, removing stale choices; failed,
 interrupted or credential-changing refreshes keep the previous choices with a visible status.
 The issue cache is only a fallback before the first complete listing. Discovery stops visibly

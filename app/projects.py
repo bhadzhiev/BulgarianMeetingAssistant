@@ -206,6 +206,12 @@ class Projects(SafeJSON):
             if key not in before and project and not accepts_work(project):
                 raise ValueError(refusal(project, what))
 
+    def require_unarchived(self, project_id) -> None:
+        """Refuse a change to the settings of an archived project; restore it first."""
+        project = self.get('projects', project_id)
+        if project and project.get('archived'):
+            raise ValueError(f'{project["name"]} is archived. Restore it before you change it.')
+
     def require_meeting(self, project_id, day=None, before=None) -> None:
         """Refuse a project that takes no new meeting. With day, a historical correction may pass; before stays."""
         project = self.get('projects', project_id) if project_id else None

@@ -40,7 +40,10 @@ offers repository tasks only to projects that take new work.
 **Complete** and **Cancel** list the work that is done and the work that remains. With open work, the button says
 **Complete anyway** or **Cancel anyway**: nothing closes, and the project takes no new work after that. A Completed or
 Cancelled project shows **Reopen project**, and an On hold project shows **Resume project**. Both ask first and make the
-project Active. An archived project is restored first; a restore keeps its stage. A new project with the name of a
+project Active. An archived project is restored first; a restore keeps its stage. Until then, its name, settings,
+repositories and stage do not change. A backup keeps the stage, its day and the archive. A restore into a library
+that has a project with the same name joins that project and keeps its local stage. Restored meetings and tasks keep
+their projects, because a restore is history, not new work. A new project with the name of a
 project that takes no new work is not made: Atlanta offers **Open project** and **Reopen project** (or **Restore
 project**), or you choose another name. The meeting project list says when it shows a finished project for a meeting of
 its last day or earlier.

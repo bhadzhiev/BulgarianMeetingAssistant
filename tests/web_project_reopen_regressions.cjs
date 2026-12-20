@@ -35,5 +35,9 @@ function setup(projects,answer){
  assert(app.includes("'. Atlanta no longer checks dates, milestones and risks.'"));
  assert(app.includes("if(!ended&&health&&project.health.state!=='no_plan')"));
  assert(app.includes("!(AtlantaTasks.finished&&AtlantaTasks.finished(i,projectList()))"));
+ // PR 6: an archived project shows no settings to change, and its stage is read-only.
+ assert(app.includes("'This project is archived. Restore it to change its settings or its stage.'"));
+ assert(app.includes("stage.value=project.lifecycle||'active';stage.disabled=!!project.archived;"));
+ assert(app.includes("...(project.archived?[el('p','hint','Restore the project in Projects to change it.')]:[goalBlock(project),namesBlock(project)])"));
  console.log('Project reopen PASS: duplicate names open, reopen or restore; Reopen and the completion warning.');
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -3871,7 +3871,8 @@ function renderProjectSettings() {
   if(kind==='series'){const type=el('select');type.setAttribute('aria-label','Default meeting type of '+entry.name);type.title='New meetings of this series start with this type';fillTypes(type,entry.type||'general');
    type.onchange=()=>perform(async()=>{const previous=entry.type||'general';await change({action:'type',name:type.value});undoToast('New meetings of "'+entry.name+'" start as '+typeOf(type.value).label,()=>perform(async()=>{await change({action:'type',name:previous});toast('Undone');}));});line.insertBefore(type,rename);
    if(entry.project_id){const team=btn('quiet','Make team series',()=>perform(()=>makeTeamSeries(entry,renderProjectSettings)));team.title='The series no longer belongs to one project';line.insertBefore(team,rename);}}
-  if(kind==='projects'){const color=el('input');color.type='color';color.className='project-color';color.value=entry.color||PROJECT_PALETTE[0];color.setAttribute('aria-label','Color of '+entry.name);color.title='Project color, shown on cards and headings';color.onchange=()=>perform(async()=>{const previous=entry.color||PROJECT_PALETTE[0];await change({action:'color',value:color.value});undoToast('Color of "'+entry.name+'" saved',()=>perform(async()=>{await change({action:'color',value:previous});toast('Undone');}));});line.insertBefore(color,rename);}
+  if(kind==='projects'&&entry.archived){rename.hidden=true;line.firstChild.textContent=entry.name+' · Archived';}
+  if(kind==='projects'){const color=el('input');color.type='color';color.className='project-color';color.disabled=!!entry.archived;color.value=entry.color||PROJECT_PALETTE[0];color.setAttribute('aria-label','Color of '+entry.name);color.title='Project color, shown on cards and headings';color.onchange=()=>perform(async()=>{const previous=entry.color||PROJECT_PALETTE[0];await change({action:'color',value:color.value});undoToast('Color of "'+entry.name+'" saved',()=>perform(async()=>{await change({action:'color',value:previous});toast('Undone');}));});line.insertBefore(color,rename);}
   rename.onclick=()=>perform(async()=>{const name=await ask('New name',{value:entry.name,ok:'Rename'});if(name?.trim()&&name.trim()!==entry.name)await change({action:'rename',name});});
   remove.onclick=()=>perform(async()=>{if(await ask('Delete "'+entry.name+'"'+(kind==='projects'?' and its series':'')+'?\n\n'+(kind==='projects'?'Meetings and tasks stay, but they leave this project. Its milestones are deleted.':'Meetings stay; they only leave this group.'),{ok:'Delete',danger:true}))await change({action:'delete'});});
   return line;};
@@ -3887,7 +3888,7 @@ function renderProjectSettings() {
    const save=btn('primary small-action','Save',()=>perform(async()=>{state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'names',value:input.value.split(',').map(n=>n.trim()).filter(Boolean)})).projects;lastProjects='';syncProjects();renderProjectSettings();toast('Other names of "'+project.name+'" saved');}));
    const buttons=el('div','action-group');buttons.append(save,btn('secondary small-action','Cancel',()=>renderProjectSettings()));block.replaceChildren(input,buttons);input.focus();};
   block.append(el('p','hint project-goal-text',names.length?'Also called: '+names.join(', '):'No other names. Add what people say in a daily, so Atlanta can suggest this project.'),edit);return block;};
- for(const project of projectList()) { const box=el('div','project-entry'); box.append(row('projects',project),goalBlock(project),namesBlock(project),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
+ for(const project of projectList()) { const box=el('div','project-entry'); box.append(row('projects',project),...(project.archived?[el('p','hint','Restore the project in Projects to change it.')]:[goalBlock(project),namesBlock(project)]),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
  if(teamSeries().length){const box=el('div','project-entry team-series');box.append(el('strong','','Team series'),el('p','hint','Recurring meetings of people who work in several projects.'),...teamSeries().map(series=>row('series',series)));list.append(box);}
 }
 function sourceListen(source){return source?.meeting_id&&source.timestamp?listenButton(source.meeting_id,source.start??stampSeconds(source.timestamp),{label:'',until:source.end,className:'chip-listen'}):'';}
@@ -5101,7 +5102,7 @@ function closingSummary(project,items){
 }
 function projectStage(project,items){
  const box=el('div','project-stage'),stage=el('select');stage.setAttribute('aria-label','Project stage');
- for(const [value,[,label]] of Object.entries(PROJECT_STAGE))stage.append(option(label,value));stage.value=project.lifecycle||'active';
+ for(const [value,[,label]] of Object.entries(PROJECT_STAGE))stage.append(option(label,value));stage.value=project.lifecycle||'active';stage.disabled=!!project.archived;
  stage.onchange=()=>perform(async()=>{const value=stage.value,[,label]=PROJECT_STAGE[value];
   if(['completed','cancelled'].includes(value)){const {done,left}=closingSummary(project,items),verb=value==='completed'?'Complete':'Cancel';
    // Open work warns, it does not block (2026-12-20): the stage stays the person's choice, and nothing closes by itself.
@@ -5264,7 +5265,8 @@ function renderWorkspace(){
   if(!real)box.append(emptyNote('Choose a project to see its settings.'));
   if(real){
    const setup=projectSetup(current,data),done=setupSteps(current).filter(([, ,ok])=>ok).length,settings=el('section','project-settings'),head=el('div','project-settings-head');head.append(el('h2','','Project settings'),el('span','hint',' Setup, owner and dates, repositories, archive'+(setup?' · '+done+' of 4 set up':'')));
-   settings.append(head,...[setup].filter(Boolean),projectDetails(current),repositoryEditor(current),el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects.'),
+   // An archived project keeps its settings as they were (2026-12-20): Restore comes first, as the backend requires.
+   settings.append(head,...(current.archived?[el('p','notice project-archived-note','This project is archived. Restore it to change its settings or its stage.')]:[...[setup].filter(Boolean),projectDetails(current),repositoryEditor(current),el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects.')]),
     actionBtn('secondary small-action project-archive',current.archived?'Restore project':'Archive project…',async()=>{
    if(!(await leaveEdits()))return;
    if(!current.archived&&!(await ask('Archive '+current.name+'?\n'+AtlantaUX.count(current.open_tasks,'open task')+' · '+AtlantaUX.count(current.open_questions,'open question')+'. Meetings, tasks and links stay in the project.',{ok:'Archive'})))return;

@@ -692,6 +692,22 @@ statement without a valid source is dropped, and "confirmed" without a confirmed
 model that gives no statements shows its answer with the sources, as before. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
+**Measure the evidence** (2026-12-20, `app/retrieval_benchmark.py`): `scripts/evaluate_retrieval.py` runs your own
+questions through the evidence step of Ask Atlanta. It sends no AI request, downloads nothing and changes no meeting file.
+A case names a question, an optional context (`scope`) and the words that a good answer needs (`contains`, optionally
+with a `meeting_id`). Mark a case `exhaustive` when its expected evidence is all that should come back; the script then
+also measures the noise. The script prints recall, misses, noise, the number of passages, coverage, the time and the
+peak memory. It does not measure citations, because they need an AI answer. Your cases name real meeting content, so
+keep the file outside the repository:
+
+```sh
+.venv/bin/python scripts/evaluate_retrieval.py --library meetings --cases ~/atlanta-cases.json
+```
+
+Keyword retrieval is the baseline. A local embedding experiment comes only after this baseline, with your approval and a
+model already on this Mac. Embeddings go into the app only when the measured gain justifies the extra dependency and
+resources.
+
 A local model can take several minutes; the answer shows the time and a **Stop waiting** button. A local
 model server may still finish a request after you stop waiting, before it starts the next one.
 With "Configured API" notes, the question and passages go to that API; they stay on this Mac only

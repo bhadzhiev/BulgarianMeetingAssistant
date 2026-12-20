@@ -84,8 +84,9 @@ them behind one line, **N tasks in On hold projects**. These stay in Today: a ta
 and a promise or an agreement to help. A task that also has another live project that is not On hold is not paused. My Work and the project page
 show all tasks, and no task changes. When the project is Active again, its tasks return to both views.
 
-A project without a goal, an owner, a target date or a milestone shows **Set up this project** on its
-overview. Write the goal there, and go to the owner, the target date or a first milestone in one step. The
+A Planning or Active project without a goal, an owner, a target date or a milestone shows **Set up this project**
+(2026-12-20: On hold, Completed, Cancelled and archived projects get no setup advice). **Edit project** sets the goal,
+the owner and the target date; **Add milestone** opens the Overview with the milestone form ready. The
 section shows the existing work of the project. It lists open tasks without a project whose repository is
 one of the project's repositories; **Add to project** adds one task at a time. **Review tasks without a
 project** opens the unassigned work. Atlanta never assigns a task by itself, and the section uses no AI. It

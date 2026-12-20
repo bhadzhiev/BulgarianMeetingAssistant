@@ -30,7 +30,7 @@ assert.match(app,/box\.hidden=!data\.project_id&&workspaceSection==='overview';i
 {
  const page=slice('function renderWorkspace(','\n}\n'),at=x=>{const i=page.indexOf(x);assert.notEqual(i,-1,x);return i;};
  assert.ok(at('projectNowBlock(current)')<at('milestoneBlock(current)')&&at('milestoneBlock(current)')<at("Object.entries(kinds)){\n   const rows")&&at("Object.entries(kinds)){\n   const rows")<at("}else if(workspaceSection==='settings'){"),'now, milestones and open work; the settings are a section of the ⋯ menu (2026-12-19)');
- assert.match(page,/\.\.\.\[setup\]\.filter\(Boolean\),projectDetails\(current\),repositoryEditor\(current\)/);assert.match(page,/if\(real&&!current\.open_tasks&&!current\.meetings&&setupSteps\(current\)\.some\(\(\[, ,ok\]\)=>!ok\)\)\{/,'a new project points to its setup');
+ assert.match(page,/\.\.\.\[setup\]\.filter\(Boolean\),projectDetails\(current\),repositoryEditor\(current\)/);assert.match(page,/if\(real&&projectTakes\(current,'work'\)&&!current\.open_tasks&&!current\.meetings&&setupSteps\(current\)\.some\(\(\[, ,ok\]\)=>!ok\)\)\{/,'a new project points to its setup');
 }
 console.log('Projects PASS: cards by attention with reasons, stages and search, delivery first, settings in the menu.');
 // The task editor: what holds the task, then the update; nothing for plain work without an update.

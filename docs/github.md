@@ -67,7 +67,7 @@ a saved evidence ID. Findings are AI interpretations that need review, even with
 Completed collection/AI parts are saved. Continue explicitly after interruption; a crash or
 restart never resumes an AI export automatically. Unchanged commit snapshots and completed
 analysis parts can be reused. Recording or meeting processing pauses repository jobs.
-**Suggest a task** asks the selected LLM to draft a task from the finding and its evidence.
+**Create task** asks the selected LLM to draft a task from the finding and its evidence.
 Review/edit the draft, then **Create task** creates an open local task. Cancel creates nothing. Existing task statuses are never completed from code automatically. Reports can be
 linked to a meeting without editing that meeting's transcript or notes.
 
@@ -166,7 +166,7 @@ ID retained separately. These IDs differ, as noted in
 renames, although redirects are deliberately not followed with credentials: enter the current
 repository path and restart its refresh. Login changes during a page sequence also need a restart.
 
-**Suggest a task** generates an editable draft after approval of the shown AI provider.
+**Create task** generates an editable draft after approval of the shown AI provider.
 **Create task** saves the edited text as an open local task with a quote and repository/number/kind
 references. Cancel creates nothing; existing task fields and statuses stay unchanged. GitHub remains authoritative for the remote issue/PR state. A close or merge never
 silently completes or reopens the local task. Observed source changes invalidate older pending

@@ -16,9 +16,9 @@ const flatten=n=>[n,...(n?.children||[]).flatMap(x=>typeof x==='object'?flatten(
  let row=vm.runInContext("noteSection(input,'open_questions','Questions',false)",Object.assign(c,{input:minutes}));
  let all=flatten(row);assert(all.some(n=>n.attrs['data-question-id']==='q1'));
  await all.find(n=>n.text==='Task: Check restore').onclick();assert.deepEqual(opened,['t1']);
- await all.find(n=>n.text==='Make task').onclick();assert.equal(created[0][1].questionSource.index,0);assert.equal(created[0][1].minutesRevision,'v1');
+ await all.find(n=>n.text==='Create task').onclick();assert.equal(created[0][1].questionSource.index,0);assert.equal(created[0][1].minutesRevision,'v1');
  q.status='answered';q.answer='Ivan';row=vm.runInContext("noteSection(input,'open_questions','Questions',false)",c);all=flatten(row);
- assert(all.some(n=>n.text==='Answered'));assert(all.some(n=>n.text==='Ivan'));assert(!all.some(n=>n.text==='Make task'));
+ assert(all.some(n=>n.text==='Answered'));assert(all.some(n=>n.text==='Ivan'));assert(!all.some(n=>n.text==='Create task'));
  // Jump to the actual question row, in either meeting tab, without replacing it with transcript navigation.
  const source=app.slice(app.indexOf('async function openMeetingQuestion('),app.indexOf('function questionOrigin('));
  let scrolled=false,highlighted=false;

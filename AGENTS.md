@@ -130,7 +130,10 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   `project.name` into a chip or a list directly. A task's projects use `projectPicker` in Edit task and New task only (chips with
   ×, ＋ Project with search; Add keeps the others; Use meeting projects / No project explicit); bulk has Add to project
   (`add_project_ids`) beside Move to project; New task sends `project_ids`. Project → Work has Add existing work
-  (`openAddExisting`: tasks via bulk Add/Move, decisions and questions via `/api/work/project`; never a copy).
+  (`openAddExisting`: tasks via bulk Add/Move, decisions and questions via `/api/work/project`; never a copy). Selected text
+  (2026-12-20): `#selection-toolbar` and `.selection-actions` (Create task, Link to existing task, Add to project) for the
+  transcript and the notes; task source provider `notes` (lines, quote, notes version, `lines_digest`); conversation link kind
+  `notes`; `notes_changed` compares the words of the quoted lines, not the file. Each passage is its own source.
 - A task is always in the project of its milestone, on every path that moves it (`_foreign_milestone`, 2026-12-17). A deleted project or
   person leaves every task first: names stay as text, links go, and the history keeps the change.
 - A change in several stores goes through `_as_a_whole` (`app/recovery.py`, 2026-12-17): name every file that it can write before the first

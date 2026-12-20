@@ -82,12 +82,12 @@ def validate_graph(graph, items=None):
                 or not isinstance(ids, list) or len(ids)>50
                 or any(not isinstance(key,str) or not re.fullmatch(r'[a-f0-9]{12}',key) for key in ids)
                 or len(set(ids))!=len(ids)
-                or link.get('kind') not in {'excerpt','gmail','google_chat'}):
+                or link.get('kind') not in {'excerpt','notes','gmail','google_chat'}):
             raise ValueError('Invalid conversation attachment')
         text(link.get('title'), 'conversation title', 500)
         if not isinstance(link.get('date'),str) or dt.datetime.fromisoformat(link['date'].replace('Z','+00:00')).tzinfo is None:
             raise ValueError('Conversation dates need a timezone')
-        if sources[link['source_id']]['provider'] != ('meeting' if link['kind']=='excerpt' else link['kind']):
+        if sources[link['source_id']]['provider'] != ('meeting' if link['kind'] in ('excerpt','notes') else link['kind']):
             raise ValueError('Conversation source kind does not match')
         locator = link.get('locator')
         if not isinstance(locator,dict):raise ValueError('Invalid conversation locator')
@@ -99,6 +99,16 @@ def validate_graph(graph, items=None):
                     or any(type(locator.get(key)) not in (int,float) or not math.isfinite(locator[key]) for key in ('start','end'))
                     or not 0<=locator['start']<=locator['end']):
                 raise ValueError('Invalid transcript excerpt locator')
+        # A passage of the saved notes (2026-12-20): its lines, the notes version and the moment of its first line.
+        if link['kind']=='notes':
+            lines=locator.get('notes')
+            if (not re.fullmatch(r'[a-f0-9]{32}',locator.get('meeting_id',''))
+                    or not isinstance(locator.get('minutes_revision'),str) or not re.fullmatch(r'[a-f0-9]{64}',locator['minutes_revision'])
+                    or not isinstance(lines,list) or not 1<=len(lines)<=50
+                    or any(not isinstance(l,dict) or not isinstance(l.get('field'),str) or type(l.get('index')) is not int or l['index']<0 for l in lines)
+                    or locator.get('evidence_timestamp') is not None and not (isinstance(locator['evidence_timestamp'],str) and re.fullmatch(r'\d{2}:\d{2}:\d{2}',locator['evidence_timestamp']))
+                    or not isinstance(locator.get('lines_digest'),str) or not re.fullmatch(r'[a-f0-9]{64}',locator['lines_digest'])):
+                raise ValueError('Invalid notes passage locator')
     for proposal in graph['proposals'].values():
         if (proposal.get('kind') not in KINDS or proposal.get('evidence_id') not in evidence
                 or proposal.get('state') not in {'pending', 'accepted', 'linked', 'dismissed', 'stale'}

@@ -49,7 +49,7 @@ assert.match(app,/for\(const tab of \['review','daily','summary','transcript','o
 // Tab order (2026-12-19): Transcript first, then Summary, Notes and Tasks & decisions in every meeting type; the meeting-specific
 // tabs (Review, After the daily) after them; Team analysis and Analytics last. A hidden tab keeps the order of the others.
 assert.match(html,/<div class="tabs" id="detail-tabs"[^>]*><button id="tab-transcript"[^>]*>Transcript<\/button><button id="tab-summary"[^>]*>Summary<\/button><button id="tab-notes"[^>]*>Notes<\/button><button id="tab-outcomes"[^>]*>Tasks &amp; decisions<\/button><button id="tab-review"[^>]*>Review<\/button><button id="tab-daily"[^>]*>After the daily<\/button><button id="tab-team"[^>]*>Team analysis<\/button><button id="tab-analytics"[^>]*>Analytics<\/button><\/div>/);
-assert.match(html,/<div id="summary-panel" class="card summary-panel" role="tabpanel" hidden><div id="summary" class="meeting-summary"><\/div><\/div>/);
+assert.match(html,/<div id="summary-panel" class="card summary-panel" role="tabpanel" hidden><div class="selection-actions" hidden[^>]*>[\s\S]*?<\/div><div id="summary" class="meeting-summary"><\/div><\/div>/);
 assert.match(html,/<div class="detail-strip"><button id="cancel-processing"[\s\S]*?<div id="playback" class="card playback-card">[\s\S]*?<\/audio><p id="audio-unavailable"[^>]*>[^<]*<\/p><\/div><\/div>/);
 assert.doesNotMatch(slice('function renderSummary(','function renderNotes('),/api\(/,'no request and no AI');
 assert.match(css,/#transcript \.dialogue-heading \.dialogue-time\{order:-1;flex:none;width:96px;/);

@@ -124,7 +124,7 @@ class Conversations:
             for m in meetings:
                 try:
                     content=self._text(m)
-                    excerpt_projects={p for a in attachments if a['kind']=='excerpt' and a['locator']['meeting_id']==m['id'] for p in a['project_ids']}
+                    excerpt_projects={p for a in attachments if a['kind'] in ('excerpt','notes') and a['locator']['meeting_id']==m['id'] for p in a['project_ids']}
                     rows.append(dict(provider='meeting',id='meeting:'+m['id'],external_id=m['id'],title=m['title'],date=iso(m.get('started_at') or m['created']),
                         text=content['text'],participants=content['participants'],project_ids=[m['project_id']] if m.get('project_id') else [],excerpt_projects=sorted(excerpt_projects),
                         readiness={name:(s.library.directory(m['id'])/file).is_file() for name,file in [('recording','recording.wav'),('transcript','transcript.json'),('notes','minutes.json')]},
@@ -191,7 +191,15 @@ class Conversations:
             if not ids:raise ValueError('Choose a project for this conversation')
             s.projects.require_work(ids,what='a new conversation')
             kind=body.get('provider')
-            if kind=='excerpt':
+            if kind=='notes':
+                # Add to project from the notes (2026-12-20): the same checks as a task from the notes, saved as project evidence.
+                from .task_draft import snapshot
+                meeting=s.library.get(body.get('meeting_id'))
+                source=snapshot(s,dict(provider='notes',id=meeting['id'],revision=body.get('revision'),lines=body.get('lines'),quote=body.get('quote')))
+                locator=source['locator']
+                row=dict(account='local',title=meeting['title'][:450]+' · notes',date=iso(meeting.get('started_at') or meeting['created']),participants=[],revision=source['revision'],text=source['body'],partial=False)
+                provider='meeting';external='notes-passage:'+meeting['id']+':'+digest(locator)
+            elif kind=='excerpt':
                 meeting=s.library.get(body.get('meeting_id'));path=s.library.directory(meeting['id'])/'transcript.json'
                 if not path.exists():raise ValueError('Finish transcription before saving an excerpt')
                 rows=json.loads(path.read_text());revision=transcript_revision(rows)
@@ -241,7 +249,10 @@ class Conversations:
             if not row:raise ValueError('Conversation attachment is unavailable')
             revision=data['source_revisions'][row['source_revision']]
             result=dict(copy.deepcopy(row),text=revision['text'],stale=False)
-            if row['kind']=='excerpt':
+            if row['kind']=='notes':
+                from .task_draft import notes_changed
+                result['stale']=notes_changed(self.service,row['locator'])
+            elif row['kind']=='excerpt':
                 try:
                     path=self.service.library.directory(row['locator']['meeting_id'])/'transcript.json'
                     result['stale']=transcript_revision(json.loads(path.read_text()))!=row['locator']['transcript_revision']
@@ -265,6 +276,7 @@ class Conversations:
         for row in self.attachments(project):
             event=dict(id=row['id'],kind=row['kind'],at=row['date'],text=row['title'],attachment_id=row['id'],captured_at=row['created'])
             if row['kind']=='excerpt':event.update(meeting_id=row['locator']['meeting_id'],start=row['locator']['start'],end=row['locator']['end'])
+            if row['kind']=='notes':event.update(meeting_id=row['locator']['meeting_id'],timestamp=row['locator'].get('evidence_timestamp'))
             events.append(event)
         if project and project!='__none__':
             from .daily_projects import moments
@@ -330,6 +342,7 @@ class Conversations:
         def attachment_node(a):
             ref=dict(attachment_id=a['id'])
             if a['kind']=='excerpt':ref.update(meeting_id=a['locator']['meeting_id'],start=a['locator']['start'],end=a['locator']['end'])
+            if a['kind']=='notes':ref.update(meeting_id=a['locator']['meeting_id'],timestamp=a['locator'].get('evidence_timestamp'))
             return dict(id='attachment:'+a['id'],kind=a['kind'],label=a['title'],date=a['date'],ref=ref)
         def origins(item):
             nodes=[]

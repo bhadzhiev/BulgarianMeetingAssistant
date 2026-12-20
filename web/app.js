@@ -4640,6 +4640,16 @@ async function runFind() {
 let askController=null;
 // The evidence of an answer (2026-12-20, Ask Atlanta PR 1): how much of what matched the answer uses, and each passage as it
 // goes to the model, transcript windows with their turns. Incomplete coverage is said, never hidden.
+// Claims with their sources (2026-12-20, Ask Atlanta PR 7): each statement says what it is — a confirmed fact, something said
+// or written in a meeting, or an AI interpretation — and cites its passages with their moments and playback.
+const CLAIM_LABELS={confirmed:['ok','Confirmed'],reported:['muted','Said in a meeting'],interpretation:['warn','AI interpretation']};
+function citeChips(numbers,sources){const box=el('span','item-meetings claim-sources');for(const n of numbers){const source=sources[n-1];if(!source)continue;const chip=sourceChip(source);chip.textContent='['+n+'] '+chip.textContent;box.append(chip,sourceListen(source));}return box;}
+function answerBlock(ai,sources){
+ const box=el('div','ai-answer-body');
+ if(ai.claims?.length){const list=el('ul','answer-claims');for(const claim of ai.claims){const row=el('li','answer-claim'),[tone,label]=CLAIM_LABELS[claim.kind]||CLAIM_LABELS.interpretation;row.append(statusBadge({tone,label}),el('span','answer-claim-text',claim.text),citeChips(claim.sources,sources));list.append(row);}box.append(list);}
+ else{box.append(markdownBlock(ai.answer));const cites=citeChips(ai.cited,sources);cites.prepend(el('span','hint','Sources'));box.append(cites);}
+ return box;
+}
 function coverageText(c){if(!c)return '';const parts=['Uses '+AtlantaUX.count(c.used,'passage')+' from '+AtlantaUX.count(c.meetings_used,'meeting')];
  if(!c.complete)parts.push(c.matched+' matches in '+AtlantaUX.count(c.meetings_matched,'meeting')+'; the rest did not fit. Ask a narrower question for more.');return parts.join(' · ');}
 function askEvidence(result){
@@ -4687,8 +4697,7 @@ async function runAsk() {
   if(response.status===409&&/Approve/.test(full.error||'')){askApproval=null;written.replaceChildren(el('p','notice',full.error),actionBtn('secondary small-action','Review and send',()=>runAsk()));return;}
   if(!response.ok) throw new Error(full.error||'Request failed');
   written.replaceChildren();
-  if(full.ai?.found){written.append(markdownBlock(full.ai.answer));const cites=el('div','item-meetings');cites.append(el('span','hint','Sources'));
-   for(const number of full.ai.cited){const chip=sourceChip(full.sources[number-1]);chip.textContent='['+number+'] '+chip.textContent;cites.append(chip,sourceListen(full.sources[number-1]));}written.append(cites);}
+  if(full.ai?.found)written.append(answerBlock(full.ai,full.sources));
   else if(full.ai) written.append(el('p','hint','The found passages do not answer this question.'));
   else if(full.ai_error) written.append(el('p','notice warning','No written answer: '+full.ai_error));
  } catch(e) {
@@ -4733,7 +4742,7 @@ function renderAskPanel(){
   const item=el('article','ask-turn');item.append(el('p','ask-question',turn.question));
   if(turn.state==='asking')item.append(el('p','hint','Reading the passages…'));
   const r=turn.result;
-  if(r?.ai?.found){const cites=el('div','item-meetings');for(const n of r.ai.cited){const chip=sourceChip(r.sources[n-1]);chip.textContent='['+n+'] '+chip.textContent;cites.append(chip,sourceListen(r.sources[n-1]));}item.append(markdownBlock(r.ai.answer),cites);}
+  if(r?.ai?.found)item.append(answerBlock(r.ai,r.sources));
   else if(r?.ai)item.append(el('p','hint','The found passages do not answer this question.'));
   if(r)item.append(...askEvidence(r));
   if(turn.note)item.append(el('p','notice ask-note',turn.note));

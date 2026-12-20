@@ -8,7 +8,7 @@ function setup(projects){
  const c=vm.createContext({el:element,option:(text,value)=>({text,value}),$:()=>box,projectList:()=>projects,draftResource:{kind:'item',id:'task1'},
   api:async(path,body)=>{calls.push([path,body]);return {};},perform:fn=>fn(),renderDraft:async()=>{drafts++;},refreshAfterItemChange:async()=>{refreshes++;},
   repositoryEditor:(project,options)=>{editors.push([project,options]);return element('section','project-repos');}});
- vm.runInContext(extract('function renderDraftRouting(','function updateDraftLink()'),c);
+ vm.runInContext(extract('// Which projects take new work','function fillSeries(')+extract('function renderDraftRouting(','function updateDraftLink()'),c);
  return {c,box,calls,editors,drafts:()=>drafts,refreshes:()=>refreshes};
 }
 (async()=>{

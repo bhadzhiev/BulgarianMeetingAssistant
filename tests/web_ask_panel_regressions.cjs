@@ -5,7 +5,7 @@ const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.
 const nodes={};const node=id=>nodes[id]??={value:'',hidden:true,children:[],attrs:{},setAttribute(k,v){this.attrs[k]=v;},replaceChildren(...n){this.children=n;},append(...n){this.children.push(...n);},focus(){},prepend(){},scrollTop:0,scrollHeight:0};
 const calls=[];let approval='tok';
 const c=vm.createContext({$:node,view:'detail',detail:{id:'m1',series_id:'s1',project_id:'p1'},state:{settings:{summarizer:'local'}},option:(t,v)=>({t,v}),icon:()=>({}),
- el:(tag,cls,text)=>({tag,cls,text,children:[],append(...n){this.children.push(...n);}}),btn:(cls,text,run)=>({text,run}),markdownBlock:t=>({md:t}),sourceChip:s=>({textContent:s.meeting_title}),sourceListen:()=>({}),askEvidence:()=>[],
+ el:(tag,cls,text)=>({tag,cls,text,children:[],append(...n){this.children.push(...n);}}),btn:(cls,text,run)=>({text,run}),markdownBlock:t=>({md:t}),answerBlock:ai=>({answer:ai.answer}),sourceChip:s=>({textContent:s.meeting_title}),sourceListen:()=>({}),askEvidence:()=>[],
  askApprovalFor:async()=>approval,api:async(path,body)=>{calls.push([path,body]);if(body.fail)throw Object.assign(new Error('Approve again.'),{status:409});return {ai:{found:true,answer:'Answer '+calls.length,cited:[1]},sources:[{meeting_title:'Weekly'}]};},
  perform:fn=>fn(),time:s=>String(s),document:{body:{classList:{add(){},remove(){}}}},askApproval:null});
 vm.runInContext('let excerptSelection=null,notesSelection=null;'+slice('let askChat={scopeKey:null,turns:[]}','function renderProcessingTime(){'),c);

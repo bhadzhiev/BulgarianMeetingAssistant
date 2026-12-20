@@ -85,6 +85,20 @@ class ApprovalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.s.ask('x', ai=False, scope=scope, history='bad')
 
+    def test_claims_keep_valid_sources_and_a_confirmed_label_needs_a_confirmed_source(self):
+        from app.search import checked_claims
+        sources = [dict(kind='decision', status='accepted', text='Replace the pump'), dict(kind='transcript', status=None, text='It is fine')]
+        claims = checked_claims([dict(text='Decided: replace', kind='confirmed', sources=[1]), dict(text='Fine, they said', kind='confirmed', sources=[2]),
+                                 dict(text='No source', kind='reported', sources=[]), dict(text='Odd', kind='guess', sources=[2, 9])], sources)
+        self.assertEqual([(c['text'], c['kind'], c['sources']) for c in claims],
+                         [('Decided: replace', 'confirmed', [1]), ('Fine, they said', 'reported', [2]), ('Odd', 'interpretation', [2])])
+        scope = dict(kind='all')
+        token = self.s.ask_approvals.preview('pump', scope)['approval']
+        reply = dict(REPLY, claims=[dict(text='The pump must be replaced.', kind='reported', sources=[1])])
+        with patch('app.local_ai.complete_json', return_value=reply):
+            result = self.s.ask('pump', ai=True, scope=scope, approval=token)
+        self.assertEqual(result['ai']['claims'][0]['kind'], 'reported')
+
     def test_no_provider_needs_no_approval(self):
         self.s.settings['summarizer'] = 'none'
         self.assertIsNone(self.s.ask('pump', ai=True, scope=dict(kind='all'))['ai'])

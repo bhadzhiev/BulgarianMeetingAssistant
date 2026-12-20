@@ -112,6 +112,7 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   or an app restart need a new one (`ApprovalNeeded`, 409). This exception is only for Ask Atlanta; every other AI
   workflow keeps its own per-request preview and approval rules. The Ask Atlanta panel (`#ask-panel`, AI PR 5) extends
   Search & ask, takes its contexts from the page and sends earlier turns as data (`history`, at most six) inside the approval.
+  Answers carry `claims` (AI PR 7, `search.checked_claims`): confirmed / reported / interpretation, checked by code.
 - Answer evidence (2026-12-20, Ask Atlanta PR 1, `app/retrieval.py`): transcript hits become windows with their turns,
   windows merge, notes and windows share one budget, and `coverage` reports what matched and what was used; say when
   coverage is incomplete. AI PR 2: `retrieval.expand` adds registered other names (projects, vocabulary aliases);

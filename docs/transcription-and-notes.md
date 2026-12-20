@@ -678,7 +678,13 @@ stay in the panel until AI PR 8 saves them.
 panel with **The selected text** as the context — the selected words are the only source — and offers "Explain this",
 "Summarize this", "What is being requested?", "Is this a commitment or a decision?", "What are the risks?" and "What
 information is missing?". An answer never makes a task, a decision or a question by itself; use Create task or Link to
-existing task for that. For a decision without a confirmed
+existing task for that.
+
+**Claims** (2026-12-20): an answer comes as short statements. Each one cites its passages with their moments and
+playback, and says what it is: **Confirmed** (an accepted decision or a finished task in the sources), **Said in a
+meeting** (said or written, not confirmed) or **AI interpretation** (the model's conclusion). Code checks the labels: a
+statement without a valid source is dropped, and "confirmed" without a confirmed source becomes "said in a meeting". A
+model that gives no statements shows its answer with the sources, as before. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
 A local model can take several minutes; the answer shows the time and a **Stop waiting** button. A local

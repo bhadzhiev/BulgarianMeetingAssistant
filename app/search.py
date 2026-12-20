@@ -172,9 +172,16 @@ class SearchIndex:
             self.db.close()
 
 
+# Claims (2026-12-20, Ask Atlanta PR 7): the answer as short statements, each with its sources and what it is — a confirmed
+# fact (an accepted decision or a finished task in the sources), something said or written in a meeting, or the model's
+# own interpretation. Code checks the label: "confirmed" needs a confirmed source, else it becomes "reported".
+CLAIM_KINDS = ('confirmed', 'reported', 'interpretation')
 ANSWER_SCHEMA = {'type': 'object', 'properties': {'found': {'type': 'boolean'}, 'answer': {'type': 'string'},
-                 'sources': {'type': 'array', 'items': {'type': 'integer'}}}, 'required': ['found', 'answer', 'sources'],
-                 'additionalProperties': False}
+                 'sources': {'type': 'array', 'items': {'type': 'integer'}},
+                 'claims': {'type': 'array', 'items': {'type': 'object', 'properties': {'text': {'type': 'string'}, 'kind': {'type': 'string', 'enum': list(CLAIM_KINDS)},
+                            'sources': {'type': 'array', 'items': {'type': 'integer'}}}, 'required': ['text', 'kind', 'sources'], 'additionalProperties': False}}},
+                 'required': ['found', 'answer', 'sources', 'claims'], 'additionalProperties': False}
+CONFIRMED_STATUS = {'accepted', 'done'}
 KIND_NAMES = {'decision': 'Решение', 'task': 'Задача', 'summary': 'Резюме', 'next_step': 'Следваща стъпка', 'question': 'Въпрос',
               'observation': 'Наблюдение', 'marker': 'Маркер', 'transcript': 'Транскрипт', 'draft': 'Чернова', 'meeting': 'Среща', 'selection': 'Избран текст'}
 
@@ -210,6 +217,10 @@ def answer_prompt(question: str, sources: list[dict], history=None) -> str:
 Ако източниците не отговарят на въпроса, върни found=false.
 found=true изисква поне един номер в sources: отговор без източник се показва като „няма отговор“.
 Отговори кратко, на български. В sources върни номерата на всички източници, които използваш.
+В claims раздели отговора на кратки твърдения. За всяко твърдение дай номерата на източниците му и вид:
+confirmed — потвърдено решение (accepted) или завършена задача (done) в източниците;
+reported — казано или записано в среща, но не потвърдено;
+interpretation — твой извод от източниците. Не представяй извод като факт.
 
 {earlier}
 ВЪПРОС: {question}
@@ -244,4 +255,21 @@ def ai_answer(settings: dict, api_key: str, question: str, sources: list[dict], 
     cited = sorted({n for n in result.get('sources', []) if type(n) is int and 1 <= n <= len(sources)})
     if not cited or not result['answer'].strip():
         return dict(found=False, answer=None, cited=[])
-    return dict(found=True, answer=result['answer'].strip(), cited=cited)
+    return dict(found=True, answer=result['answer'].strip(), cited=cited, claims=checked_claims(result.get('claims'), sources))
+
+
+def checked_claims(claims, sources) -> list[dict]:
+    """Each claim with valid source numbers only; a claim without a source is dropped, and "confirmed" without a confirmed
+    source becomes "reported". The labels of the model are checked by code, never trusted as they come."""
+    result = []
+    for claim in claims if isinstance(claims, list) else []:
+        if not isinstance(claim, dict) or not isinstance(claim.get('text'), str) or not claim['text'].strip():
+            continue
+        numbers = sorted({n for n in claim.get('sources', []) if type(n) is int and 1 <= n <= len(sources)})
+        if not numbers:
+            continue
+        kind = claim.get('kind') if claim.get('kind') in CLAIM_KINDS else 'interpretation'
+        if kind == 'confirmed' and not any(sources[n - 1].get('status') in CONFIRMED_STATUS for n in numbers):
+            kind = 'reported'
+        result.append(dict(text=claim['text'].strip()[:600], kind=kind, sources=numbers))
+    return result[:20]

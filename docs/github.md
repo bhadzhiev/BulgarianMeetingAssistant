@@ -107,7 +107,10 @@ possible offline; attaching one locally does not verify GitHub access. Project s
 the previous repository list to reject stale edits and freeze the editor while saving.
 
 After Connect, the GitHub tab lists every open issue and pull request that the token can read, from all
-repositories (`GET /issues`, at most 300 per filter, newest change first). You do not choose a repository
+repositories (`GET /issues`, newest change first). One sync reads every page, up to 2000 items per filter (2026-12-20;
+before 300); the bar says **complete** or names the limit. A pull request whose update time did not change keeps its
+cached detail, so a sync asks GitHub only for the changed ones. **Open** and **Closed** choose the state: closed and
+merged items cover the last 90 days and sync the first time you choose them. You do not choose a repository
 first. The first visit syncs the list. Choose **All open**, **Assigned to me**, **Created by me** or
 **Mentioning me**; each filter keeps its own result set. Narrow the list by kind, repository, text or **Filters**.
 **Sync** reads the list again. Open pull requests also read their PR record, so their revision matches

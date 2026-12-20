@@ -2785,19 +2785,20 @@ $('chat-restart').onclick=()=>perform(()=>chatAction('sync',{space:chatSpace,res
 $('chat-cancel').onclick=()=>perform(()=>chatAction('cancel'));
 $('chat-clear').onclick=()=>perform(async()=>{const account=$('chat-cache-account').value;if(await ask('Clear this local Chat account cache? Saved work item source quotes and archives remain.',{ok:'Clear cache',danger:true})){await api('/api/chat/clear',{account});chatMessage='';chatSpace='';await loadChat();}});
 
-let ghAccount='',ghItem=0,ghTimer=null,ghWasRunning=false,ghFilter='all',ghKind='all',ghItems=[],ghState={};const ghAutoSynced=new Set();
+let ghAccount='',ghItem=0,ghTimer=null,ghWasRunning=false,ghFilter='all',ghKind='all',ghItems=[],ghState={},ghOpen='open';const ghAutoSynced=new Set();
 async function loadGitHub(){
  const status=await api('/api/github'),connection=status.connection;
  if(ghAccount!==connection.account_id){ghAccount=connection.account_id;ghItem=0;ghAutoSynced.clear();$('github-detail').replaceChildren();}
- const overview=connection.connected?await api('/api/github/overview?filter='+ghFilter):{items:[],state:{}};ghItems=overview.items;ghState=overview.state;
- sourceState('github',connection.connected,['@'+connection.login,ghItems.length+' open',jobText(status.job),ghState.last_sync&&'updated '+relTime(ghState.last_sync*1000),ghState.limited&&'first 300 items'],connection.error||status.job.error);
+ const overview=connection.connected?await api('/api/github/overview?'+new URLSearchParams({filter:ghFilter,state:ghOpen})):{items:[],state:{}};ghItems=overview.items;ghState=overview.state;
+ // Coverage (2026-12-20): a complete sync says so; a limited one names its limit. Closed items cover the last 90 days.
+ sourceState('github',connection.connected,['@'+connection.login,ghItems.length+(ghOpen==='open'?' open':' closed in 90 days'),jobText(status.job),ghState.last_sync&&'updated '+relTime(ghState.last_sync*1000),ghState.limited?'first 2000 items':ghState.complete&&ghState.last_sync?'complete':''],connection.error||status.job.error);
  $('github-sync').disabled=!connection.connected||status.job.running;$('github-sync').textContent=status.job.running?'Syncing…':ghState.complete===false?'Continue sync':'Sync';
  $('github-cancel').disabled=!status.job.running;$('github-disconnect').disabled=!connection.connected;
  cacheAccounts($('github-cache-account'),$('github-clear'),status.cached_accounts.map(a=>[a.login+' · '+a.id,a.id]),status.job.running);
  // Each filter syncs by itself the first time that you open it.
- if(connection.connected&&!ghState.last_sync&&!ghState.count&&!ghState.page&&!status.job.running&&!ghAutoSynced.has(ghFilter)&&!state?.active&&!(state?.meetings||[]).some(m=>m.status==='processing')){ghAutoSynced.add(ghFilter);await api('/api/github/overview/sync',{filter:ghFilter});ghWasRunning=true;return loadGitHub();}
+ if(connection.connected&&!ghState.last_sync&&!ghState.count&&!ghState.page&&!status.job.running&&!ghAutoSynced.has(ghOpen+':'+ghFilter)&&!state?.active&&!(state?.meetings||[]).some(m=>m.status==='processing')){ghAutoSynced.add(ghOpen+':'+ghFilter);await api('/api/github/overview/sync',{filter:ghFilter,state:ghOpen});ghWasRunning=true;return loadGitHub();}
  segmentedChoice($('github-filters'),[['all','All open'],['assigned','Assigned to me'],['created','Created by me'],['mentioned','Mentioning me']],ghFilter,value=>{ghFilter=value;ghItem=0;perform(loadGitHub);});
- renderGitHubKinds();
+ renderGitHubKinds();segmentedChoice($('github-states'),[['open','Open'],['closed','Closed']],ghOpen,value=>{ghOpen=value;ghItem=0;perform(loadGitHub);});
  const repos=[...new Set(ghItems.map(r=>r.repository))].sort((a,b)=>a.localeCompare(b)),select=$('github-repo-filter'),old=select.value;
  select.replaceChildren(option('All repositories · '+ghItems.length,''),...repos.map(name=>option(name+' · '+ghItems.filter(r=>r.repository===name).length,name)));select.value=repos.includes(old)?old:'';
  if(typeof fillGitHubFilters==='function')fillGitHubFilters();renderGitHubList();
@@ -2900,7 +2901,7 @@ async function openGitHubItem(key){
 $('github-connect').onclick=()=>perform(async()=>{const token=$('github-token').value.trim();try{await api('/api/github/connect',{token});await loadGitHub();await loadRepoReports();}finally{$('github-token').value='';}});
 $('github-disconnect').onclick=()=>perform(async()=>{if(!(await ask('Disconnect GitHub on this Mac? Atlanta deletes the saved token. The token stays valid on GitHub until you revoke it there.',{ok:'Disconnect',danger:true})))return;await api('/api/github/disconnect',{});await loadGitHub();repoReport=null;repoReportId='';$('repo-report-detail').replaceChildren();});
 $('github-connection').onclick=()=>perform(loadGitHub);
-$('github-sync').onclick=()=>perform(async()=>{await api('/api/github/overview/sync',{filter:ghFilter});ghWasRunning=true;await loadGitHub();});
+$('github-sync').onclick=()=>perform(async()=>{await api('/api/github/overview/sync',{filter:ghFilter,state:ghOpen});ghWasRunning=true;await loadGitHub();});
 $('github-cancel').onclick=()=>perform(async()=>{await api('/api/github/cancel',{});await loadGitHub();});
 $('github-clear').onclick=()=>perform(async()=>{if(await ask('Clear the local GitHub cache for the selected account? Saved source quotes and archives remain.',{ok:'Clear cache',danger:true})){await api('/api/github/clear',{account:$('github-cache-account').value});ghItem=0;$('github-detail').replaceChildren();await loadGitHub();}});
 

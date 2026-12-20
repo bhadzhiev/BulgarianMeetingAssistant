@@ -403,3 +403,49 @@ class ReviewTests(unittest.TestCase):
         from contextlib import closing
         with closing(self.service.github.db()) as db:summary=json.loads(db.execute('SELECT summary FROM objects WHERE id=202').fetchone()[0])
         self.assertEqual(summary['meta']['reviews'][0]['state'],'APPROVED');self.assertEqual(summary['meta']['head_sha'],'c'*40)
+
+
+class CoverageTests(unittest.TestCase):
+    """GitHub PR 5 (2026-12-20): one sync reads past 300, closed history on request, cached pull details reused."""
+    setUp=SyncTests.setUp
+    def handler(self,rows,pages=None):
+        calls=self.pull_calls=[]
+        def answer(path,query):
+            if path=='/user':return dict(data=dict(id=1,login='synthetic-user'))
+            if path=='/issues':
+                self.queries.append(query)
+                if pages:
+                    page=query['page'];return dict(data=pages(page),has_next=page<5)
+                return dict(data=copy.deepcopy(rows),has_next=False)
+            if '/pulls/' in path:calls.append(path);return dict(data=pull(3,'open',False))
+            raise AssertionError(path)
+        self.queries=[];self.connection.handler=answer
+    def overview(self,role='all',state='open'):
+        self.sync.start_overview(role,state);self.sync.thread.join(10);self.assertFalse(self.sync.thread.is_alive())
+        return self.sync.overview(role,'all',state)
+    def test_one_sync_reads_every_page_past_the_old_limit(self):
+        def page(n):
+            out=[]
+            for i in range(100):
+                k=(n-1)*100+i+1;row=issue(k,10000+k);row['repository']=REPO;out.append(row)
+            return out
+        self.handler(None,page)
+        view=self.overview()
+        self.assertEqual(view['state']['count'],500);self.assertTrue(view['state']['complete']);self.assertFalse(view['state'].get('limited'))
+        self.assertEqual(len(view['items']),500)
+    def test_closed_items_of_the_last_90_days_sync_on_request_apart_from_open_ones(self):
+        closed=dict(issue(5,505,state='closed'),repository=REPO,closed_at='2026-12-10T00:00:00Z')
+        self.handler([closed])
+        view=self.overview(state='closed')
+        query=self.queries[-1]
+        self.assertEqual(query['state'],'closed');self.assertIn('since',query)
+        self.assertEqual([r['number'] for r in view['items']],[5])
+        self.assertEqual(self.sync.overview('all','all','open')['items'],[],'open items stay apart')
+        with self.assertRaises(ValueError):self.sync.overview('all','all','everything')
+    def test_an_unchanged_pull_request_reuses_its_cached_detail(self):
+        row=dict(issue(3,303,True),repository=REPO);self.handler([row])
+        self.overview();self.assertEqual(len(self.pull_calls),1)
+        self.overview();self.assertEqual(len(self.pull_calls),1,'the same update time asks GitHub nothing more')
+        record=self.sync.detail(303);self.assertIn('meta',record);self.assertEqual(record['state'],'open')
+        self.handler([dict(row,updated_at='2026-12-20T00:00:00Z')])
+        self.overview();self.assertEqual(len(self.pull_calls),1,'a newer update time reads the detail again')

@@ -44,9 +44,11 @@ class Library(unittest.TestCase):
 
 class ServiceTests(Library):
     def test_a_new_task_needs_a_planning_or_active_project(self):
-        self.stage('planning'); self.task(project_id=self.garden)
-        for value in ('on_hold', 'completed', 'cancelled'):
+        plot = self.s.create_project('Plot', profile=dict(lifecycle='planning'))['id']; self.task(project_id=plot)
+        for value in ('on_hold', 'completed', 'active', 'cancelled'):
             self.stage(value)
+            if value == 'active':
+                continue
             with self.assertRaisesRegex(ValueError, 'Garden is .*before you add a new task'):
                 self.task(project_id=self.garden)
         self.stage('active'); self.s.change_scope('projects', self.garden, 'archive')
@@ -107,13 +109,15 @@ class ServiceTests(Library):
 
 class ReopenTests(Library):
     def test_a_new_project_never_reuses_a_finished_one_and_reopen_restores_new_work(self):
-        self.assertEqual(self.s.create_project('garden')['id'], self.garden)
+        with self.assertRaisesRegex(ValueError, 'already exists. Your entries are not saved'):
+            self.s.create_project('garden')
         self.stage('completed')
         with self.assertRaisesRegex(ValueError, 'A project named Garden already exists and takes no new work'):
             self.s.create_project(' Garden ')
         self.stage('active')
         self.task(project_id=self.garden)
-        self.assertEqual(self.s.create_project('Garden')['id'], self.garden)
+        with self.assertRaisesRegex(ValueError, 'already exists. Your entries are not saved'):
+            self.s.create_project('Garden')
 
 
 class InheritanceTests(Library):

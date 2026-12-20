@@ -24,7 +24,7 @@ class ProjectEditorTests(Base):
 
     def test_a_new_project_takes_every_field_and_only_the_name_is_required(self):
         bare = self.s.create_project('Shed')
-        self.assertEqual((bare['existing'], {k for k in self.get(bare['id'])}), (False, {'id', 'name'}))
+        self.assertEqual({k for k in self.get(bare['id'])}, {'id', 'name'})
         made = self.s.create_project('Garden', '#5b8def', 'Grow food', dict(owner_person_id=self.ana, start_date='2026-03-01', target_date='2026-09-30',
                                                                           other_names=['beds', 'Beds', 'Garden'], lifecycle='planning'))
         garden = self.get(made['id'])
@@ -32,8 +32,10 @@ class ProjectEditorTests(Base):
                                                               start_date='2026-03-01', target_date='2026-09-30', other_names=['Beds'],
                                                               description=None, short_code=None, links=[]))
         self.assertEqual(garden['lifecycle'], 'planning')
-        again = self.s.create_project('garden', profile=dict(target_date='2027-01-01'))
-        self.assertEqual((again['id'], again['existing'], self.get(made['id'])['target_date']), (made['id'], True, '2026-09-30'))
+        # A name in use is refused, so the editor keeps the draft; the existing project does not change (2026-12-20).
+        with self.assertRaisesRegex(ValueError, 'A project named Garden already exists. Your entries are not saved'):
+            self.s.create_project('garden', profile=dict(target_date='2027-01-01'))
+        self.assertEqual(self.get(made['id'])['target_date'], '2026-09-30')
 
     def test_a_bad_field_saves_nothing(self):
         count = len(self.s.projects.data['projects'])

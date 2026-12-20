@@ -28,6 +28,21 @@ class ProjectLifecycleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Choose a project stage'):
             self.stage('paused')
 
+    def test_only_the_menu_transitions_are_allowed(self):
+        # The stage changes of the project ⋯ menu (2026-12-20); Reopen and Resume make the project Active.
+        refused = lambda value, text: self.assertRaisesRegex(ValueError, text, self.stage, value)
+        refused('planning', 'cannot go from Active to Planning')
+        self.stage('completed'); refused('planning', 'from Completed to Planning'); refused('on_hold', 'from Completed to On hold'); refused('cancelled', 'from Completed to Cancelled')
+        self.assertNotIn('lifecycle', self.stage('active'))
+        self.stage('on_hold'); self.stage('cancelled'); refused('completed', 'from Cancelled to Completed')
+        self.stage('active')
+        plan = self.s.create_project('Pilot', profile=dict(lifecycle='planning'))['id']
+        refused_plan = lambda value: self.assertRaises(ValueError, self.s.change_scope, 'projects', plan, 'lifecycle', value=value)
+        refused_plan('completed')
+        for value in ('on_hold', 'cancelled', 'active'):
+            self.s.change_scope('projects', plan, 'lifecycle', value=value) if value != 'cancelled' else None
+        self.assertNotIn('lifecycle', self.s.projects.get('projects', plan))
+
     def test_completing_closes_no_task_and_keeps_the_archive_separate(self):
         task = self.s.create_task(dict(request_id='a' * 32, text='Order the servers'))
         self.s.update_item(task['id'], task['text'], dict(project_ids=[self.project]), task['revision'])

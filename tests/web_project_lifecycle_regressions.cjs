@@ -14,14 +14,14 @@ assert.deepEqual(JSON.parse(JSON.stringify(ctx.run(project,items))),{done:['✓ 
  left:['⚠ 2 open tasks','⚠ 1 result awaiting acceptance','⚠ 1 open question','⚠ 1 open risk','⚠ 1 milestone not reached']});
 assert.deepEqual(JSON.parse(JSON.stringify(ctx.run({},[]))),{done:[],left:[]});
 console.log('Project lifecycle summary PASS: done and remaining work, proposed and hidden tasks left out.');
-// Completing or cancelling asks first and closes nothing; a refusal puts the select back.
-const stage=slice('function projectStage(','function fieldLabel(');
+// Completing or cancelling asks first and closes nothing (the ⋯ menu actions, 2026-12-20).
+const stage=slice('async function changeProjectStage(','function renderProjectMenu(');
 assert.match(stage,/if\(\['completed','cancelled'\]\.includes\(value\)\)/);
 assert.match(stage,/'\\n\\nOpen work stays open\. Close or move it yourself\.':'\\n\\nNo open work remains\.'/);
-assert.match(stage,/if\(!\(await ask\(text,\{ok:left\.length\?verb\+' anyway':verb\+' project',cancel:'Not now'\}\)\)\)\{stage\.value=project\.lifecycle\|\|'active';return;\}/);
+assert.match(stage,/if\(!\(await ask\(text,\{ok:left\.length\?verb\+' anyway':verb\+' project',cancel:'Not now'\}\)\)\)return;/);
 assert.match(stage,/api\('\/api\/projects\/change',\{kind:'projects',id:project\.id,action:'lifecycle',value\}\)/);
 assert.match(app,/if\(current&&stageBadge\(current\)\)title\.append\(' ',stageBadge\(current\)\);/);
 assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 assert.match(app,/el\('strong','',project\.name\)\);[\s\S]*?if\(stageBadge\(project\)\)head\.append\(stageBadge\(project\)\);/);
 assert.match(css,/\.project-stage\{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:8px 0\}/);
-console.log('Project lifecycle UI PASS: stage select, badges, review before completing.');
+console.log('Project lifecycle UI PASS: menu actions, badges, review before completing.');

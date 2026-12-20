@@ -73,6 +73,18 @@ class ApprovalTests(unittest.TestCase):
         with self.assertRaises(ApprovalNeeded):
             self.ask('pump', dict(kind='all'), token)
 
+    def test_a_follow_up_carries_the_earlier_turns_as_data(self):
+        scope = dict(kind='all')
+        token = self.s.ask_approvals.preview('pump', scope)['approval']
+        with patch('app.local_ai.complete_json', return_value=REPLY) as model:
+            self.s.ask('Who replaced it?', ai=True, scope=scope, approval=token, history=[dict(question='What about the pump?', answer='It must be replaced.')])
+        prompt = model.call_args[0][1][0]['content']
+        self.assertIn('ПРЕДИШНИ ВЪПРОСИ', prompt)
+        self.assertIn('What about the pump?', prompt)
+        self.assertIn('не са източник', prompt)
+        with self.assertRaises(ValueError):
+            self.s.ask('x', ai=False, scope=scope, history='bad')
+
     def test_no_provider_needs_no_approval(self):
         self.s.settings['summarizer'] = 'none'
         self.assertIsNone(self.s.ask('pump', ai=True, scope=dict(kind='all'))['ai'])

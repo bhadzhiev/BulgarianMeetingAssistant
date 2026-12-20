@@ -63,7 +63,7 @@ class SourcePollingTests(unittest.TestCase):
         function=source[source.index('async function loadGitHub(){'):source.index('function renderGitHubKinds()')]
         setup=r'''
 const assert=require('node:assert/strict');
-let ghAccount='1',ghItem=0,ghTimer=null,ghWasRunning=false,ghFilter='all',ghItems=[],ghState={},lastTasks='';
+let ghAccount='1',ghItem=0,ghTimer=null,ghWasRunning=false,ghFilter='all',ghItems=[],ghState={},lastTasks='',ghOpen='open';
 const ghAutoSynced=new Set();const view='tasks',workTab='github',scheduled=[];const document={hidden:false};
 const nodes=new Map();function $(id){if(!nodes.has(id))nodes.set(id,{value:'',replaceChildren(){}});return nodes.get(id);}
 const status={connection:{connected:true,account_id:'1',login:'synthetic'},job:{running:true,status:'syncing'},cached_accounts:[]};

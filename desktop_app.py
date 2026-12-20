@@ -257,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, self.server.service.github.repos())
         if url.path == '/api/github/overview':
             query = parse_qs(url.query)
-            return self.respond(200, self.server.service.github.overview(query.get('filter', ['all'])[0], query.get('kind', ['all'])[0]))
+            return self.respond(200, self.server.service.github.overview(query.get('filter', ['all'])[0], query.get('kind', ['all'])[0], query.get('state', ['open'])[0]))
         if url.path == '/api/github/items':
             query = parse_qs(url.query)
             return self.respond(200, self.server.service.github.listing(int(query.get('repo',['0'])[0]),query.get('filter',['all'])[0],query.get('kind',['all'])[0]))
@@ -548,7 +548,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/github/repos/sync':
                 result = service.github.start_repositories()
             elif path == '/api/github/overview/sync':
-                result = service.github.start_overview(body.get('filter', 'all'))
+                result = service.github.start_overview(body.get('filter', 'all'), body.get('state', 'open'))
             elif path == '/api/github/sync':
                 result = service.github.start(body['repository'],body.get('filter','all'),body.get('restart',False))
             elif path == '/api/github/refresh':

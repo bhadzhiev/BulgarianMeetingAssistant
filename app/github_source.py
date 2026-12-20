@@ -21,8 +21,10 @@ LOGIN=re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}')
 REPO=re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}')
 FILTERS={'all':'','assigned':'assignee','created':'author','mentioned':'mentions'}
 PAGE_SIZE,MAX_ITEMS=20,200
-# The open-item overview reads GET /issues, which spans every repository that the token can read.
-OVERVIEW_PAGE_SIZE,OVERVIEW_MAX=100,300
+# The open-item overview reads GET /issues, which spans every repository that the token can read. One sync reads every
+# page up to 2000 items (2026-12-20; before 300). Closed and merged items cover the last 90 days and sync only on request.
+OVERVIEW_PAGE_SIZE,OVERVIEW_MAX,CLOSED_DAYS,LIST_LIMIT,ASSIGNED_LIMIT=100,2000,90,1000,500
+OVERVIEW_STATES=('open','closed')
 OVERVIEW_FILTERS={'all':'all','assigned':'assigned','created':'created','mentioned':'mentioned'}
 
 
@@ -317,40 +319,59 @@ class GitHubSync:
         if type(repo) is not int or repo<=0 or role not in FILTERS or kind not in {'all','issue','pull_request'}:raise ValueError('Invalid GitHub view')
         account=self._account();state=self._state(account,repo,role)
         with closing(self.db()) as db:
-            rows=db.execute('SELECT o.summary FROM objects o JOIN matches m ON o.account=m.account AND o.id=m.id WHERE m.account=? AND m.repo=? AND m.filter=? AND m.generation=? ORDER BY o.number DESC LIMIT 200',
+            rows=db.execute('SELECT o.summary FROM objects o JOIN matches m ON o.account=m.account AND o.id=m.id WHERE m.account=? AND m.repo=? AND m.filter=? AND m.generation=? ORDER BY o.number DESC LIMIT '+str(LIST_LIMIT),
                 (account,repo,role,state.get('generation',''))).fetchall()
         records=[json.loads(row[0]) for row in rows]
         return [r for r in records if (kind=='all' or r['kind']==kind) and (role!='assigned' or r['assigned']) and (role!='created' or r['created'])]
-    def overview(self,role='all',kind='all'):
-        """Open issues and pull requests from the last overview sync of this filter, newest change first."""
-        if role not in OVERVIEW_FILTERS or kind not in {'all','issue','pull_request'}:raise ValueError('Invalid GitHub view')
-        account=self._account();state=self._state(account,0,'open:'+role)
+    def overview(self,role='all',kind='all',item_state='open'):
+        """Issues and pull requests from the last overview sync of this filter and state, newest change first."""
+        if role not in OVERVIEW_FILTERS or kind not in {'all','issue','pull_request'} or item_state not in OVERVIEW_STATES:raise ValueError('Invalid GitHub view')
+        key=item_state+':'+role
+        account=self._account();state=self._state(account,0,key)
         with closing(self.db()) as db:
             rows=db.execute("SELECT o.summary FROM objects o JOIN matches m ON o.account=m.account AND o.id=m.id WHERE m.account=? AND m.repo=0 AND m.filter=? AND (? OR m.generation=?) ORDER BY json_extract(o.summary,'$.updated') DESC LIMIT ?",
-                (account,'open:'+role,not state.get('complete',False),state.get('generation',''),OVERVIEW_MAX)).fetchall()
+                (account,key,not state.get('complete',False),state.get('generation',''),OVERVIEW_MAX)).fetchall()
         records=[json.loads(row[0]) for row in rows]
         return dict(items=[r for r in records if kind=='all' or r['kind']==kind],state={k:v for k,v in state.items() if k not in {'generation','pending','has_next'}})
-    def start_overview(self,role='all'):
-        if role not in OVERVIEW_FILTERS:raise ValueError('Invalid GitHub filter')
+    def start_overview(self,role='all',item_state='open'):
+        if role not in OVERVIEW_FILTERS or item_state not in OVERVIEW_STATES:raise ValueError('Invalid GitHub filter')
         account=self._account()
         with self.lock:
             if self.thread and self.thread.is_alive():raise ValueError('A GitHub sync is already running')
             if self.priority():raise ValueError('Stop recording/processing before syncing GitHub')
             self.cancel.clear();self.job=dict(running=True,status='syncing',error=None)
-            self.thread=threading.Thread(target=self._run_overview,args=(account,role),daemon=True);self.thread.start()
+            self.thread=threading.Thread(target=self._run_overview,args=(account,role,item_state),daemon=True);self.thread.start()
         return self.status()
-    def _run_overview(self,account,role):
+    def _cached_pull(self,account,row):
+        """A pull request whose update time did not change since the last read keeps its cached detail, so a sync
+        asks GitHub only for the changed ones (2026-12-20). A push, a review request or a merge changes the update time."""
+        with closing(self.db()) as db:
+            old=db.execute('SELECT document FROM objects WHERE account=? AND id=?',(account,row.get('id'))).fetchone()
+        if not old:return None
+        record=json.loads(old[0])
+        if record.get('updated')!=row.get('updated_at') or not record.get('pull_id') or 'meta' not in record:return None
+        meta=record['meta'];head=meta.get('head_ref')
+        return dict(id=record['pull_id'],number=record['number'],state='closed' if record['state'] in ('closed','merged') else record['state'],
+                    merged=record['state']=='merged',merged_at=meta.get('merged_at'),draft=meta.get('draft',record.get('draft')),
+                    base=dict(repo=dict(id=record['repository_id']),ref=meta.get('base_ref')),head=dict(sha=record.get('head_sha'),ref=head,repo=dict(full_name=meta.get('head_repo'))),
+                    merge_commit_sha=record.get('merge_sha'),requested_reviewers=[dict(id=int(p['id']),login=p['login'],type=p.get('type','User')) for p in meta.get('requested_reviewers') or []],
+                    requested_teams=meta.get('requested_teams') or [],mergeable={'yes':True,'no':False}.get(meta.get('mergeable')),mergeable_state=meta.get('mergeable_state'),
+                    merged_by=dict(id=int(meta['merged_by']['id']),login=meta['merged_by']['login'],type=meta['merged_by'].get('type','User')) if meta.get('merged_by') else None,
+                    commits=meta.get('commits'),additions=meta.get('additions'),deletions=meta.get('deletions'),changed_files=meta.get('changed_files'),review_comments=meta.get('review_comments'))
+    def _run_overview(self,account,role,item_state='open'):
         try:
             user=self._get(account,'/user')['data']
             if str(user.get('id'))!=account or not LOGIN.fullmatch(user.get('login','')):raise GitHubError('GitHub user identity changed. Reconnect.')
             with closing(self.db()) as db,db:db.execute('INSERT OR REPLACE INTO accounts VALUES (?,?)',(account,user['login']))
-            key='open:'+role;state=self._state(account,0,key)
+            key=item_state+':'+role;state=self._state(account,0,key)
             if not state or state.get('complete') or 'page' not in state or state.get('login')!=user['login']:
                 state=dict(generation=uuid.uuid4().hex,complete=False,count=0,login=user['login'],page=1,pending=[],last_sync=state.get('last_sync'))
                 self._save(account,0,key,state)
             while True:
                 if not state.get('pending') and 'has_next' not in state:
-                    result=self._get(account,'/issues',dict(filter=OVERVIEW_FILTERS[role],state='open',sort='updated',direction='desc',per_page=OVERVIEW_PAGE_SIZE,page=state['page']))
+                    query=dict(filter=OVERVIEW_FILTERS[role],state=item_state,sort='updated',direction='desc',per_page=OVERVIEW_PAGE_SIZE,page=state['page'])
+                    if item_state=='closed':query['since']=(dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=CLOSED_DAYS)).strftime('%Y-%m-%dT%H:%M:%SZ')
+                    result=self._get(account,'/issues',query)
                     rows=result['data']
                     if not isinstance(rows,list) or len(rows)>OVERVIEW_PAGE_SIZE:raise ValueError('Invalid GitHub issue page')
                     remaining=max(0,OVERVIEW_MAX-state['count'])
@@ -361,11 +382,12 @@ class GitHubSync:
                     if not isinstance(repository,dict) or type(repository.get('id')) is not int or repository['id']<=0:raise ValueError('GitHub issue has no repository')
                     repo=dict(id=repository['id'],full_name=repo_name(repository.get('full_name')))
                     with closing(self.db()) as db,db:db.execute('INSERT OR REPLACE INTO repos VALUES (?,?,?)',(account,repo['id'],canonical(repo)))
-                    pull=self._get(account,f'/repos/{repo["full_name"]}/pulls/{row.get("number")}')['data'] if 'pull_request' in row else None
+                    pull=(self._cached_pull(account,row) or self._get(account,f'/repos/{repo["full_name"]}/pulls/{row.get("number")}')['data']) if 'pull_request' in row else None
                     record=item_record(row,repo,account,pull)
                     with self.lock:
                         self._check(account);self.on_item(account,record)
                         state['pending'].pop(0);state['count']+=1
+                        with self.lock:self.job.update(status=f'syncing · {state["count"]} items')
                         # Source callbacks are idempotent; record, matches and remaining queue share this commit.
                         self._save(account,0,key,state,record)
                 more=state.pop('has_next',False)
@@ -388,7 +410,7 @@ class GitHubSync:
         """Cached open and closed items assigned to a GitHub user ID, newest change first."""
         account=self._account()
         with closing(self.db()) as db:
-            rows=db.execute("SELECT o.summary FROM objects o, json_each(o.document,'$.assignees') a WHERE o.account=? AND a.value=? ORDER BY json_extract(o.summary,'$.updated') DESC LIMIT 50",(account,str(user_id))).fetchall()
+            rows=db.execute("SELECT o.summary FROM objects o, json_each(o.document,'$.assignees') a WHERE o.account=? AND a.value=? ORDER BY json_extract(o.summary,'$.updated') DESC LIMIT ?",(account,str(user_id),ASSIGNED_LIMIT)).fetchall()
         return [json.loads(row[0]) for row in rows]
     def detail(self,key,expected_account=None):
         if type(key) is not int or key<=0:raise ValueError('Invalid GitHub object ID')

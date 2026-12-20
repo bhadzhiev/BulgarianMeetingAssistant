@@ -1255,6 +1255,8 @@ function noteSection(minutes,field,title,busy,hint) {
   if(!items.length) section.hidden=true;
   else { const list=el('ul','note-list');const entries=field==='decisions'?AtlantaTasks.meetingGroups(items).map(({task,index,mentions})=>({item:task,index,mentions})):items.map((item,index)=>({item,index,mentions:[item]})); entries.forEach(({item,index,mentions})=>{ const li=el('li','note-item'+(item.review==='verified'?' verified':'')), meta=el('div','note-meta'), decision=field==='decisions'&&state.settings?.meeting_task_ai&&detail.items?.[item.item_id];
    if(decision) meta.append(decisionBadge(decision));
+   // The line and its place (2026-12-20): a selection in the notes knows which lines it covers.
+   li.setAttribute('data-note-field',field);li.setAttribute('data-note-index',String(index));
    const noteText=linkedText(el('p','note-text'),decision?.text||item.text),actions=decision?editDeleteButtons(decision,noteText):noteButtons(items,index,noteText,busy,title);for(const action of actions){action.disabled=busy;for(const inner of action.querySelectorAll?.('button')||[])inner.disabled=busy||inner.disabled;}meta.append(decision?'':reviewBadge(item,busy),mentions.length===1?sourceBlock(item.evidence_timestamp):'',mentions.length===1?moreMoments(item):'',...actions);
    // An unanswered question of the notes is often work in disguise: Make task turns it into a task for
    // someone, and the task keeps this meeting and moment as its source (2026-11-14).
@@ -6164,7 +6166,7 @@ wireTablist($('library-tabs'),tab=>$(tab.dataset.library));
 wireTablist($('detail-tabs'),tab=>$({review:'review-panel',daily:'daily-panel',transcript:'transcript-panel',outcomes:'outcomes-panel',notes:'notes-panel',team:'team-analysis-panel',analytics:'meeting-analytics-panel'}[tab.id.replace('tab-','')]));
 wireTablist(document.querySelector('.settings-tree'),tab=>document.querySelector('.settings-panel[data-tab="'+tab.dataset.tab+'"]'));
 
-const CONVERSATION_LABELS={meeting:'Meeting',excerpt:'Transcript excerpt',gmail:'Gmail',google_chat:'Google Chat',attached:'Saved snapshot'};
+const CONVERSATION_LABELS={meeting:'Meeting',excerpt:'Transcript excerpt',notes:'Meeting notes',gmail:'Gmail',google_chat:'Google Chat',attached:'Saved snapshot'};
 // Automatic loading (2026-12-19): a record list loads its next batch when its end comes into view. There are no page
 // numbers and no Show more buttons; the batches stay internal. One watch per end mark, so a new render replaces the old one.
 function loadOnScroll(mark,more){mark.__scrollWatch?.disconnect();if(typeof IntersectionObserver!=='function'){queueMicrotask(more);return;}
@@ -6389,14 +6391,16 @@ async function attachExternal(provider,id){
 function projectNames(ids){const names=ids.map(key=>projectList().find(p=>p.id===key)?.name).filter(Boolean);return names.length?names.join(', '):AtlantaUX.count(ids.length,'project');}
 async function openAttachment(id){
  const request=readers.start('attachment');const row=await api('/api/conversations/attachment?id='+encodeURIComponent(id));if(!readers.current(request))return;const box=$('conversation-reader-body');box.replaceChildren(el('h2','',row.title),el('p','hint',(CONVERSATION_LABELS[row.kind]||row.kind)+' · saved '+dateTime(row.created)));
- if(row.kind!=='excerpt')box.append(el('p','hint','Saved local snapshot. It does not update automatically and current remote state is not checked.'));
+ if(!['excerpt','notes'].includes(row.kind))box.append(el('p','hint','Saved local snapshot. It does not update automatically and current remote state is not checked.'));
  if(row.partial)box.append(el('p','notice','This is a snapshot of cached text, not the full remote conversation.'));
- if(row.stale)box.append(el('p','notice','The original transcript or source revision has changed or is unavailable. This saved quotation is preserved.'));
+ if(row.stale)box.append(el('p','notice',row.kind==='notes'?'The notes of this meeting changed after this quote. The quote keeps what they said then.':'The original transcript or source revision has changed or is unavailable. This saved quotation is preserved.'));
  box.append(el('pre','conversation-snapshot',row.text));const choices=conversationProjectChoices(row.project_ids),save=el('button','secondary','Save project links');box.append(choices.box,save);
  save.onclick=()=>perform(async()=>{const ids=choices.value();await api('/api/conversations/projects',{id:row.id,revision:row.revision,project_ids:ids});toast(ids.length?'Project links saved · '+projectNames(ids):'Project links removed');refreshReaderProjects();if(view==='conversations')await loadConversations();if(view==='projects')await loadWorkspace();await openAttachment(row.id);});
  // Where the snapshot is: each project opens on its Conversations section.
  const places=(row.project_ids||[]).map(key=>projectList().find(p=>p.id===key)).filter(Boolean);
  if(places.length){const go=el('div','action-group');for(const project of places)go.append(btn('quiet small-action','Open in '+project.name,()=>perform(()=>openProjectConversations(project.id))));box.append(go);}
+ // A passage of the notes opens its meeting at the moment of its first line (2026-12-20).
+ if(row.kind==='notes'){const jump=el('button','quiet','Open the meeting notes');jump.onclick=()=>perform(async()=>{$('conversation-reader').close();await openMeeting(row.locator.meeting_id);switchTab('summary');if(row.locator.evidence_timestamp)showSeconds(stampSeconds(row.locator.evidence_timestamp));});box.append(jump);}
  if(row.kind==='excerpt'){const jump=el('button','quiet','Open original meeting at '+time(row.locator.start));jump.onclick=()=>perform(async()=>{$('conversation-reader').close();await openMeeting(row.locator.meeting_id);showSeconds(row.locator.start);if(row.stale)toast('Saved excerpt differs from the current transcript');});box.append(jump,listenButton(row.locator.meeting_id,row.locator.start,{label:'Listen to the excerpt',until:row.locator.end,className:'secondary'}));
   box.append(githubActions({kind:'attachment',id:row.id},await api('/api/github/links?kind=attachment&id='+encodeURIComponent(row.id))));}
  if(!$('conversation-reader').open)$('conversation-reader').showModal();
@@ -6703,7 +6707,8 @@ function renderTaskProgress(box,progress,item,{alive,dirty,editing,setWorkflow,o
     remove.onclick=()=>perform(async()=>{if(editing())throw new Error('Save or cancel task edits first.');if(!(await ask('Remove this update from the task?',{ok:'Remove',cancel:'Keep',danger:true})))return;
      await api('/api/items/'+item.id+'/meeting-update/remove',{meeting_id:event.meeting_id,evidence_timestamp:event.timestamp||null,text:event.text});toast('Update removed');
      const fresh=await api('/api/items/'+item.id+'/progress');if(alive())renderTaskProgress(box,fresh,item,{alive,dirty,editing,setWorkflow,onLinks});await refreshAfterItemChange();});row.append(remove);}
-   const mid=event.meeting_id||event.locator?.meeting_id;if(mid){const open=btn('quiet small-action','Open meeting evidence');open.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('task-panel').close();await openMeeting(mid);if(event.timestamp)showSeconds(stampSeconds(event.timestamp));else if(event.locator?.start!=null)showSeconds(event.locator.start);});row.append(open);if(event.timestamp||event.locator?.start!=null)row.append(listenButton(mid,event.locator?.start??stampSeconds(event.timestamp),{label:'Play evidence',until:event.locator?.end??null}));}
+   if(event.notes_changed)row.append(el('p','hint task-notes-changed','The notes of this meeting changed after this quote. The quote keeps what they said then.'));
+   const mid=event.meeting_id||event.locator?.meeting_id;if(mid){const open=btn('quiet small-action','Open meeting evidence');open.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;$('task-panel').close();await openMeeting(mid);if(event.timestamp)showSeconds(stampSeconds(event.timestamp));else if(event.locator?.start!=null)showSeconds(event.locator.start);else if(event.locator?.evidence_timestamp)showSeconds(stampSeconds(event.locator.evidence_timestamp));});row.append(open);if(event.timestamp||event.locator?.start!=null)row.append(listenButton(mid,event.locator?.start??stampSeconds(event.timestamp),{label:'Play evidence',until:event.locator?.end??null}));}
    if(event.source_id){const source=itemsData.graph?.sources?.find(s=>s.id===event.source_id);if(source){const open=actionBtn('quiet small-action','Open saved source',()=>openSource(source));row.append(open);}}
    if(event.url){const open=el('a','','Open in GitHub ');open.append(icon('external'));open.href=event.url;open.target='_blank';open.rel='noopener noreferrer';row.append(open);}list.append(row);}
   more.hidden=limit>=events.length;if(!more.hidden)loadOnScroll(more,()=>{limit+=60;draw();});};
@@ -7233,7 +7238,8 @@ const dialogPolicies={
  'ask-dialog':{transient:true},// A typed project name is an edit: Cancel and Escape ask before they discard it.
  'project-dialog':{cancel:'project-cancel',dismiss:()=>$('project-dialog').close()},
  'add-existing-dialog':{close:'add-existing-close',cancel:'add-existing-cancel'},
- 'pick-item-dialog':{close:'pick-item-close',cancel:'pick-item-cancel',transient:true}
+ 'pick-item-dialog':{close:'pick-item-close',cancel:'pick-item-cancel',transient:true},
+ 'notes-project-dialog':{cancel:'notes-project-cancel',transient:true}
 };
 // The values before the first edit. pointerdown and keydown come before the change they cause.
 const dialogBaselines=new WeakMap();
@@ -7347,7 +7353,41 @@ function selectedTranscriptRange(){
  const indices=[...root.querySelectorAll('[data-segment-index]')].filter(node=>range.intersectsNode(node)).map(node=>Number(node.dataset.segmentIndex));
  return indices.length?{first:Math.min(...indices),last:Math.max(...indices)}:null;
 }
-document.addEventListener('selectionchange',()=>{clearTimeout(excerptSelectionTimer);excerptSelectionTimer=setTimeout(()=>{if($('excerpt-dialog').open)return;excerptSelection=selectedTranscriptRange();$('save-excerpt').hidden=$('task-from-selection').hidden=$('link-from-selection').hidden=!excerptSelection;},100);});
+// A passage of the saved notes (2026-12-20): the lines that the selection covers and its words.
+let notesSelection=null;
+function selectedNotesPassage(){
+ const selection=window.getSelection();if(view!=='detail'||notesEditing||!selection?.rangeCount||selection.isCollapsed)return null;
+ const words=selection.toString().trim();if(!words)return null;
+ const range=selection.getRangeAt(0),root=['summary','notes','outcomes'].map(id=>$(id)).find(node=>node&&!node.closest('[hidden]')&&node.contains(range.commonAncestorContainer));if(!root)return null;
+ const lines=[...root.querySelectorAll('.note-item[data-note-field]')].filter(node=>range.intersectsNode(node)).map(node=>({field:node.dataset.noteField,index:Number(node.dataset.noteIndex)}));
+ return lines.length?{lines:lines.slice(0,50),quote:words.slice(0,2000)}:null;
+}
+// The selection toolbar (2026-12-20): Create task, Link to existing task and Add to project beside the selected text. The same
+// three buttons stand in the panel header for the keyboard.
+function placeSelectionToolbar(){
+ const bar=$('selection-toolbar'),selection=window.getSelection(),show=!!(excerptSelection||notesSelection)&&selection?.rangeCount;
+ for(const group of document.querySelectorAll('.selection-actions'))group.hidden=!notesSelection||!group.closest('.card')?.contains(selection.getRangeAt(0).commonAncestorContainer);
+ bar.hidden=!show;if(!show)return;
+ const rect=selection.getRangeAt(0).getBoundingClientRect();bar.style.top=Math.min(innerHeight-48,Math.max(8,rect.bottom+8))+'px';bar.style.left=Math.max(8,Math.min(innerWidth-bar.offsetWidth-8,rect.left))+'px';
+}
+document.addEventListener('selectionchange',()=>{clearTimeout(excerptSelectionTimer);excerptSelectionTimer=setTimeout(()=>{if($('excerpt-dialog').open||$('notes-project-dialog').open)return;excerptSelection=selectedTranscriptRange();notesSelection=excerptSelection?null:selectedNotesPassage();$('save-excerpt').hidden=$('task-from-selection').hidden=$('link-from-selection').hidden=!excerptSelection;placeSelectionToolbar();},100);});
+async function runSelectionAction(act,button){
+ if(excerptSelection){({create:$('task-from-selection'),link:$('link-from-selection'),project:$('save-excerpt')})[act].click();return;}
+ const passage=notesSelection;if(!passage||!detail?.minutes_revision)return;$('selection-toolbar').hidden=true;
+ const source={provider:'notes',id:detail.id,revision:detail.minutes_revision,lines:passage.lines,quote:passage.quote};
+ if(act==='project')return openNotesProject(passage);
+ await suggestTask(button,act==='link'?{...source,link_only:true}:source);
+}
+for(const button of document.querySelectorAll('[data-selection-act]')){button.addEventListener('mousedown',event=>event.preventDefault());button.onclick=()=>perform(()=>runSelectionAction(button.dataset.selectionAct,button));}
+// Add to project from the notes: the passage becomes project evidence in Conversations, with its notes version.
+function openNotesProject(passage){
+ const dialog=$('notes-project-dialog'),choices=conversationProjectChoices(projectTakes(projectList().find(p=>p.id===detail.project_id),'work')?[detail.project_id]:[]);
+ $('notes-project-quote').textContent=passage.quote;$('notes-project-choices').replaceChildren(choices.box);$('notes-project-error').hidden=true;
+ $('notes-project-cancel').onclick=()=>dialog.close();
+ $('notes-project-ok').onclick=()=>perform(async()=>{const ids=choices.value();if(!ids.length){$('notes-project-error').textContent='Choose at least one project';$('notes-project-error').hidden=false;return;}
+  await api('/api/conversations/attach',{provider:'notes',meeting_id:detail.id,revision:detail.minutes_revision,lines:passage.lines,quote:passage.quote,project_ids:ids});dialog.close();toast('Added to '+ids.map(id=>projectShort(projectList().find(p=>p.id===id))).join(', '));});
+ dialog.showModal();
+}
 // The three actions on a selection (2026-12-20): Create task, Link to existing task and Add to project, the same words everywhere.
 $('task-from-selection').onclick=()=>perform(async()=>{const range=excerptSelection;if(!range)return;await suggestTask($('task-from-selection'),{provider:'meeting',id:detail.id,revision:detail.transcript_revision,...range});});
 $('link-from-selection').onclick=()=>perform(async()=>{const range=excerptSelection;if(!range)return;await suggestTask($('link-from-selection'),{provider:'meeting',id:detail.id,revision:detail.transcript_revision,...range,link_only:true});});

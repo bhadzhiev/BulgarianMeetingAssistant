@@ -86,6 +86,25 @@ def draft_fields(result):
     return clean
 
 
+def notes_lines_digest(minutes, lines):
+    """The words of these lines of the notes, as one digest; None when a line is gone. A rewrite of the file that keeps
+    the words (for example a task state written back into the notes) is no change of the quoted notes."""
+    texts=[]
+    for line in lines or []:
+        rows=(minutes or {}).get(line.get('field')) if isinstance(line,dict) else None
+        index=line.get('index') if isinstance(line,dict) else None
+        if not isinstance(rows,list) or type(index) is not int or not 0<=index<len(rows) or not isinstance(rows[index],dict):return None
+        texts.append(' '.join(str(rows[index].get('text') or rows[index].get('task') or '').split()))
+    return digest(texts)
+
+
+def notes_changed(service, locator):
+    """True when the quoted lines of a notes passage say something else now, or are gone."""
+    try:minutes=service._minutes(locator['meeting_id'])
+    except (OSError,ValueError,KeyError):return True
+    return notes_lines_digest(minutes,locator.get('notes'))!=locator.get('lines_digest')
+
+
 def snapshot(service, body):
     provider=body.get('provider')
     if provider == 'meeting':
@@ -97,6 +116,29 @@ def snapshot(service, body):
         quote='\n'.join(row['text'] for row in rows[first:last+1])
         source=dict(account='local',revision=meeting['transcript_revision'],title=meeting['title'],body=quote,
                     locator=dict(meeting_id=meeting['id'],first=first,last=last,start=rows[first]['start'],end=rows[last]['end']))
+    elif provider == 'notes':
+        # A passage of the saved notes (2026-12-20): the quote, the notes version and the moment of its first line. The notes
+        # can change later; the evidence keeps what they said then, and the task shows that they changed.
+        meeting=service.library.get(body.get('id'));directory=service.library.directory(meeting['id'])
+        revision=service._minutes_revision(directory)
+        if revision!=body.get('revision'):raise WorkItemConflict('The notes changed. Select the passage again.')
+        minutes=service._minutes(meeting['id']) or {}
+        lines=body.get('lines')
+        if not isinstance(lines,list) or not 1<=len(lines)<=50:raise ValueError('Select lines of the notes')
+        texts,picked=[],[]
+        for line in lines:
+            rows=minutes.get(line.get('field')) if isinstance(line,dict) and isinstance(line.get('field'),str) else None
+            index=line.get('index') if isinstance(line,dict) else None
+            if not isinstance(rows,list) or type(index) is not int or not 0<=index<len(rows) or not isinstance(rows[index],dict):raise WorkItemConflict('These notes changed. Select the passage again.')
+            entry=rows[index];words=entry.get('text') or entry.get('task') or ''
+            if not isinstance(words,str) or not words.strip():raise ValueError('Select lines with text')
+            texts.append(words.strip());picked.append(dict(field=line['field'],index=index,evidence_timestamp=entry.get('evidence_timestamp')))
+        whole='\n'.join(texts);asked=' '.join(str(body.get('quote') or '').split())
+        quote=asked if asked and asked in ' '.join(whole.split()) else whole
+        stamp=next((p['evidence_timestamp'] for p in picked if isinstance(p['evidence_timestamp'],str)),None)
+        source=dict(account='local',revision=revision,title=meeting['title']+' · notes',body=quote,
+                    locator=dict(meeting_id=meeting['id'],notes=[dict(field=p['field'],index=p['index']) for p in picked],minutes_revision=revision,evidence_timestamp=stamp,
+                                 lines_digest=notes_lines_digest(minutes,picked)))
     elif provider == 'manual':
         key=body.get('id')
         if not isinstance(key,str) or not re.fullmatch('[a-f0-9]{32}',key):raise ValueError('A capture ID is required')
@@ -313,7 +355,7 @@ def create(service, body):
                 if proposal['state']!='pending':raise WorkItemConflict('Restore the proposal before creating a task.')
                 key=uuid.uuid4().hex[:16]
                 item=dict(id=key,kind='task',text=title,status='open',acceptance_state='accepted',managed_by='work_graph',
-                    created=service.items.created_at(body.get('id') if provider=='meeting' else capture_meeting),manual=['text',*fields],links=[],source_evidence=[proposal['evidence_id']],
+                    created=service.items.created_at(body.get('id') if provider in ('meeting','notes') else capture_meeting),manual=['text',*fields],links=[],source_evidence=[proposal['evidence_id']],
                     deadline=None,supersedes=[],superseded_by=None,
                     history=[dict(at=now(),event='source_linked',by='user',changes={},meeting_id=None,evidence_id=proposal['evidence_id'])],**fields)
                 item.setdefault('owner',None);item.setdefault('due_date',None)
@@ -325,6 +367,9 @@ def create(service, body):
                 from .service import time_stamp
                 item=data['items'][key]
                 item['links'].append(dict(meeting_id=body['id'],manual_task=True,evidence_timestamp=time_stamp(source['locator']['start']),seen=dict(task=item['text'],owner=item.get('owner'),deadline=item.get('deadline'),due_date=item.get('due_date'),status=item['status'])))
+            if provider=='notes' and not any(link.get('meeting_id')==body['id'] for link in data['items'][key]['links']):
+                item=data['items'][key]
+                item['links'].append(dict(meeting_id=body['id'],manual_task=True,evidence_timestamp=source['locator']['evidence_timestamp'],seen=dict(task=item['text'],owner=item.get('owner'),deadline=item.get('deadline'),due_date=item.get('due_date'),status=item['status'])))
             if capture_meeting and not any(link.get('meeting_id')==capture_meeting for link in data['items'][key]['links']):
                 item=data['items'][key]
                 item['links'].append(dict(meeting_id=capture_meeting,manual_task=True,evidence_timestamp=None,seen=dict(task=item['text'],owner=item.get('owner'),deadline=item.get('deadline'),due_date=item.get('due_date'),status=item['status'])))
@@ -342,9 +387,12 @@ def create(service, body):
         elif provider=='gmail':result=service.gmail_proposal(body['id'],body['revision'],body['message_id'],title,after=finish)
         elif provider=='chat':result=service.chat_proposal(body['name'],body.get('revision'),title,after=finish,names=body.get('names'),revisions=body.get('revisions'))
         else:
-            result=graph.ingest(dict(provider=provider,account=source['account'],external_id=body['id'],revision=source['revision'],text=source['body']),
+            # One source for each passage (2026-12-20): two selections of the same transcript or notes version are two sources,
+            # as excerpts are; one source for the meeting refused the second selection.
+            external=body['id'] if provider not in ('meeting','notes') else provider+'-passage:'+body['id']+':'+digest(source['locator'])
+            result=graph.ingest(dict(provider='meeting' if provider=='notes' else provider,account=source['account'],external_id=external,revision=source['revision'],text=source['body']),
                 [dict(kind='task',text=title,quote=source['body'][:10000],locator=source.get('locator',{}))],after=finish)
-        if provider=='meeting' or capture_meeting:service._sync_linked({result['item_id']})
+        if provider in ('meeting','notes') or capture_meeting:service._sync_linked({result['item_id']})
         return dict(item_id=result['item_id'])
 
 

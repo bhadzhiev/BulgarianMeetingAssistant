@@ -157,6 +157,11 @@ def build(service,item_id):
         history=list(operation.get('history') or [dict(state=operation['state'],at=None)])
         if history[-1]['state']!=operation['state']:history.append(dict(state=operation['state'],at=operation.get('updated_at')))
         for change in history:add('publication_'+change['state'],change.get('at'),'GitHub '+operation['payload']['action'],operation_id=operation['id'],url=safe_url((operation.get('result') or {}).get('url')))
+    # Notes evidence (2026-12-20): the quote stays as it was; the event says when the notes of its meeting changed later.
+    from .task_draft import notes_changed
+    for event in events:
+        where=event.get('locator') or {}
+        if where.get('lines_digest') and where.get('meeting_id'):event['notes_changed']=notes_changed(service,where)
     events=list({event['id']:event for event in events}.values());events.reverse();events.sort(key=lambda e:e['at'] or '',reverse=True)
     return dict(item_id=item_id,revision=item.get('revision'),events=events,links=links,publications=publications,account_id=account,local_state=item.get('workflow_state') or item['status'],
                 checked_at=now(),note='Local edits use their action time. Undated evidence has no invented attachment date. GitHub snapshots never change the local task.')

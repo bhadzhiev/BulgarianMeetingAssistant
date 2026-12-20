@@ -4699,10 +4699,21 @@ async function runAsk() {
 
 // Ask Atlanta (2026-12-20, Ask Atlanta PR 5): one panel beside every page, no new destination. The context comes from the
 // page and can be changed; a new context starts a new chat. Follow-ups carry the earlier turns as data, inside the approval.
-let askChat={scopeKey:null,turns:[]},askPanelContexts=[];
+let askChat={scopeKey:null,turns:[]},askPanelContexts=[],askSelection=null;
 const ASK_SUGGESTIONS=['What was decided?','What remains unresolved?','What did I promise?','What are the risks?','What changed?'];
+// Ask AI on a selection (2026-12-20, Ask Atlanta PR 6): the selected words are the only source; nothing is made from the
+// answer by itself, so a commitment or a risk stays a suggestion until the person acts on it.
+const SELECTION_SUGGESTIONS=['Explain this','Summarize this','What is being requested?','Is this a commitment or a decision?','What are the risks?','What information is missing?'];
+function askAboutSelection(){
+ let text='',start=null;
+ if(excerptSelection){const rows=(detail?.transcript||[]).slice(excerptSelection.first,excerptSelection.last+1);text=rows.map(r=>'['+time(r.start)+'] '+(r.speaker||'Speaker')+': '+r.text).join('\n');start=rows[0]?.start??null;}
+ else if(notesSelection)text=notesSelection.quote;
+ if(!text.trim()||!detail)return;
+ askSelection={meeting_id:detail.id,text:text.slice(0,6000),start};$('selection-toolbar').hidden=true;askChat={scopeKey:null,turns:[]};openAskPanel();$('ask-context').value='selection';renderAskPanel();
+}
 function askContexts(){
  const list=[];
+ if(view==='detail'&&detail&&askSelection?.meeting_id===detail.id)list.push(['selection','The selected text',{kind:'selection',meeting_id:askSelection.meeting_id,text:askSelection.text,start:askSelection.start}]);
  if(view==='detail'&&detail){list.push(['meeting','This meeting',{kind:'meeting',meeting_id:detail.id}],['transcript','Its transcript',{kind:'transcript',meeting_id:detail.id}],['notes','Its notes',{kind:'notes',meeting_id:detail.id}]);
   if(detail.series_id)list.push(['series','Its series',{kind:'series',series_id:detail.series_id}]);if(detail.project_id)list.push(['project','Its project',{kind:'project',project_id:detail.project_id,related:false}]);}
  const project=view==='projects'?$('workspace-project').value:'';
@@ -4728,7 +4739,8 @@ function renderAskPanel(){
   if(turn.note)item.append(el('p','notice ask-note',turn.note));
   box.append(item);
  }
- $('ask-suggestions').replaceChildren(...(askChat.turns.length?[]:ASK_SUGGESTIONS.map(text=>btn('quiet small-action',text,()=>perform(()=>sendAskPanel(text))))));
+ const selected=$('ask-context').value==='selection';if(selected&&askSelection&&!askChat.turns.length)box.append(el('blockquote','ask-selection',askSelection.text));
+ $('ask-suggestions').replaceChildren(...(askChat.turns.length?[]:(selected?SELECTION_SUGGESTIONS:ASK_SUGGESTIONS).map(text=>btn('quiet small-action',text,()=>perform(()=>sendAskPanel(text))))));
  box.scrollTop=box.scrollHeight;
 }
 async function sendAskPanel(question){
@@ -7507,6 +7519,7 @@ function placeSelectionToolbar(){
 }
 document.addEventListener('selectionchange',()=>{clearTimeout(excerptSelectionTimer);excerptSelectionTimer=setTimeout(()=>{if($('excerpt-dialog').open||$('notes-project-dialog').open)return;excerptSelection=selectedTranscriptRange();notesSelection=excerptSelection?null:selectedNotesPassage();$('save-excerpt').hidden=$('task-from-selection').hidden=$('link-from-selection').hidden=!excerptSelection;placeSelectionToolbar();},100);});
 async function runSelectionAction(act,button){
+ if(act==='ask')return askAboutSelection();
  if(excerptSelection){({create:$('task-from-selection'),link:$('link-from-selection'),project:$('save-excerpt')})[act].click();return;}
  const passage=notesSelection;if(!passage||!detail?.minutes_revision)return;$('selection-toolbar').hidden=true;
  const source={provider:'notes',id:detail.id,revision:detail.minutes_revision,lines:passage.lines,quote:passage.quote};

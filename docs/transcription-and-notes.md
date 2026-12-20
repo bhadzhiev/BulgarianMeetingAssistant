@@ -672,7 +672,13 @@ new chat; **New chat** also does. Suggestions such as "What was decided?" start 
 the earlier questions and answers of the chat to the model as data, so "who had to do it?" is clear, and it also searches
 with the words of the question before it. Each answer shows its sources, the coverage line and the evidence. The first
 question of a chat asks for the conversation approval; without an AI provider the panel shows the passages only. Chats
-stay in the panel until AI PR 8 saves them. For a decision without a confirmed
+stay in the panel until AI PR 8 saves them.
+
+**Ask AI on a selection** (2026-12-20): the selection toolbar and the panel headers have **Ask AI** first. It opens the
+panel with **The selected text** as the context — the selected words are the only source — and offers "Explain this",
+"Summarize this", "What is being requested?", "Is this a commitment or a decision?", "What are the risks?" and "What
+information is missing?". An answer never makes a task, a decision or a question by itself; use Create task or Link to
+existing task for that. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
 A local model can take several minutes; the answer shows the time and a **Stop waiting** button. A local

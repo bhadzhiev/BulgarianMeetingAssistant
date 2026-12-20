@@ -368,6 +368,27 @@ class ChatRefreshStateTests(unittest.TestCase):
         self.assertNotIn('pageToken',remote.queries[0]);self.assertEqual([m['body'] for m in self.chat.conversation(SPACE)],['Now'])
 
 
+class ChatIdentityTests(unittest.TestCase):
+    """Chat PR 3 (2026-12-20): the signed-in person by user id, and people grouped by id with their newest name."""
+    setUp=ChatSyncTests.setUp
+    run_sync=ChatSyncTests.run_sync
+    def test_the_signed_in_person_is_the_user_id_of_the_account(self):
+        self.assertEqual(self.chat.status()['self_id'],'users/'+self.google.uid)
+    def test_people_are_grouped_by_id_with_the_newest_name_and_you_are_marked(self):
+        def sent(key,sender_id,name,minutes):
+            row=message(SPACE+'/messages/'+key,'Synthetic '+key);row['sender']=dict(name=sender_id,displayName=name)
+            row['createTime']=(dt.datetime.now(dt.timezone.utc)-dt.timedelta(minutes=minutes)).isoformat();return row
+        rows=[sent('a','users/1','Maria',50),sent('b','users/1','Maria Ivanova',10),sent('c','users/2','Maria',30),
+              sent('d','users/'+self.google.uid,'Synthetic owner',20)]
+        self.google.handler=lambda resource,query:dict(spaces=[dict(name=SPACE,spaceType='GROUP_CHAT')]) if resource=='spaces' else dict(messages=rows)
+        self.run_sync('spaces','');self.run_sync()
+        people={p['id']:p for p in self.chat.spaces()[0]['people']}
+        self.assertEqual(people['users/1']['name'],'Maria Ivanova','the newest name of one id')
+        self.assertEqual(people['users/2']['name'],'Maria','another person with the same first name stays apart')
+        self.assertTrue(people['users/'+self.google.uid]['me']);self.assertFalse(people['users/1']['me'])
+        self.assertEqual(people['users/1']['messages'],2)
+
+
 class ChatServiceTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)

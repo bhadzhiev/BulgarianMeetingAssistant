@@ -2665,16 +2665,18 @@ function calendarConnected(google=state?.google){return google?.capabilities?.ca
 
 let chatSpace='',chatMessage='',chatAccount='',chatTimer=null,chatWasRunning=false,chatSpaces=[],chatSelf='',chatDiscoveredAt=0,chatPicked=[],chatStates={},chatShown='';const chatLastAuto={};
 const CHAT_TYPES={DIRECT_MESSAGE:'Direct',GROUP_CHAT:'Group',SPACE:'Space'};
-// Chat does not name the signed-in person. The name that appears in most conversations is almost certainly you.
-function guessChatSelf(spaces){const seen={};for(const s of spaces)for(const name of s.participants)seen[name]=(seen[name]||0)+1;const [name,count]=Object.entries(seen).sort((a,b)=>b[1]-a[1])[0]||[];return count>=2?name:'';}
-function chatLabel(space){if(!space.label.startsWith('spaces/'))return space.label;const others=space.participants.filter(n=>n!==chatSelf);return others.join(', ')||(space.participants.length?space.participants.join(', '):'Direct message');}
+// The signed-in person is users/<Google account id>, sent by the server (2026-12-20); before, the name seen in most
+// conversations was taken as "you", which another frequent participant could win. Names come from the people of the
+// conversation by their user id, newest display name first; an unnamed conversation without messages says what it is.
+function chatPeople(space,{me=false}={}){return (space.people||[]).filter(p=>me||!p.me).map(p=>p.name);}
+function chatLabel(space){if(!space.label.startsWith('spaces/'))return space.label;const others=chatPeople(space);if(others.length)return others.join(', ');const all=chatPeople(space,{me:true});if(all.length)return all.join(', ');return (space.type==='DIRECT_MESSAGE'?'Direct message':space.type==='GROUP_CHAT'?'Group chat':'Conversation')+(space.count?'':' · not synced yet');}
 async function chatAction(path,body={}){await api('/api/chat/'+path,body);chatWasRunning=true;await loadChat();}
 async function loadChat(){
  const status=await api('/api/chat');
  if(chatAccount!==status.account_id){chatMessage='';chatSpace=chatSpace&&chatAccount===''?chatSpace:'';chatAccount=status.account_id;}
  const discovery=status.states['']||{};
  sourceState('chat',status.connected,[status.account,jobText(status.job),discovery.limited&&'first 500 conversations'],status.job.error);
- chatSpaces=status.connected?await api('/api/chat/spaces'):[];chatSelf=guessChatSelf(chatSpaces);
+ chatSpaces=status.connected?await api('/api/chat/spaces'):[];chatSelf=status.self_id||'';
  $('chat-cancel').disabled=!status.job.running;$('chat-discover').disabled=$('chat-restart').disabled=!status.connected||status.job.running;
  $('chat-discover').textContent='Refresh conversation list';
  cacheAccounts($('chat-cache-account'),$('chat-clear'),status.cached_accounts.map(a=>[a.label+' · '+a.id.slice(0,8),a.id]),status.job.running);
@@ -2705,7 +2707,8 @@ function chatRetryDue(sync){return !sync?.sync_error||Date.now()>=sync.sync_erro
 function chatQuiet(space,now=Date.now()){return space.type==='DIRECT_MESSAGE'&&(!space.last||now-space.last*1000>CHAT_QUIET_DAYS*86400000);}
 function renderChatList(){
  const query=$('chat-search').value.trim().toLocaleLowerCase(),list=$('chat-spaces');const focused=list.contains(document.activeElement);
- const rows=chatSpaces.filter(s=>query?chatLabel(s).toLocaleLowerCase().includes(query):!chatQuiet(s)||s.name===chatSpace);
+ // A search also finds a conversation by the name of one of its people (2026-12-20).
+ const rows=chatSpaces.filter(s=>query?[chatLabel(s),...chatPeople(s,{me:true})].join(' ').toLocaleLowerCase().includes(query):!chatQuiet(s)||s.name===chatSpace);
  list.replaceChildren(...rows.map(s=>{const label=chatLabel(s);return sourceRow(s.name===chatSpace,[avatar(label),el('strong','row-who',label),el('span','row-tag',CHAT_TYPES[s.type]||'Chat'),el('span','row-title',s.count?AtlantaUX.count(s.count,'message')+((s.active||0)>(chatStates[s.name]?.last_sync||0)?' · new activity':''):'Not synced yet'),el('span','row-when',relTime(s.last*1000))],async()=>{chatSpace=s.name;chatMessage='';await loadChat();});}));
  if(focused)list.querySelector('.selected')?.focus();
  const quiet=query?0:chatSpaces.filter(s=>chatQuiet(s)&&s.name!==chatSpace).length;
@@ -2717,13 +2720,13 @@ $('chat-search').oninput=renderChatList;listKeys($('chat-spaces'));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&view==='tasks'&&workTab==='chat')perform(loadChat);});
 async function renderConversation(sync){
  const key=chatSpace,request=readers.start('chat-conversation'),space=chatSpaces.find(s=>s.name===key),messages=await api('/api/chat/conversation?space='+encodeURIComponent(key));if(!readers.current(request)||chatSpace!==key||view!=='tasks'||workTab!=='chat'||!space)return;const box=$('chat-detail');syncRoute(true);
- const head=el('div','reader-head'),attach=btn('secondary small-action','Attach to project');attach.disabled=!messages.some(m=>m.available&&m.body);attach.onclick=()=>perform(()=>attachExternal('google_chat',key));showReaderProjects('google_chat',key,attach,null);head.append(attach,el('h3','',chatLabel(space)),el('p','hint',[space.participants.join(', '),(sync.last_sync?'synced '+relTime(sync.last_sync*1000):'not synced yet'),sync.limited&&'200-message limit'].filter(Boolean).join(' · ')));
+ const head=el('div','reader-head'),attach=btn('secondary small-action','Attach to project');attach.disabled=!messages.some(m=>m.available&&m.body);attach.onclick=()=>perform(()=>attachExternal('google_chat',key));showReaderProjects('google_chat',key,attach,null);head.append(attach,el('h3','',chatLabel(space)),el('p','hint',[(space.people||[]).length?space.people.map(p=>p.name+(p.me?' (you)':'')).join(', '):space.participants.join(', '),(sync.last_sync?'synced '+relTime(sync.last_sync*1000):'not synced yet'),sync.limited&&'200-message limit'].filter(Boolean).join(' · ')));
  const body=el('div','reader-body chat-body');let previous=null,day='';
  for(const m of messages){
   const stamp=m.date*1000,today=dayLabel(stamp);
   if(today!==day){day=today;body.append(el('div','chat-day',today));previous=null;}
-  const grouped=previous&&previous.sender===m.sender&&stamp-previous.date*1000<5*60000;
-  const row=el('div','chat-msg'+(grouped?' grouped':'')+(m.sender===chatSelf?' mine':'')+(m.name===chatMessage?' selected':'')+(m.available?'':' gone'));row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-pressed',String(m.name===chatMessage));row.dataset.name=m.name;
+  const grouped=previous&&(previous.sender_id||previous.sender)===(m.sender_id||m.sender)&&stamp-previous.date*1000<5*60000;
+  const row=el('div','chat-msg'+(grouped?' grouped':'')+(chatSelf&&m.sender_id===chatSelf?' mine':'')+(m.name===chatMessage?' selected':'')+(m.available?'':' gone'));row.tabIndex=0;row.setAttribute('role','button');row.setAttribute('aria-pressed',String(m.name===chatMessage));row.dataset.name=m.name;
   const text=m.available&&m.body?sourceText(m.body):el('p','message-text',m.available?'No plain text. Cards and attachments are not fetched.':'This message is unavailable or deleted.');
   if(grouped)row.append(el('span','chat-time',new Date(stamp).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})),text);
   else{const top=el('div','message-top');top.append(el('strong','',m.sender),el('span','hint',new Date(stamp).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})));const main=el('div');main.append(top,text);row.append(avatar(m.sender),main);}
@@ -2755,7 +2758,7 @@ async function renderConversation(sync){
 // people write one request as several short messages. Shift+click extends the pick to the clicked message, also
 // across senders. Suggest a task uses every picked message as one source.
 const CHAT_PICK_LIMIT=30;
-function chatBurst(messages,index){const same=(a,b)=>a.sender===b.sender&&b.date-a.date<300;let first=index,last=index;while(first>0&&same(messages[first-1],messages[first]))first--;while(last<messages.length-1&&same(messages[last],messages[last+1]))last++;return messages.slice(first,last+1);}
+function chatBurst(messages,index){const same=(a,b)=>(a.sender_id||a.sender)===(b.sender_id||b.sender)&&b.date-a.date<300;let first=index,last=index;while(first>0&&same(messages[first-1],messages[first]))first--;while(last<messages.length-1&&same(messages[last],messages[last+1]))last++;return messages.slice(first,last+1);}
 function chatPick(messages,index,extend){
  const at=chatPicked.length?messages.findIndex(m=>m.name===chatPicked[0]):-1,end=chatPicked.length?messages.findIndex(m=>m.name===chatPicked.at(-1)):-1;
  let picked=extend&&at>=0&&end>=0?messages.slice(Math.min(at,index),Math.max(end,index)+1):chatBurst(messages,index);

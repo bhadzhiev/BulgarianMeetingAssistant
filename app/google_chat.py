@@ -111,6 +111,11 @@ class ChatSync:
                 summary['excerpt']=record['body'][:160]
                 db.execute('INSERT OR REPLACE INTO messages VALUES (?,?,?,?,?,?)',(account,record['name'],space,record['date'],canonical(summary),canonical(record)))
             db.execute('INSERT OR REPLACE INTO state VALUES (?,?,?)',(account,space,canonical(state)))
+    @staticmethod
+    def self_id(account):
+        """The signed-in person in Chat: Google Chat names a person users/<id>, with the same id as the Google account
+        (OpenID sub) that Atlanta keeps for the Chat connection. No guess from names, no extra permission."""
+        return 'users/'+account if account else ''
     def status(self):
         google=self.google.status();account=google.get('chat_account_id','')
         with self.lock:job=dict(self.job)
@@ -119,19 +124,27 @@ class ChatSync:
             rows=db.execute('SELECT space,document FROM state WHERE account=?',(account,)).fetchall()
         states={space:{key:value for key,value in (self._upgrade(json.loads(document)) if space else json.loads(document)).items() if key not in ('pending','run')} for space,document in rows}
         return dict(connected=bool(google.get('capabilities',{}).get('chat') and account),account=google.get('account',''),
-                    account_id=account,cached_accounts=accounts,states=states,job=job)
+                    account_id=account,self_id=self.self_id(account),cached_accounts=accounts,states=states,job=job)
     def spaces(self):
         """Known conversations with their cached participants and latest activity, newest first."""
-        account=self._account()
+        account=self._account();self_id=self.self_id(account)
         with closing(self.connect()) as db:
             spaces=[space for space in (json.loads(row[0]) for row in db.execute('SELECT document FROM spaces WHERE account=? ORDER BY name',(account,))) if not space.get('missing')]
             stats={row[0]:dict(count=row[1],last=row[2]) for row in db.execute('SELECT space,count(*),max(date) FROM messages WHERE account=? GROUP BY space',(account,))}
             people={}
             for space,sender,count in db.execute("SELECT space,json_extract(summary,'$.sender'),count(*) FROM messages WHERE account=? GROUP BY space,2 ORDER BY 3 DESC",(account,)):
                 people.setdefault(space,[]).append(sender)
+            # People by their Chat user id (2026-12-20): two people may share a name, and a name may change. Each id
+            # keeps its newest display name; the signed-in person is marked by id, not guessed from names.
+            ids={}
+            for space,sender_id,name,count in db.execute("""SELECT space,json_extract(document,'$.sender_id'),
+                    (SELECT json_extract(m2.document,'$.sender') FROM messages m2 WHERE m2.account=m.account AND m2.space=m.space
+                     AND json_extract(m2.document,'$.sender_id')=json_extract(m.document,'$.sender_id') ORDER BY m2.date DESC LIMIT 1),count(*)
+                    FROM messages m WHERE account=? AND json_extract(document,'$.sender_id')!='' GROUP BY space,2 ORDER BY 4 DESC""",(account,)):
+                ids.setdefault(space,[]).append(dict(id=sender_id,name=name or sender_id,messages=count,me=sender_id==self_id))
         for space in spaces:
             # The latest activity is Google's lastActiveTime or the newest cached message, whichever is newer.
-            space.update(count=stats.get(space['name'],{}).get('count',0),last=max(stats.get(space['name'],{}).get('last') or 0,space.get('active') or 0),participants=people.get(space['name'],[]))
+            space.update(count=stats.get(space['name'],{}).get('count',0),last=max(stats.get(space['name'],{}).get('last') or 0,space.get('active') or 0),participants=people.get(space['name'],[]),people=ids.get(space['name'],[]))
         return sorted(spaces,key=lambda s:(-s['last'],s['label'].casefold()))
     def conversation(self,space):
         """The cached messages of one conversation in reading order, with their full text."""

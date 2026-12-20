@@ -687,7 +687,9 @@ class Handler(BaseHTTPRequestHandler):
                 from app.daily import review
                 result = review(service, path.split('/')[3], body)
             elif path == '/api/projects/create':
-                result = service.create_project(body.get('name'), body.get('color'), body.get('goal'))
+                result = service.create_project(body.get('name'), body.get('color'), body.get('goal'), body.get('profile'))
+            elif path == '/api/projects/profile':
+                result = service.save_project_profile(body)
             elif path == '/api/templates/save':
                 result = service.save_template(body)
             elif path == '/api/templates/delete':

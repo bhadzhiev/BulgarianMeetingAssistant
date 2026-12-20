@@ -8,16 +8,16 @@ assert.ok(src.includes("emptyNote('No projects yet. Choose ＋ New project.')"),
 (async()=>{
  const buttons={},calls=[];let spec={name:'Platform',color:'#5b8def'};
  const c=vm.createContext({state:{projects:[]},lastProjects:'x',$:id=>(buttons[id]=buttons[id]||{}),perform:fn=>fn(),leaveEdits:async()=>true,
-  askProject:async()=>spec,sameNameProject:async()=>false,api:async(path,body)=>{calls.push([path,body]);return {id:'p1',projects:[{id:'p1',name:body.name}]};},
+  askProject:async(project,save)=>spec?save(spec):null,sameNameProject:async()=>false,api:async(path,body)=>{calls.push([path,body]);return {id:'p1',projects:[{id:'p1',name:body.name}]};},
   syncProjects:()=>calls.push('sync'),renderProjectSettings:()=>calls.push('render'),fillProjects(){},option(){},loadWorkspace:async()=>calls.push('workspace')});
  vm.runInContext(src.slice(src.indexOf('async function createProject('),src.indexOf('\n',src.indexOf("$('settings-new-project').onclick="))),c);
  await buttons['settings-new-project'].onclick();
- assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['/api/projects/create',spec],'sync','render']);
+ assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['/api/projects/create',{...spec,profile:{}}],'sync','render']);
  assert.deepEqual(JSON.parse(JSON.stringify(c.state.projects)),[{id:'p1',name:'Platform'}]);
  // Cancel creates nothing.
  calls.length=0;spec=null;await buttons['settings-new-project'].onclick();assert.deepEqual(calls,[]);
  // Projects → New project uses the same code.
  spec={name:'Ops',color:'#000000'};await buttons['workspace-new'].onclick();
- assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['/api/projects/create',spec],'sync','workspace']);
+ assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['/api/projects/create',{...spec,profile:{}}],'sync','workspace']);
  console.log('Settings projects PASS: New project in Settings, empty text points to it, cancel creates nothing, one shared create path.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

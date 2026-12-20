@@ -238,6 +238,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.stream_events()
         if url.path == '/api/devices':
             return self.respond(200, self.server.service.input_devices())
+        if url.path == '/api/ask/chats':
+            return self.respond(200, self.server.service.ask_history.list())
+        if url.path == '/api/ask/chat':
+            return self.respond(200, self.server.service.ask_history.get(parse_qs(url.query).get('id', [''])[0]))
         if url.path == '/api/find':
             query = parse_qs(url.query)
             value = lambda name: query.get(name, [''])[0]
@@ -616,6 +620,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = service.reveal_backup(body['name'])
             elif path == '/api/ask':
                 result = service.ask(body['question'], body.get('project', ''), body.get('ai', True) is not False, body.get('related') is True, body.get('scope'), body.get('approval'), body.get('history'))
+            elif path == '/api/ask/chats/save':
+                result = service.ask_history.save(body)
+            elif path == '/api/ask/chats/rename':
+                result = service.ask_history.rename(body.get('id'), body.get('title'))
+            elif path == '/api/ask/chats/delete':
+                result = service.ask_history.delete(body.get('id'))
             elif path == '/api/ask/preview':
                 result = service.ask_approvals.preview(body.get('question') or '', body.get('scope'))
             elif path == '/api/people/channel':

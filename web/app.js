@@ -4736,6 +4736,29 @@ function openAskPanel(){
 }
 function closeAskPanel(){$('ask-panel').hidden=true;$('ask-open').setAttribute('aria-expanded','false');document.body.classList.remove('ask-open');}
 function askPanelScope(){return (askPanelContexts.find(c=>c[0]===$('ask-context').value)||[])[2]||{kind:'all'};}
+// Saved chats (2026-12-20, Ask Atlanta PR 8): on this Mac only, never in search, exports or another chat's context. A
+// temporary chat is never saved. A reopened chat marks the answers whose evidence changed; a new question asks for approval
+// again after a restart, because approvals live in memory.
+async function saveAskChat(){
+ if($('ask-temporary').checked||!askChat.turns.some(t=>t.result))return;
+ const option=[...$('ask-context').options].find(o=>o.value===$('ask-context').value);
+ const saved=await api('/api/ask/chats/save',{id:askChat.id||null,title:askChat.title||null,scope:askPanelScope(),scope_label:option?.textContent||'',turns:askChat.turns.filter(t=>t.state==='done')});
+ askChat.id=saved.id;askChat.title=saved.title;
+}
+async function drawAskHistory(){
+ const rows=await api('/api/ask/chats'),box=$('ask-history-list');box.replaceChildren();
+ if(!rows.length)box.append(el('p','hint','No saved chats.'));
+ for(const row of rows){const line=el('div','ask-history-row'),open=btn('quiet ask-history-open',row.title,()=>perform(()=>openAskChat(row.id)));open.title=row.scope_label+' · '+AtlantaUX.count(row.turns,'question');
+  line.append(open,btn('quiet small-action','Rename',()=>perform(async()=>{const title=await ask('Title of the chat',{value:row.title,ok:'Rename'});if(title?.trim()){await api('/api/ask/chats/rename',{id:row.id,title});if(askChat.id===row.id)askChat.title=title.trim();await drawAskHistory();}})),
+   btn('quiet danger-text small-action','Delete',()=>perform(async()=>{if(!(await ask('Delete the chat "'+row.title+'"?',{ok:'Delete',danger:true})))return;await api('/api/ask/chats/delete',{id:row.id});if(askChat.id===row.id){askChat={scopeKey:null,turns:[]};renderAskPanel();}await drawAskHistory();})));box.append(line);}
+}
+async function openAskChat(id){
+ const chat=await api('/api/ask/chat?id='+encodeURIComponent(id));
+ askPanelContexts=[['saved',chat.scope_label||'The saved context',chat.scope],...askContexts().filter(c=>c[0]!=='saved')];
+ $('ask-context').replaceChildren(...askPanelContexts.map(([value,label])=>option(label,value)));$('ask-context').value='saved';
+ askChat={id:chat.id,title:chat.title,scopeKey:JSON.stringify(chat.scope),turns:chat.turns.map(t=>({...t,state:'done',note:t.evidence_changed?'The evidence of this answer changed since it was given. Ask again for a current answer.':t.note}))};
+ $('ask-history').open=false;$('ask-temporary').checked=false;renderAskPanel();
+}
 function renderAskPanel(){
  const box=$('ask-messages');box.replaceChildren();
  for(const turn of askChat.turns){
@@ -4755,7 +4778,7 @@ function renderAskPanel(){
 async function sendAskPanel(question){
  question=question.trim();if(!question)return;const scope=askPanelScope(),key=JSON.stringify(scope);
  if(askChat.scopeKey!==key)askChat={scopeKey:key,turns:[]};
- const turn={question,state:'asking'};askChat.turns.push(turn);renderAskPanel();
+ const turn={question,state:'asking',at:new Date().toISOString()};askChat.turns.push(turn);renderAskPanel();
  try{
   if(!['local','openai'].includes(state.settings?.summarizer)){turn.result=await api('/api/ask',{question,scope,ai:false});turn.note='No AI provider is set, so these are the passages only.';}
   else{const approval=await askApprovalFor(question,scope);
@@ -4763,8 +4786,10 @@ async function sendAskPanel(question){
    else{const history=askChat.turns.slice(0,-1).filter(t=>t.answer).map(t=>({question:t.question,answer:t.answer}));turn.result=await api('/api/ask',{question,scope,approval,history});turn.answer=turn.result.ai?.found?turn.result.ai.answer:null;}}
  }catch(problem){if(problem.status===409){askApproval=null;turn.note=problem.message+' Ask again to review what is sent.';}else turn.note=problem.message;}
  finally{turn.state='done';renderAskPanel();}
+ if(turn.result)await saveAskChat().catch(problem=>{turn.note=(turn.note?turn.note+' ':'')+'The chat was not saved: '+problem.message;renderAskPanel();});
 }
 $('ask-open').prepend(icon('sparkle'));$('ask-open').onclick=()=>$('ask-panel').hidden?openAskPanel():closeAskPanel();$('ask-close').onclick=closeAskPanel;
+$('ask-history').addEventListener('toggle',()=>{if($('ask-history').open)perform(drawAskHistory);});
 $('ask-new').onclick=()=>{askChat={scopeKey:null,turns:[]};renderAskPanel();$('ask-panel-input').focus();};
 $('ask-context').onchange=()=>{askChat={scopeKey:null,turns:[]};renderAskPanel();};
 $('ask-panel-form').onsubmit=event=>{event.preventDefault();const question=$('ask-panel-input').value;$('ask-panel-input').value='';perform(()=>sendAskPanel(question));};

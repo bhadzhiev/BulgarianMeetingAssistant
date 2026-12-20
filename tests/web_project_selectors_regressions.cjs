@@ -30,9 +30,9 @@ assert.equal(c.projectOptions({purpose:'work'}).some(n=>n.tag==='optgroup'),true
 for(const call of ["fillProjects($('record-project'),$('record-project').value,'No project',[],{purpose:'meeting',keep:null});",
  "fillProjects($('import-project'),project,'No project',[],{purpose:'meeting',keep:null});",
  "{purpose:'meeting',day:d.started_at||d.created}","fillProjects(pick,ids[0]||'','No project',[],{purpose:'meeting',day:m.started_at||m.created});",
- "fillProjects(value,'','No project',[],{purpose:'work'});","fillProjects(project,initial||'','No project',[],{purpose:'work',keep:null});",
+ "fillProjects(value,'','No project',[],{purpose:'work'});","project=projectPicker(takesWork(initialId)?[initialId]:[])",
  "choose.append(option('Choose a project…',''),...projectOptions({purpose:'work'}));",
- "...(currentProjects.length?[option('No project','none')]:[]),...projectOptions({purpose:'work'}));",
+ "const project=projectPicker(item.effective_project_ids||[],{canInherit:Array.isArray(item.project_ids)&&(item.links||[]).length>0});",
  "...projectOptions({purpose:'work',keep:item.project_ids?.length===1?item.project_ids[0]:null})",
  "projectList().some(p=>p.id===value&&projectTakes(p,'meeting'))",
  "if(projectTakes(project,'work'))add.append(el('summary','','＋ Risk')","if(projectTakes(project,'work'))add.append(el('summary','','＋ Milestone')"])

@@ -33,7 +33,7 @@ assert.doesNotMatch(app,/'Assigned by me'|managerPersonFilter|task-draft-request
 function node(tag,cls,text){return {tag,cls,text,value:'',children:[],attrs:{},isConnected:true,append(...x){this.children.push(...x)},replaceChildren(...x){this.children=x},insertBefore(x,before){this.children.splice(this.children.indexOf(before),0,x)},setAttribute(k,v){this.attrs[k]=v},querySelectorAll(){return []},focus(){},showModal(){this.open=true},close(){this.open=false}};}
 const nodes={'manual-task-dialog':node('dialog'),'manual-task-body':node('div'),'work-project':{value:''}},requests=[];
 const c=vm.createContext({detail:{minutes_revision:'notes-v1'},taskEvidenceTarget:null,taskFieldMark:s=>s,TASK_MARKS:{},taskFormClose:()=>({tag:'button',children:[]}),taskFormLayout:(main,side)=>({tag:'div',children:[...main,...side]}),renderTaskEvidenceContext(){},view:'detail',contextProject:()=>'',el:node,$:id=>nodes[id],state:{meetings:[{id:'meeting',title:'Daily',project_id:''}],people:[{id:'p1',name:'Мария'}]},personOptions:()=>[Object.assign(node('option','','Мария'),{value:'p1'})],crypto:{randomUUID:()=>'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},
- option:(text,value)=>Object.assign(node('option','',text),{value}),fillProjects:(e,value)=>e.value=value,leaveEdits:async()=>true,validDates:()=>true,editorDirty:{clear(){}},requestDialogClose:async(d,fn)=>fn(),
+ option:(text,value)=>Object.assign(node('option','',text),{value}),fillProjects:(e,value)=>e.value=value,projectList:()=>[],projectTakes:()=>true,projectField:(p,...more)=>({tag:'label',text:'Project',children:[p,...more]}),projectPicker:ids=>{let s=[...ids];return {tag:'div',children:[],ids:()=>[...s],set(n){s=[...n];},state:()=>({changed:false,inherit:false,ids:[...s]}),get value(){return s[0]||'';},setAttribute(){}};},leaveEdits:async()=>true,validDates:()=>true,editorDirty:{clear(){}},requestDialogClose:async(d,fn)=>fn(),
  withDialogAction:async(d,fn)=>fn(),withEditorSave:async(box,fn)=>fn(),perform:async fn=>fn(),toast(){},error(){},refreshAfterItemChange:async()=>{},showCreatedTask(){},revealTask(){},
  api:async(path,body)=>{if(path==='/api/items/similar')return {tasks:[]};requests.push({path,body});return {id:'task'};}});
 vm.runInContext(app.slice(app.indexOf('function btn('),app.indexOf('function option(')),c);
@@ -47,6 +47,6 @@ vm.runInContext(slice('async function openManualTask(',"$('new-task').onclick=")
  const buttons=body.children.at(-1).children;assert.deepEqual(buttons.map(b=>b.text),['Cancel','Draft with AI…','Improve with AI','Create task']);
  await buttons[3].onclick();
  assert.equal(requests[0].path,'/api/items/create');
- assert.deepEqual({...requests[0].body,request_id:''},{priority:'normal',text:'Изпрати оферта',details:'До петък',owner:'Иван',due_date:null,meeting_id:'meeting',project_id:null,request_id:'',mention_index:2,minutes_revision:'notes-v1'});
+ assert.deepEqual({...requests[0].body,request_id:''},{priority:'normal',text:'Изпрати оферта',details:'До петък',owner:'Иван',due_date:null,meeting_id:'meeting',project_ids:[],request_id:'',mention_index:2,minutes_revision:'notes-v1'});
  console.log('Manual meeting tasks PASS: setting, Create task on a notes line, hidden proposals, quiet checklist, linked editor.');
 })().catch(e=>{console.error(e);process.exitCode=1});

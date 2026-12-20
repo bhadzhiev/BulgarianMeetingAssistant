@@ -1127,7 +1127,7 @@ dialog.dialog-scrolls .dialog-foot{border-top:1px solid var(--line);padding-top:
 .primary-navigation .nav-group:first-child{margin-top:4px}
 @media(max-width:1000px){.primary-navigation .nav-group{width:28px;height:1px;margin:6px auto;padding:0;overflow:hidden;font-size:0;background:var(--side-line)}.primary-navigation .nav-group:first-child{display:none}}
 @media(min-width:1001px){body.rail-collapsed .primary-navigation .nav-group{width:28px;height:1px;margin:6px auto;padding:0;overflow:hidden;font-size:0;background:var(--side-line)}body.rail-collapsed .primary-navigation .nav-group:first-child{display:none}}
-#tasks.source-mode .work-tabs-row{display:none}
+#tasks.source-mode .work-tabs-row{display:none}.project-picker-menu>summary::-webkit-details-marker{display:none}
 .github-more-filters>summary::-webkit-details-marker{display:none}
 /* Compact rows in the expanded sidebar of a wide window (2026-12-19): the groups add rows, so a row is 32px and the gaps are
    small; the icon rail keeps its own sizes. */
@@ -1670,6 +1670,12 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-matching{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}#project-matching>summary{cursor:pointer;color:var(--text-secondary)}
 .project-details .milestone-top .project-edit{margin-left:auto}
 #workspace-more .menu-items>button{text-align:left}
+.project-field{display:grid;gap:4px;align-content:start}.project-field-label{font-size:var(--font-sm);font-weight:var(--weight-medium);color:var(--text-secondary)}
+.project-picker{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.project-picker-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.project-picker .chip-remove{padding:0 4px;min-height:0;height:auto;line-height:1;margin-left:2px}
+.project-picker-menu{position:relative}.project-picker-menu>summary{list-style:none;cursor:pointer}
+.project-picker-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:30;width:min(300px,80vw);padding:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 34px var(--shadow-strong,rgba(0,0,0,.18))}
+.project-picker-list{display:grid;max-height:220px;overflow:auto;margin:4px 0}.project-picker-option{text-align:left;justify-content:flex-start}
+.project-picker-actions{display:flex;gap:6px;border-top:1px solid var(--line);padding-top:4px}
 .project-top .project-edit{margin-left:auto}.project-shortcuts{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0}.project-shortcut{font-weight:var(--weight-medium);color:var(--accent-strong);text-decoration:none}.project-shortcut:hover{text-decoration:underline}
 .project-search-scope{grid-column:1/-1;margin:0;color:var(--text-secondary);font-size:var(--font-sm)}
 .project-facts{margin:2px 0;color:var(--text-secondary);font-size:var(--font-sm)}

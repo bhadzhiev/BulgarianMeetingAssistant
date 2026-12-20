@@ -3508,7 +3508,7 @@ function renderBulkTasks(){
  box.append(choose);const late=taskSelection.size?overdueRows().length:0;if(late&&!bulkPending)box.append(btn('secondary small-action overdue-select','Select overdue · '+late,selectOverdue));
  box.append(el('strong','',count+' selected'));if(!count)return;box.append(clear);
  if(bulkPending){choose.disabled=true;const retry=actionBtn('secondary','Retry the same update',()=>sendBulkTasks(bulkPending));box.append(el('p','notice','The previous result is uncertain. Retry the exact approved update, or clear the selection and inspect the list.'),retry);return;}
- const action=el('select');action.setAttribute('aria-label','Bulk field');action.append(option('Change state','workflow_state'),option('Change owner','owner_person_id'),option('Move to project','project_ids'),option('Set start date','start_date'),option('Set due date','due_date'),option('Set next follow-up','follow_up_date'),option('Waiting → next check','waiting'),option('Add progress note','update_note'));
+ const action=el('select');action.setAttribute('aria-label','Bulk field');action.append(option('Change state','workflow_state'),option('Change owner','owner_person_id'),option('Add to project','add_project_ids'),option('Move to project','project_ids'),option('Set start date','start_date'),option('Set due date','due_date'),option('Set next follow-up','follow_up_date'),option('Waiting → next check','waiting'),option('Add progress note','update_note'));
  const input=el('span'),apply=el('button','secondary','Apply to '+AtlantaUX.count(count,'selected task')),note=el('span','hint','Only the selected tasks on this list. Saved locally; nothing is sent.');apply.type='button';let value;
  function editor(){input.replaceChildren();if(action.value==='workflow_state'){value=el('select');value.append(...Object.entries(AtlantaTasks.STATES).map(([key,label])=>option(label,key)));}
  else if(action.value==='owner_person_id'){value=el('select');
@@ -3517,6 +3517,8 @@ function renderBulkTasks(){
   value.append(option(shared?'No owner · remove everyone':'No owner',''));if(shared)value.append(option('Remove the owner · the next person takes over ('+shared+' shared)','__next__'));value.append(...personOptions());}
  // Move to project (2026-12-15): active projects only; "No project" clears the choice. The server drops a milestone of another project.
  else if(action.value==='project_ids'){value=el('select');fillProjects(value,'','No project',[],{purpose:'work'});}
+ // Add to project keeps the projects that each task has (2026-12-20); Move to project replaces them.
+ else if(action.value==='add_project_ids'){value=el('select');value.append(...projectOptions({purpose:'work'}));}
  else if(action.value==='update_note'){value=el('input');value.type='text';value.maxLength=5000;value.placeholder='What changed?';}
  else{value=el('input');value.type='date';}value.setAttribute('aria-label','Bulk value');input.append(value);
   if(['start_date','due_date','waiting'].includes(action.value))for(const [label,day] of quickDates()){const quick=btn('quiet small-action quick-date',label,()=>{value.value=day;},date(day));input.append(quick);}}
@@ -3527,8 +3529,9 @@ function renderBulkTasks(){
  apply.onclick=()=>perform(async()=>{
   if(bulkSaving||!validDates(box))return;
   bulkSaving=true;apply.disabled=true;try{
+  if(action.value==='add_project_ids'&&!value.value)throw new Error('Choose a project');
   if(['waiting','update_note'].includes(action.value)&&!value.value.trim())throw new Error(action.value==='waiting'?'Choose the date of the next check':'Write the progress note');
-  const changes=action.value==='waiting'?{workflow_state:'waiting',follow_up_date:value.value}:action.value==='update_note'?{update_note:value.value.trim()}:action.value==='project_ids'?{project_ids:value.value?[value.value]:[]}:{[action.value]:value.value||null};if(action.value==='owner_person_id'){if(!value.value){delete changes.owner_person_id;Object.assign(changes,{assignee_person_ids:[],owner:null});}else if(value.value==='__next__')Object.assign(changes,{owner_person_id:null,owner:null});}
+  const changes=action.value==='waiting'?{workflow_state:'waiting',follow_up_date:value.value}:action.value==='update_note'?{update_note:value.value.trim()}:action.value==='project_ids'?{project_ids:value.value?[value.value]:[]}:action.value==='add_project_ids'?{add_project_ids:[value.value]}:{[action.value]:value.value||null};if(action.value==='owner_person_id'){if(!value.value){delete changes.owner_person_id;Object.assign(changes,{assignee_person_ids:[],owner:null});}else if(value.value==='__next__')Object.assign(changes,{owner_person_id:null,owner:null});}
   const body={items:[...taskSelection.values()],changes,request_id:bulkPending?.request_id||crypto.randomUUID().replaceAll('-','')};
   if(bulkPending&&JSON.stringify({...body,request_id:''})!==JSON.stringify({...bulkPending,request_id:''}))throw new Error('Previous result uncertain. Retry the same action, or clear the selection and check the list.');
   const summary=action.selectedOptions[0].textContent+': '+(value.tagName==='SELECT'?value.selectedOptions[0]?.textContent:action.value==='update_note'?'“'+value.value.trim()+'”':value.value?date(value.value):'Clear date');
@@ -6211,6 +6214,33 @@ function meetingStatus(m){
 }
 // A project colour comes from a free colour picker. Chips keep only its hue, at the palette's saturation and lightness, so every project reads well in both themes (2026-11-21).
 function projectTone(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)return null;const n=parseInt(m[1],16),[r,g,b]=[n>>16&255,n>>8&255,n&255].map(v=>v/255),max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min,l=(max+min)/2,s=d?d/(1-Math.abs(2*l-1)):0;let h=0;if(d){h=max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4;h=Math.round(h*60)%360;}return s<.15?{dark:'hsl('+h+' 8% 70%)',light:'hsl('+h+' 8% 38%)'}:{dark:'hsl('+h+' 70% 70%)',light:'hsl('+h+' 60% 34%)'};}
+// One project field for a task (2026-12-20, supersedes the single project list of Edit task and New task): a chip with ×
+// for each project and ＋ Project with a search by name or short code. Add keeps the other projects, × removes one, and
+// Use meeting projects or No project are explicit. Only projects that take work are offered; a finished one stays a chip.
+function projectPicker(ids,{canInherit=false}={}){
+ const box=el('div','project-picker'),chips=el('div','project-picker-chips'),menu=el('details','project-picker-menu'),search=el('input'),list=el('div','project-picker-list'),tools=el('div','project-picker-actions');
+ let selected=[...ids],inherit=false,changed=false;
+ const summary=el('summary','secondary small-action','＋ Project');menu.append(summary);search.type='search';search.placeholder='Search by name or code';search.setAttribute('aria-label','Search projects');
+ const changedNow=()=>{changed=true;menu.open=false;search.value='';draw();box.onchange?.();};
+ const draw=()=>{
+  chips.replaceChildren(...selected.map(id=>{const project=projectList().find(p=>p.id===id),chip=project?projectChip(project):el('span','project-chip','Removed project'),remove=btn('quiet chip-remove','×',()=>{selected=selected.filter(key=>key!==id);inherit=false;changedNow();});
+   remove.setAttribute('aria-label','Remove '+(project?projectTitle(project):'the removed project'));chip.append(remove);return chip;}));
+  if(!selected.length)chips.append(el('span','hint',inherit?'The projects of its meetings, after Save':'No project'));
+  const words=search.value.trim().toLocaleLowerCase(),rows=projectList().filter(p=>!selected.includes(p.id)&&projectTakes(p,'work')&&(!words||p.name.toLocaleLowerCase().includes(words)||(p.short_code||'').toLocaleLowerCase().includes(words)));
+  list.replaceChildren(...rows.map(p=>{const choice=btn('quiet project-picker-option',projectOptionText(p),()=>{selected=[...selected,p.id];inherit=false;changedNow();});choice.type='button';return choice;}));
+  if(!rows.length)list.append(el('p','hint',words?'No project has this name or code.':'Every project that takes work is chosen.'));
+ };
+ search.oninput=draw;
+ if(canInherit)tools.append(btn('quiet small-action','Use meeting projects',()=>{selected=[];inherit=true;changedNow();}));
+ tools.append(btn('quiet small-action','No project',()=>{selected=[];inherit=false;changedNow();}));
+ const pop=el('div','project-picker-pop');pop.append(search,list,tools);menu.append(pop);box.append(chips,menu);draw();
+ menu.addEventListener?.('toggle',()=>{if(menu.open)search.focus();});
+ box.ids=()=>[...selected];box.state=()=>({changed,inherit,ids:[...selected]});box.set=next=>{selected=[...next];inherit=false;draw();};
+ Object.defineProperty(box,'value',{get:()=>selected[0]||'',configurable:true});
+ return box;
+}
+// The field around the project picker: a group, not a label, because it holds several buttons.
+function projectField(picker,...extra){const field=el('div','project-field');field.setAttribute?.('role','group');field.setAttribute?.('aria-label','Projects');field.append(el('span','project-field-label','Projects'),picker,...extra);return field;}
 function projectChip(project,{full=false}={}){const chip=el('span','project-chip');chip.append(projectDot(project),document.createTextNode(full?project.name+(project.short_code?' · '+project.short_code:''):projectShort(project)));chip.title=projectTitle(project);chip.setAttribute?.('aria-label','Project '+projectTitle(project));const tone=projectTone(project?.color);if(tone){chip.style.setProperty('--project-dark',tone.dark);chip.style.setProperty('--project-light',tone.light);}return chip;}
 function clockTime(value){const d=new Date(value);return Number.isFinite(d.getTime())?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';}
 function meetingReadiness(m){
@@ -6397,25 +6427,24 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  // A task from a line of the notes stays with that meeting: the line links to the new task.
  if(mention!==null&&minutesRevision===null)minutesRevision=detail.minutes_revision;
  if(mention!==null||questionSource!==null||decisionSource!==null||question?.origin)meeting.disabled=true;
- const project=el('select');project.setAttribute('aria-label','Project');
- const initial=projectId?projectId:source?(Object.hasOwn(source,'capture_project_id')?source.capture_project_id:contextProject()):((state.meetings||[]).find(m=>m.id===meetingId)?.project_id||(view==='projects'?contextProject():($('work-project').value!=='__none__'?$('work-project').value:'')));
- fillProjects(project,initial||'','No project',[],{purpose:'work',keep:null});
+ const initialId=projectId?projectId:source?(Object.hasOwn(source,'capture_project_id')?source.capture_project_id:contextProject()):((state.meetings||[]).find(m=>m.id===meetingId)?.project_id||(view==='projects'?contextProject():($('work-project').value!=='__none__'?$('work-project').value:'')));
+ const takesWork=id=>!!id&&projectTakes(projectList().find(p=>p.id===id),'work'),project=projectPicker(takesWork(initialId)?[initialId]:[]);project.setAttribute?.('aria-label','Projects');
  // A new task never takes a finished project from its meeting (2026-12-20); the meeting stays as its evidence.
  const projectNote=el('p','hint');projectNote.hidden=true;
  const finishedNote=()=>{const own=typeof projectTakes==='function'&&projectList().find(p=>p.id===(state.meetings||[]).find(m=>m.id===meeting.value)?.project_id);projectNote.hidden=!own||projectTakes(own,'work')||!!project.value;if(!projectNote.hidden)projectNote.textContent='The meeting belongs to '+projectLabel(own)+'. Choose another project, or reopen that one.';};finishedNote();
  // A task links to one milestone of its project (2026-12-14), here as in Edit task: the list follows the project.
  const milestone=el('select');milestone.setAttribute('aria-label','Milestone');
- const milestoneOptions=()=>{const chosen=milestone.value,rows=((state.projects?.projects||[]).find(p=>p.id===project.value)?.milestones||[]).filter(m=>!m.reached).map(m=>option(m.name+(m.target_date?' · '+date(m.target_date):''),m.id));
+ const milestoneOptions=()=>{const chosen=milestone.value,rows=(state.projects?.projects||[]).filter(p=>project.ids().includes(p.id)).flatMap(p=>p.milestones||[]).filter(m=>!m.reached).map(m=>option(m.name+(m.target_date?' · '+date(m.target_date):''),m.id));
   milestone.replaceChildren(option('No milestone',''),...rows);milestone.value=rows.some(o=>o.value===chosen)?chosen:'';milestone.closest?.('label')?.toggleAttribute('hidden',!rows.length);};
  milestone.onchange=()=>editorDirty.set(dirtyKey,true);
- let projectEdited=false;project.onchange=()=>{projectEdited=true;editorDirty.set(dirtyKey,true);milestoneOptions();finishedNote();};meeting.onchange=()=>{if(!projectEdited){fillProjects(project,(state.meetings||[]).find(m=>m.id===meeting.value)?.project_id||'','No project',[],{purpose:'work',keep:null});milestoneOptions();}finishedNote();};
+ let projectEdited=false;project.onchange=()=>{projectEdited=true;editorDirty.set(dirtyKey,true);milestoneOptions();finishedNote();};meeting.onchange=()=>{if(!projectEdited){const own=(state.meetings||[]).find(m=>m.id===meeting.value)?.project_id;project.set(takesWork(own)?[own]:[]);milestoneOptions();}finishedNote();};
  const actions=el('div','action-group editor-actions'),save=el('button','primary','Create task'),cancel=el('button','secondary','Cancel'),draft=btn('secondary','Draft with AI…'),improve=btn('secondary','Improve with AI');save.type=cancel.type=draft.type=improve.type='button';actions.append(cancel,draft,improve,save);
  // An action from a 1:1 starts the draft with its text, owner and due date; the person still edits and creates it.
  text.value=startText;details.value=startDetails||'';
  // A source fills the title and the description from its own text (2026-11-23), so the dialog never opens empty.
  if(source&&sourcePreview&&!startText&&!startDetails){text.value=sourcePreview.suggested_title||'';details.value=sourcePreview.suggested_details||'';}
  due.value=startDue||source?.capture_due_date||'';criterion.value=startExpected;
- const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};const grid=el('div','task-card-grid');grid.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Start date',start),label('Due date',due),(()=>{const field=label('Project',project);field.append(projectNote);return field;})(),label('Milestone',milestone));milestoneOptions();
+ const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};const grid=el('div','task-card-grid');grid.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Start date',start),label('Due date',due),projectField(project,projectNote),label('Milestone',milestone));milestoneOptions();
  // New task waits for (2026-12-14) as in Edit task: the open tasks that must finish first. The server checks them.
  // The form also opens where the task list is not loaded yet; then it offers no tasks.
  const waits=[],waitsList=el('div','task-waits-list'),waitsPick=el('select');waitsPick.setAttribute('aria-label','Add a task to wait for');
@@ -6545,7 +6574,7 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
    similarSeen=true;
    if(found.length){showSimilar(found);return;}
   }
-  const body={priority:priority.value,text:text.value.trim(),details:details.value.trim()||null,owner:ownerName()||null,due_date:due.value||null,...(start.value?{start_date:start.value}:{}),...(milestone.value?{milestone_id:milestone.value}:{}),...(waits.length?{depends_on:[...waits]}:{}),meeting_id:meeting.value||null,project_id:project.value||null,request_id:requestId};
+  const body={priority:priority.value,text:text.value.trim(),details:details.value.trim()||null,owner:ownerName()||null,due_date:due.value||null,...(start.value?{start_date:start.value}:{}),...(milestone.value?{milestone_id:milestone.value}:{}),...(waits.length?{depends_on:[...waits]}:{}),meeting_id:meeting.value||null,project_ids:project.ids(),request_id:requestId};
   if(criterion.value.trim())body.completion_criteria=criterion.value.trim();
   if(mention!==null){body.mention_index=mention;body.minutes_revision=minutesRevision;}
   if(questionSource){body.question_source=questionSource;body.minutes_revision=minutesRevision;}
@@ -6746,7 +6775,6 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  itemsData??={items:[],meetings:{},graph:{}};const at=(itemsData.items||[]).findIndex(row=>row.id===id);if(at<0)itemsData.items.push(item);else itemsData.items[at]=item;
  const dialog=$('task-panel'),box=$('task-panel-body');
  // The Project field names the current projects, so the editor shows them in one place.
- const currentProjects=(item.effective_project_ids||[]).map(key=>{const p=projectList().find(x=>x.id===key);return p?projectLabel(p):'Removed project';});
  const panelHead=el('div','task-panel-head');// The title is in the Title field; the heading names the action, so the title does not show two times.
  const panelTitle=el('h2','task-card-title',item.acceptance_state==='proposed'?'Proposed task':'Edit task');panelTitle.id='task-panel-title';
  const panelTags=el('div','task-panel-tags');for(const key of item.effective_project_ids||[]){const p=projectList().find(x=>x.id===key);if(p)panelTags.append(projectChip(p));}panelTags.append(el('span','task-panel-id','#TASK-'+String(item.id).slice(0,6)));
@@ -6756,13 +6784,13 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  const area=el('textarea');area.value=item.text;area.maxLength=1000;area.rows=1;area.required=true;area.setAttribute('aria-label','Title');area.placeholder='What needs to be done?';area.autofocus=item.acceptance_state==='proposed'||!AtlantaTasks.isOpen(item);// The close mark is first in the head; a proposal starts at its title, open work at its update.
  const details=el('textarea');details.value=item.details||'';details.maxLength=5000;details.rows=4;details.setAttribute('aria-label','Description');details.placeholder='Context, scope and links (optional)';
  const criterion=el('textarea');criterion.value=item.completion_criteria||'';criterion.maxLength=5000;criterion.rows=2;criterion.setAttribute('aria-label','Expected result');criterion.placeholder='How do we know it is done? (optional)';
- const project=el('select');project.setAttribute('aria-label','Project');project.append(option(currentProjects.length?currentProjects.join(', '):'No project','keep'),...(currentProjects.length?[option('No project','none')]:[]),...projectOptions({purpose:'work'}));project.value='keep';
+ const project=projectPicker(item.effective_project_ids||[],{canInherit:Array.isArray(item.project_ids)&&(item.links||[]).length>0});project.setAttribute?.('aria-label','Projects');
  // A task links to one milestone of its project (2026-12-14); the list follows the project chosen here.
  const milestone=el('select');milestone.setAttribute('aria-label','Milestone');
- const milestoneOptions=()=>{const ids=project.value==='keep'?(item.effective_project_ids||[]):project.value==='none'?[]:[project.value],chosen=milestone.value||item.milestone_id||'';
+ const milestoneOptions=()=>{const ids=project.ids(),chosen=milestone.value||item.milestone_id||'';
   const rows=(state.projects?.projects||[]).filter(p=>ids.includes(p.id)).flatMap(p=>(p.milestones||[]).filter(m=>!m.reached||m.id===chosen).map(m=>option(m.name+(m.target_date?' · '+date(m.target_date):''),m.id)));
   milestone.replaceChildren(option('No milestone',''),...rows);milestone.value=rows.some(o=>o.value===chosen)?chosen:'';milestone.closest?.('label')?.toggleAttribute('hidden',!rows.length&&!item.milestone_id);};
- project.addEventListener('change',milestoneOptions);
+ project.onchange=()=>{milestoneOptions();project.dispatchEvent?.(new Event('input',{bubbles:true}));};
  const owner=el('select');owner.setAttribute('aria-label','Owner');owner.append(option('No owner',''),...personOptions());let ownerStart=item.owner_person_id||'';
  if(!ownerStart&&item.owner){owner.append(option(item.owner+' · current name','__current__'));ownerStart='__current__';}owner.value=ownerStart;
  // The others who work on the task. The owner stays accountable; adding people is a manual choice.
@@ -6781,7 +6809,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
  // Received from, Assigned by, Followed by and the evidence of an update are not in the editor (2026-11-12): the
  // person does not use them. Saving keeps their saved values, because the editor sends only the fields it shows.
  const core=el('div','task-card-grid task-core');
- core.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('State',taskFieldMark(workflow,TASK_MARKS.state)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Project',project),label('Milestone',milestone),label('Start date',start),label('Due date',due),label('Next follow-up',follow));milestoneOptions();
+ core.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('State',taskFieldMark(workflow,TASK_MARKS.state)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),projectField(project),label('Milestone',milestone),label('Start date',start),label('Due date',due),label('Next follow-up',follow));milestoneOptions();
  const firstDue=AtlantaTasks.originalDue(item);if(firstDue&&item.due_date&&firstDue!==item.due_date)due.closest('label').append(el('small','hint task-first-due','First due '+date(firstDue)));
  // A subtask that starts before its main task, or subtasks that start before this one (2026-12-15): a note, not a block.
  const startNote=el('small','hint task-start-conflict');start.closest('label').append(startNote);
@@ -6840,7 +6868,7 @@ async function openTaskPanel(id,{focusUpdate=false,focusTimeline=false}={}){
   if(priority.value!==(item.priority||'normal'))changes.priority=priority.value;
   if(!waitField.hidden){const person=waitWho.value&&waitWho.value!=='__outside__'?waitWho.value:null,text=waitWho.value==='__outside__'&&waitText.value.trim()||null;
    if(person!==(item.waiting_on_person_id||null))changes.waiting_on_person_id=person;if(text!==(item.waiting_on||null))changes.waiting_on=text;}
-  if(project.value!=='keep')changes.project_ids=project.value==='none'?[]:[project.value];
+  const projectState=project.state();if(projectState.changed)changes.project_ids=projectState.inherit?null:projectState.ids;
   if(milestone.value!==(item.milestone_id||''))changes.milestone_id=milestone.value||null;
   if(JSON.stringify(waits)!==JSON.stringify(item.depends_on||[]))changes.depends_on=waits;
   if(update.value.trim())changes.update_note=update.value.trim();const reviewed=area.value!==item.text||details.value!==(item.details||'')||criterion.value!==(item.completion_criteria||'')||'owner_person_id' in changes||'assignee_person_ids' in changes||'due_date' in changes;

@@ -54,7 +54,9 @@ Project, owner, requester, follower, source, workflow and status filters are ret
 
 Select up to 100 accepted visible tasks. Bulk actions allow owner, state, project and dates, with the count, selected titles and action shown before confirmation. Filtering removes hidden rows from the selection. The server validates the whole selection and saves once: a stale or invalid member rejects all changes. An uncertain response can retry exactly the same approved operation. No external message or GitHub write occurs.
 
-**Move to project** (2026-12-15) moves the selected tasks to one active project, or to **No project**. A milestone of another project leaves the task. IDs, history, meetings and sources stay. Use it to move open work from an old project before you archive it. The confirmation counts the tasks that get the project, the tasks already there, the tasks that lose their milestone and the tasks that belong to more than one project (only the new project stays).
+**Projects of a task** (2026-12-20, supersedes the single project list): Edit task and New task show each project as a chip with **×**. **＋ Project** opens a search by name or short code with the projects that take work; choosing one adds it and keeps the others. **Use meeting projects** (when the task has meetings) and **No project** are explicit. A finished project stays a chip on existing work but is not offered. Cards in My Work and Today keep the project as a read-only badge.
+
+**Add to project** (2026-12-20) adds one project to the selected tasks and keeps the projects that each one has. **Move to project** (2026-12-15) moves the selected tasks to one active project, or to **No project**. A milestone of another project leaves the task. IDs, history, meetings and sources stay. Use it to move open work from an old project before you archive it. The confirmation counts the tasks that get the project, the tasks already there, the tasks that lose their milestone and the tasks that belong to more than one project (only the new project stays).
 
 ## Stages 4 and 5: development and GitHub
 

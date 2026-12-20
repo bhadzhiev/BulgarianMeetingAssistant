@@ -56,6 +56,12 @@ class ScopeTests(unittest.TestCase):
         self.assertNotIn('seemed tired', ' '.join(x['text'] for x in self.s.ask('tired', ai=False, scope=dict(kind='person', person_id=self.ana))['sources']), 'no private observations')
         self.assertEqual(result['scope']['label'], 'Person · Ana Petrova · work facts only')
 
+    def test_private_observations_stay_out_except_in_the_notes_context(self):
+        for scope in (dict(kind='all'), dict(kind='meeting', meeting_id=self.a), dict(kind='meetings', meeting_ids=[self.a])):
+            texts = ' '.join(x['text'] for x in self.s.ask('tired', ai=False, scope=scope)['sources'])
+            self.assertNotIn('seemed tired', texts, scope)
+        self.assertIn('seemed tired', ' '.join(x['text'] for x in self.s.ask('tired', ai=False, scope=dict(kind='notes', meeting_id=self.a))['sources']))
+
     def test_selected_text_is_the_only_source(self):
         result, found = self.meetings(dict(kind='selection', meeting_id=self.b, text='Labels print slowly.', start=10), question='What is this?')
         self.assertEqual([(x['kind'], x['text']) for x in result['sources']], [('selection', 'Labels print slowly.')])

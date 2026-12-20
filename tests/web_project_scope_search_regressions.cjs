@@ -10,6 +10,6 @@ nodes['find-project'].value='lift';assert.equal(c.findRelated(),true);assert.equ
 nodes['find-related'].checked=false;assert.equal(c.findRelated(),false,'off unless the person turns it on');
 assert.match(html,/<label class="checkbox" id="find-related-field" hidden><input id="find-related" type="checkbox"> Include related discussions<\/label>/);
 assert.match(html,/<input id="find-related" type="checkbox">/,'not checked by default');
-for(const use of ["...(findRelated()?{related:'1'}:{})","api('/api/ask',{question,project,ai:false,related,scope})","body:JSON.stringify({question,project,related,scope})",
+for(const use of ["...(findRelated()?{related:'1'}:{})","api('/api/ask',{question,project,ai:false,related,scope})","body:JSON.stringify({question,project,related,scope,approval})",
  "'Also searched: '+result.also_searched.join(', ')","statusBadge({tone:'muted',label:'Related discussion'})","statusBadge({tone:'ok',label:'Put into the project'})"])assert(app.includes(use),use);
 console.log('Project scope search PASS: related discussions only on request and marked, other names shown.');

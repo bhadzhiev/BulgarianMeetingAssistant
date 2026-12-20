@@ -106,6 +106,11 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   (2026-12-17), and `Registry.save` takes a failed change back from the memory, so a later save never writes it.
 - A series belongs to one project or to the team (`project_id` is null, 2026-12-16). A meeting in a team series keeps its own
   project, because tasks without a project take the project of their meeting.
+- **Conversation approval exception** (2026-12-20, Ask Atlanta PR 4, `app/ask_approval.py`): an Ask Atlanta conversation
+  is approved once for its context, provider, endpoint and model (`/api/ask/preview`, token checked by `ask`). Follow-ups
+  inside that approval need no new preview; a wider context, another provider/endpoint/model, new meetings in the answer
+  or an app restart need a new one (`ApprovalNeeded`, 409). This exception is only for Ask Atlanta; every other AI
+  workflow keeps its own per-request preview and approval rules.
 - Answer evidence (2026-12-20, Ask Atlanta PR 1, `app/retrieval.py`): transcript hits become windows with their turns,
   windows merge, notes and windows share one budget, and `coverage` reports what matched and what was used; say when
   coverage is incomplete. AI PR 2: `retrieval.expand` adds registered other names (projects, vocabulary aliases);

@@ -14,6 +14,8 @@ import re
 KINDS = ('selection', 'transcript', 'notes', 'meeting', 'meetings', 'series', 'project', 'person', 'range', 'all')
 WHOLE = ('selection', 'transcript', 'notes')
 NOTE_KINDS = {'decision', 'task', 'summary', 'next_step', 'question', 'marker'}
+# Every context except an explicit "notes of this meeting" leaves out the private observations of the notes (2026-12-20).
+PUBLIC_KINDS = NOTE_KINDS | {'transcript', 'draft', 'meeting'}
 DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
 
 
@@ -81,6 +83,8 @@ def resolve(service, scope) -> dict:
                       label=f'Meetings from {start} to {end}')
     else:
         result.update(label='All meetings')
+    if result['kinds'] is None and kind != 'notes':
+        result['kinds'] = set(PUBLIC_KINDS)
     return result
 
 

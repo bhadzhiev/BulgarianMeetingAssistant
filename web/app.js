@@ -4647,6 +4647,18 @@ function askEvidence(result){
  result.sources.forEach((source,i)=>{const row=el('div','ask-evidence-row'),chips=el('div','item-meetings');const chip=sourceChip(source);chip.textContent='['+(i+1)+'] '+chip.textContent;chips.append(chip,sourceListen(source));row.append(chips,el('p','ask-evidence-text',source.text));box.append(row);});
  return [el('p','hint ask-coverage',coverageText(result.coverage)),box];
 }
+// Approval of a conversation (2026-12-20, Ask Atlanta PR 4): one preview names the provider, model, endpoint, context,
+// the kinds of passages in and out, and the size. Follow-ups in the same context and model reuse it; the backend refuses a
+// request that reads more, and the page then asks again.
+let askApproval=null;
+function askPreviewText(p){return ['Send this question and its passages to the AI?','Provider: '+({local:'Configured API',openai:'OpenAI'}[p.target.provider]||p.target.provider)+' · '+p.target.model+' · '+p.target.endpoint,'Reads: '+p.scope.label,
+ 'Includes: '+p.included.join(', '),'Never included: '+p.excluded.join('; '),'Eligible: '+AtlantaUX.count(p.meetings,'meeting')+' · '+AtlantaUX.count(p.passages,'passage')+' · the first request sends '+AtlantaUX.count(p.sent_passages,'passage')+', about '+p.characters.toLocaleString('en-GB')+' characters',p.note].join('\n');}
+async function askApprovalFor(question,scope){
+ const key=JSON.stringify(scope);if(askApproval?.key===key)return askApproval.token;
+ const preview=await api('/api/ask/preview',{question,scope});
+ if(!(await ask(askPreviewText(preview),{ok:'Send to '+preview.target.model,cancel:'Not now'})))return null;
+ askApproval={key,token:preview.approval};return preview.approval;
+}
 // The check for confirmed decisions and the passages come at once; the written answer can take minutes.
 async function runAsk() {
  const question=$('find-query').value.trim(); if(!question) return;
@@ -4665,12 +4677,15 @@ async function runAsk() {
  const written=el('div','ai-answer'); box.append(written,...askEvidence(result)); await runFind();
  if(!result.sources.length){written.append(el('p','hint','Nothing in your meetings matches this question.'));return;}
  if(result.provider==='none'){written.append(el('p','hint','Choose a notes provider in Settings → Notes & AI to get a written answer. The passages below are the sources.'));return;}
+ const approval=await askApprovalFor(question,scope);if(!approval){written.append(el('p','hint','Nothing was sent to the AI.'));return;}
  const waiting=el('p','hint'), stop=el('button','quiet','Stop waiting'), started=Date.now(); stop.type='button'; stop.onclick=()=>controller.abort();
  const tick=()=>{waiting.textContent='Writing the answer from '+result.sources.length+' passages · '+Math.round((Date.now()-started)/1000)+' s. A local model can take several minutes.';};
  tick(); const timer=setInterval(tick,1000); written.append(waiting,stop);
  try {
-  const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,project,related,scope}),signal:controller.signal});
-  const full=await response.json(); if(!response.ok) throw new Error(full.error||'Request failed');
+  const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,project,related,scope,approval}),signal:controller.signal});
+  const full=await response.json();
+  if(response.status===409&&/Approve/.test(full.error||'')){askApproval=null;written.replaceChildren(el('p','notice',full.error),actionBtn('secondary small-action','Review and send',()=>runAsk()));return;}
+  if(!response.ok) throw new Error(full.error||'Request failed');
   written.replaceChildren();
   if(full.ai?.found){written.append(markdownBlock(full.ai.answer));const cites=el('div','item-meetings');cites.append(el('span','hint','Sources'));
    for(const number of full.ai.cited){const chip=sourceChip(full.sources[number-1]);chip.textContent='['+number+'] '+chip.textContent;cites.append(chip,sourceListen(full.sources[number-1]));}written.append(cites);}

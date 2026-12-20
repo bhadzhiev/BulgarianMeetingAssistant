@@ -655,7 +655,15 @@ panel adds selected text, the transcript, the notes and the current meeting. The
 reads nothing outside it; the answer shows **Reads: …**. Selected text, one transcript and one meeting's notes are read
 whole, a transcript in consecutive windows, until the budget ends. A person context keeps work facts only: the person's
 own turns with their moments and the work the person owns; never what others said around them and never the private
-observations of the notes. Connected sources (Gmail, Chat, GitHub) are not part of any context yet. For a decision without a confirmed
+observations of the notes. Connected sources (Gmail, Chat, GitHub) are not part of any context yet. The private
+observations of the notes are read only in the context "the notes of this meeting".
+
+**Approval of a conversation** (2026-12-20, `app/ask_approval.py`): before the first written answer, Atlanta shows the
+provider, model and endpoint, what the answer reads, the kinds of passages that are included and never included, the
+number of eligible meetings and passages, and the size of the first request. **Send to …** approves the conversation;
+**Not now** sends nothing. Later questions in the same context, to the same model, may send other passages from it
+without asking again. Atlanta asks again when the context reads more, when the provider, endpoint or model changes, when
+new meetings become part of the answer, and after the app restarts. Every other AI workflow keeps its own preview. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
 A local model can take several minutes; the answer shows the time and a **Stop waiting** button. A local

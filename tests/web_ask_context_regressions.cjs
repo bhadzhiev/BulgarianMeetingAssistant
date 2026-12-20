@@ -15,5 +15,5 @@ node('find-context').value='person';c.drawAskContext();node('find-person').value
 node('find-context').value='range';node('find-from').value='2026-12-01';assert.throws(()=>c.askScope(),/both dates/);node('find-to').value='2026-12-20';assert.deepEqual(scope(),{kind:'range',from:'2026-12-01',to:'2026-12-20'});
 node('find-context').value='meetings';assert.throws(()=>c.askScope(),/at least one meeting/);vm.runInContext("askChosenMeetings.add('m1')",c);assert.deepEqual(scope(),{kind:'meetings',meeting_ids:['m1']});
 assert.match(html,/<option value="person">A person · work facts only<\/option>/);
-for(const use of ["scope=askScope(),result=await api('/api/ask',{question,project,ai:false,related,scope});","body:JSON.stringify({question,project,related,scope})","'Reads: '+(result.scope?.label||'All meetings')"])assert(app.includes(use),use);
+for(const use of ["scope=askScope(),result=await api('/api/ask',{question,project,ai:false,related,scope});","body:JSON.stringify({question,project,related,scope,approval})","'Reads: '+(result.scope?.label||'All meetings')"])assert(app.includes(use),use);
 console.log('Ask context PASS: every context builds its scope, missing choices are named, the label shows what the answer reads.');

@@ -83,7 +83,7 @@ class SearchTests(unittest.TestCase):
         reply = {'found': True, 'answer': 'Решено е: LTE рутер.', 'sources': [1, 99]}
         with patch.object(self.service, 'settings', dict(DEFAULTS, summarizer='local')), \
                 patch('app.local_ai.complete_json', return_value=reply) as model:
-            result = self.service.ask('Какво решихме за резервния интернет?')
+            result = self.service.ask('Какво решихме за резервния интернет?', approval=self.service.ask_approvals.preview('Какво решихме за резервния интернет?', None)['approval'])
         self.assertTrue(result['decision_question'])
         self.assertEqual([r['text'] for r in result['confirmed']], ['Резервният интернет ще е LTE рутер'])
         self.assertEqual((result['ai']['answer'], result['ai']['cited']), ('Решено е: LTE рутер.', [1]))
@@ -100,7 +100,7 @@ class SearchTests(unittest.TestCase):
         self.service.resolve_link(third, 'decisions', 0, mention['text'], 'replaces', old['id'])
         with patch.object(self.service, 'settings', dict(DEFAULTS, summarizer='local')), \
                 patch('app.local_ai.complete_json', return_value={'found': False, 'answer': '', 'sources': []}) as model:
-            result = self.service.ask('Какво решихме за резервния интернет?')
+            result = self.service.ask('Какво решихме за резервния интернет?', approval=self.service.ask_approvals.preview('Какво решихме за резервния интернет?', None)['approval'])
         self.assertNotIn('Резервният интернет ще е LTE рутер', [r['text'] for r in result['proposed'] + result['sources']])
         self.assertEqual([r['text'] for r in result['confirmed']], ['Резервният интернет ще е оптика, не LTE рутер'])
         self.assertNotIn('LTE рутер (superseded)', model.call_args.args[1][0]['content'])
@@ -110,7 +110,7 @@ class SearchTests(unittest.TestCase):
         self.scenario()
         with patch.object(self.service, 'settings', dict(DEFAULTS, summarizer='local')), \
                 patch('app.local_ai.complete_json', return_value={'found': True, 'answer': 'Може би.', 'sources': []}):
-            result = self.service.ask('Какво решихме за принтерите?')
+            result = self.service.ask('Какво решихме за принтерите?', approval=self.service.ask_approvals.preview('Какво решихме за принтерите?', None)['approval'])
         self.assertEqual((result['confirmed'], [r['status'] for r in result['proposed']]), ([], ['proposed']))
         self.assertEqual(result['ai'], dict(found=False, answer=None, cited=[]))
         with patch('app.local_ai.complete_json') as model:

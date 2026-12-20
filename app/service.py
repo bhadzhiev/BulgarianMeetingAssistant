@@ -194,6 +194,8 @@ class MeetingService:
         from .prompt_lab import PromptLab
         self.prompt_lab = PromptLab(self)
         self.conversations = Conversations(self)
+        from .ask_approval import AskApprovals
+        self.ask_approvals = AskApprovals(self)
         self.search_index = search.SearchIndex(root / 'search.db')
         self._sync_all_items()
         self.gmail = GmailSync(root, self.google, lambda: self.closed.is_set() or bool(self.active or self.busy), self._refresh_gmail_source)
@@ -2680,10 +2682,11 @@ class MeetingService:
             return resolved, [row], True
         if kind in ('transcript', 'notes'):
             return resolved, ask_scope.whole_meeting(self, next(iter(resolved['meeting_ids'])), resolved['kinds']), True
+        allowed = lambda rows: [r for r in rows if r['kind'] in resolved['kinds']]
         if kind == 'project':
-            return resolved, self.find(question, project=resolved['project_id'], limit=retrieval.CANDIDATES, related=resolved['related']), False
+            return resolved, allowed(self.find(question, project=resolved['project_id'], limit=retrieval.CANDIDATES, related=resolved['related'])), False
         if kind == 'all':
-            return resolved, self.find(question, limit=retrieval.CANDIDATES), False
+            return resolved, allowed(self.find(question, limit=retrieval.CANDIDATES)), False
         # Meetings, series, range, one meeting and a person: a search inside the context.
         self.find('', limit=1)  # brings the index up to date
         expanded = self._expanded(question)[0]
@@ -2709,7 +2712,11 @@ class MeetingService:
                           timestamp=None if result.get('start') is None else time_stamp(result['start']))
         return results
 
-    def ask(self, question, project='', ai=True, related=False, scope=None):
+    def transcript_rows(self, meeting_id):
+        directory = self.library.directory(meeting_id)
+        return read_json(directory / 'transcript.json', None) or read_json(directory / 'live-transcript.json', [])
+
+    def ask(self, question, project='', ai=True, related=False, scope=None, approval=None):
         """An answer only from the passages of its context, with a separate check for confirmed decisions."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError('Type a question')
@@ -2725,8 +2732,7 @@ class MeetingService:
         cache = {}
         def transcript(meeting_id):
             if meeting_id not in cache:
-                directory = self.library.directory(meeting_id)
-                cache[meeting_id] = read_json(directory / 'transcript.json', None) or read_json(directory / 'live-transcript.json', [])
+                cache[meeting_id] = self.transcript_rows(meeting_id)
             return cache[meeting_id]
         # A person context reads the person's own turns only (work facts), not what others said around them.
         from .ask_scope import matches_person
@@ -2742,7 +2748,9 @@ class MeetingService:
                       confirmed=[r for r in decisions if r['status'] == 'accepted'][:5],
                       proposed=[r for r in decisions if r['status'] != 'accepted'][:5], ai=None, ai_error=None,
                       provider=self.settings.get('summarizer', 'none'))
-        if sources and ai:
+        if sources and ai and self.settings.get('summarizer') in ('local', 'openai'):
+            # One approval for the conversation (2026-12-20, Ask Atlanta PR 4); a request beyond it needs a new one.
+            self.ask_approvals.check(approval, resolved, {s.get('meeting_id') for s in sources if s.get('meeting_id')})
             try:
                 result['ai'] = search.ai_answer(dict(self.settings,_prompt_snapshot=self.prompts.snapshot()), self.ai_key(self.settings.get('summarizer')), question.strip(), sources)
             except Exception as exc:

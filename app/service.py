@@ -1949,7 +1949,7 @@ class MeetingService:
                 name = item.get('owner')
                 return name.strip() if isinstance(name, str) and not re.fullmatch(r'\s*SPEAKER[ _-]?\d+\s*', name, re.I) else ''
             risks = [dict(r, project_name=p['name']) for p in self.projects.data['projects'] if not p.get('archived') for r in p.get('risks') or []]
-            result = facts(items, self.library.list(), milestones, owner_name, week, today, self._waiting_name, risks)
+            result = facts(items, self.library.list(), milestones, owner_name, week, today, self._waiting_name, risks, self.projects.data['projects'])
         return dict(result, week=week, this_week=monday(today), review=saved)
 
     def _waiting_name(self, item) -> str:
@@ -1978,7 +1978,8 @@ class MeetingService:
         with self.lock, self.items.lock:
             tasks = self.item_list(light=True)['items']
         on_hold = {p['id'] for p in self.projects.data['projects'] if p.get('lifecycle') == 'on_hold'}
-        return build(members, tasks, owner_of, dt.date.today().isoformat(), archived, on_hold)
+        finished = {p['id'] for p in self.projects.data['projects'] if p.get('lifecycle') in ('completed', 'cancelled')}
+        return build(members, tasks, owner_of, dt.date.today().isoformat(), archived, on_hold, finished)
 
     def _team_person(self, person_id):
         person = self.people.get(person_id)

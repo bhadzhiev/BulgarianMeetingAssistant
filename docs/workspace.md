@@ -49,6 +49,14 @@ A **Completed** project with later work offers **Make project active** (2026-12-
 completed it, or one that was finished and reopened after that. **Keep Completed** hides the offer until there is later work. Atlanta never
 changes the stage by itself.
 
+**Finished projects in daily views** (2026-12-20): an open task whose projects are all Completed or Cancelled (or a
+mix with On hold) is an exception. Today shows it behind one line, **N open tasks in finished projects**, with the same
+exceptions as paused work: a task in Focus or a task whose next check came stays in its place. **Team → Workload** counts
+it in **In finished projects**, and an unowned one still counts as unowned. Focus suggests no task of a finished project.
+The health of a Completed or Cancelled project is its final stage and the open tasks that remain; its card shows no
+health badge. The weekly review lists **Projects completed or cancelled** in the week. Prepare me and Search & ask keep
+every project, with its stage.
+
 **On hold** pauses the work (2026-12-16). **Team → Workload** counts its tasks only in their own column, and Today keeps
 them behind one line, **N tasks in On hold projects**. These stay in Today: a task in Focus, a task whose next check came,
 and a promise or an agreement to help. A task that also has another live project that is not On hold is not paused. My Work and the project page

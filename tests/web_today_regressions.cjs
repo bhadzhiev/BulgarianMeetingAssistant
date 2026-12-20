@@ -84,5 +84,12 @@ console.log('Today meetings PASS: connected and on only, error in place, Record 
  assert.deepEqual(out.sections.map(rows=>rows.map(r=>r.task_id||r.text)),[['d'],['b','c','Decision'],['d','e','a']]);
  assert.deepEqual(out.held.map(r=>[r.task_id,r.reason]),[['a','R · R2'],['f','R'],['g','R']]);
  assert.match(render,/AtlantaUX\.count\(split\.held\.length,'task'\)\+' in On hold projects'/);assert.ok(render.indexOf('splitOnHold(')<render.indexOf('mergeToday('));
+ // Finished projects (2026-12-20): their open work is an exception of its own, with the same exceptions as paused work.
+ const ends=[{id:'done',lifecycle:'completed'},{id:'stop',lifecycle:'cancelled'},{id:'h',lifecycle:'on_hold'},{id:'live'}];
+ const work=[t('x',['done']),t('y',['stop','h']),t('z',['done','live']),t('w',['h']),t('v',['done'],{follow_up_date:'2026-12-14'})];
+ assert.deepEqual(work.map(i=>T.finished(i,ends)),[true,true,false,false,true]);
+ const split=T.splitOnHold([[],[row('x'),row('y'),row('z'),row('w'),row('v')]],work,{projects:ends,today:'2026-12-14'});
+ assert.deepEqual(split.sections[1].map(r=>r.task_id),['z','v']);assert.deepEqual(split.finished.map(r=>r.task_id),['x','y']);assert.deepEqual(split.held.map(r=>r.task_id),['w']);
+ assert.match(render,/AtlantaUX\.count\(split\.finished\.length,'open task'\)\+' in finished projects'/);
  console.log('Today On hold PASS: one line, and Focus, due checks and promises stay.');
 }

@@ -49,6 +49,16 @@ class WorkloadBuildTests(unittest.TestCase):
         self.assertEqual((m['owned'], m['later'], m['in_progress']), (3, 1, 1))
         self.assertEqual({t['id']: t['start_date'] for t in m['tasks']}, {'a': '2026-12-20', 'b': '2026-12-15', 'c': '2026-12-20'})
 
+    def test_open_work_in_finished_projects_is_an_exception_of_its_own(self):
+        # 2026-12-20: a task whose live projects take no work and are not only paused has its own count.
+        tasks = [task('a', 'm', effective_project_ids=['done'], due_date='2026-12-01'), task('b', 'm', effective_project_ids=['done', 'held']),
+                 task('c', 'm', effective_project_ids=['done', 'live']), task('d', 'm', effective_project_ids=['held']), task('e', None, effective_project_ids=['done'])]
+        result = build([dict(id='m')], tasks, lambda t: t['owner'], TODAY, set(), {'held'}, {'done'})
+        m = result['members'][0]
+        self.assertEqual({k: m[k] for k in ('owned', 'finished', 'on_hold', 'overdue')}, dict(owned=1, finished=2, on_hold=1, overdue=0))
+        self.assertEqual([(t['id'], t['finished']) for t in m['tasks']], [('c', False), ('a', True), ('b', True), ('d', False)])
+        self.assertEqual(result['unowned'], 1, 'an unowned task of a finished project still needs an owner')
+
     def test_paused_work_has_its_own_count_and_stays_out_of_the_others(self):
         tasks = [task('a', 'm', effective_project_ids=['held'], due_date='2026-12-01', priority='high'), task('b', 'm', effective_project_ids=['held', 'old']),
                  task('c', 'm', effective_project_ids=['held', 'live'], due_date='2026-12-20'), task('d', 'm'), task('e', None, effective_project_ids=['held'])]

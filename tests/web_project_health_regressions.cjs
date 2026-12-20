@@ -6,7 +6,7 @@ assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\
 assert.match(app,/const PROJECT_HEALTH=\{off_track:\['danger','Off track'\],attention:\['warn','Needs attention'\],on_track:\['ok','On track'\],no_dates:\['muted','Not enough dates'\],no_plan:\['muted','No plan yet'\]\};/);
 // The health shows every reason from the server; the card shows the badge unless there is no plan.
 assert.match(slice('function healthBlock(','async function changeRisk('),/list\.append\(\.\.\.\(project\.health\?\.reasons\|\|\[\]\)\.map\(reason=>el\('li','',reason\)\)\)/);
-assert.match(app,/if\(health&&project\.health\.state!=='no_plan'\)head\.append\(statusBadge\(\{tone:health\[0\],label:health\[1\]\}\)\);/);
+assert.match(app,/if\(!ended&&health&&project\.health\.state!=='no_plan'\)head\.append\(statusBadge\(\{tone:health\[0\],label:health\[1\]\}\)\);/);
 console.log('Project health PASS: order, states, reasons, card badge.');
 // Risks: open first by impact; close or reopen; edit; delete asks first.
 const risks=slice('function riskBlock(','// Project owner and dates');

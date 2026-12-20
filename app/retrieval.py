@@ -38,16 +38,18 @@ def window(transcript: list[dict], index: int, before: int = TURNS_BEFORE, after
     return first, last
 
 
-def _window_text(transcript, first, last) -> str:
+def _window_text(transcript, first, last, keep=None) -> str:
     lines = []
     for row in transcript[first:last + 1]:
+        if keep and not keep(row):
+            continue
         who = row.get('speaker') or 'Speaker'
         lines.append(f"[{stamp(row.get('start'))}] {who}: {(row.get('text') or '').strip()}")
     text = '\n'.join(lines)
     return text if len(text) <= WINDOW_CHARS else text[:WINDOW_CHARS].rsplit('\n', 1)[0] + '\n…'
 
 
-def transcript_windows(hits: list[dict], load) -> list[dict]:
+def transcript_windows(hits: list[dict], load, keep=None) -> list[dict]:
     """One passage for each group of touching windows of a meeting, ranked by its best hit. load(meeting_id) gives segments."""
     by_meeting, order = {}, []
     for rank, hit in enumerate(hits):
@@ -73,16 +75,16 @@ def transcript_windows(hits: list[dict], load) -> list[dict]:
                 continue
             best = min(span['hits'], key=lambda h: hits.index(h))
             rows = transcript[span['first']:span['last'] + 1]
-            passages.append(dict(best, kind=best['kind'], text=_window_text(transcript, span['first'], span['last']), first=span['first'], last=span['last'],
+            passages.append(dict(best, kind=best['kind'], text=_window_text(transcript, span['first'], span['last'], keep), first=span['first'], last=span['last'],
                                  start=rows[0].get('start'), end=rows[-1].get('end'), speaker=None, rank=span['rank'], window=True,
                                  matched=sorted(int(h['ref']) for h in span['hits'])))
     return sorted(passages, key=lambda p: p['rank'])
 
 
-def select(hits: list[dict], load, budget: int = BUDGET_CHARS) -> dict:
+def select(hits: list[dict], load, budget: int = BUDGET_CHARS, keep=None) -> dict:
     """The sources for an answer and the coverage. Notes and items take at most a share of the budget when windows wait."""
     notes = [dict(h, rank=i) for i, h in enumerate(hits) if h.get('kind') not in ('transcript', 'draft')]
-    windows = transcript_windows(hits, load)
+    windows = transcript_windows(hits, load, keep)
     chosen, used = [], 0
     note_budget = int(budget * NOTE_SHARE) if windows else budget
     spent_notes = 0
@@ -135,3 +137,34 @@ def expand(question: str, groups) -> tuple[str, list[str]]:
         if any(_named(question, name) for name in group):
             added += [name for name in group if not _named(question, name) and name not in added]
     return (question + ' ' + ' '.join('"' + name.replace('"', ' ') + '"' for name in added)).strip(), added
+
+
+def select_whole(rows: list[dict], load, budget: int = BUDGET_CHARS) -> dict:
+    """A context that is read whole (selected text, one transcript, one meeting's notes): every passage in its order, a
+    transcript in consecutive windows, until the budget ends. The coverage says how much of it the answer reads."""
+    passages = []
+    for meeting_id in dict.fromkeys(r['meeting_id'] for r in rows if r.get('kind') in ('transcript', 'draft')):
+        transcript = load(meeting_id) or []
+        first = 0
+        while first < len(transcript):
+            last, size = first, 0
+            while last < len(transcript) and size < WINDOW_CHARS - 200:
+                size += len(transcript[last].get('text') or '') + 24
+                last += 1
+            rows_ = transcript[first:last]
+            sample = next(r for r in rows if r.get('meeting_id') == meeting_id)
+            passages.append(dict(sample, kind='transcript', text=_window_text(transcript, first, last - 1), first=first, last=last - 1, ref=first,
+                                 start=rows_[0].get('start'), end=rows_[-1].get('end'), speaker=None, window=True, field=None))
+            first = last
+    passages += [r for r in rows if r.get('kind') not in ('transcript', 'draft')]
+    chosen, used = [], 0
+    for row in passages:
+        size = len(row.get('text') or '')
+        if used + size > budget:
+            break
+        chosen.append(row)
+        used += size
+    coverage = dict(matched=len(passages), candidates=len(passages), used=len(chosen), characters=used,
+                    meetings_matched=len({r.get('meeting_id') for r in passages}), meetings_used=len({r.get('meeting_id') for r in chosen}),
+                    complete=len(chosen) == len(passages))
+    return dict(sources=chosen, coverage=coverage)

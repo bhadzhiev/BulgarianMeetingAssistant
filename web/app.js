@@ -4607,6 +4607,27 @@ let findSequence=0;
 // A project scope (2026-12-20, Ask Atlanta PR 2): its meetings and the confirmed parts of other meetings; related
 // discussions from every meeting only when the person turns them on, and marked as related.
 function findRelated(){const project=$('find-project').value;$('find-related-field').hidden=!project||project==='__none__';return !$('find-related-field').hidden&&$('find-related').checked;}
+// What the answer may read (2026-12-20, Ask Atlanta PR 3): one explicit context, checked again by the backend. A person
+// context keeps work facts only; connected sources are never part of it in Phase 1.
+const askChosenMeetings=new Set();
+function drawAskContext(){
+ const kind=$('find-context').value;$('find-series').hidden=kind!=='series';$('find-person').hidden=kind!=='person';$('find-range').hidden=kind!=='range';$('find-meetings').hidden=kind!=='meetings';
+ if(kind==='series'&&!$('find-series').options.length)$('find-series').replaceChildren(...(state.projects?.series||[]).map(s=>option(s.name+(s.project_id?' · '+projectShort(projectList().find(p=>p.id===s.project_id)||{name:''}):' · team'),s.id)));
+ if(kind==='person'&&!$('find-person').options.length)$('find-person').replaceChildren(...personOptions(state.people||[]));
+ if(kind==='meetings'){const words=$('find-meetings-search').value.trim().toLocaleLowerCase(),rows=(state.meetings||[]).filter(m=>!words||m.title.toLocaleLowerCase().includes(words)).slice(0,200);
+  $('find-meetings-list').replaceChildren(...rows.map(m=>{const label=el('label','project-choice'),check=el('input');check.type='checkbox';check.checked=askChosenMeetings.has(m.id);check.onchange=()=>{check.checked?askChosenMeetings.add(m.id):askChosenMeetings.delete(m.id);};label.append(check,document.createTextNode(withDate(m.title,m.started_at||m.created)));return label;}));}
+}
+function askScope(){
+ const kind=$('find-context').value,project=$('find-project').value;
+ if(kind==='project'&&project&&project!=='__none__')return {kind:'project',project_id:project,related:findRelated()};
+ if(kind==='series'&&$('find-series').value)return {kind:'series',series_id:$('find-series').value};
+ if(kind==='person'&&$('find-person').value)return {kind:'person',person_id:$('find-person').value};
+ if(kind==='range'&&$('find-from').value&&$('find-to').value)return {kind:'range',from:$('find-from').value,to:$('find-to').value};
+ if(kind==='meetings'&&askChosenMeetings.size)return {kind:'meetings',meeting_ids:[...askChosenMeetings]};
+ if(kind!=='all')throw new Error(kind==='project'?'Choose a project in the project list first.':kind==='meetings'?'Choose at least one meeting.':kind==='range'?'Choose both dates of the period.':'Choose the '+kind+' first.');
+ return {kind:'all'};
+}
+$('find-context').onchange=drawAskContext;$('find-meetings-search').oninput=drawAskContext;
 async function runFind() {
  findRelated();const query=$('find-query').value.trim(),sequence=++findSequence; $('find-results').replaceChildren(); if(!query) return;
  const results=await api('/api/find?'+new URLSearchParams({q:query,kind:findKind,project:$('find-project').value,...(findRelated()?{related:'1'}:{})}));
@@ -4631,9 +4652,9 @@ async function runAsk() {
  const question=$('find-query').value.trim(); if(!question) return;
  askController?.abort(); const controller=askController=new AbortController();
  const box=$('find-answer'), project=$('find-project').value; box.hidden=false; box.replaceChildren(el('p','hint','Searching…'));
- const related=findRelated(),result=await api('/api/ask',{question,project,ai:false,related});
+ const related=findRelated(),scope=askScope(),result=await api('/api/ask',{question,project,ai:false,related,scope});
  $('find-also').hidden=!result.also_searched?.length;$('find-also').textContent=result.also_searched?.length?'Also searched: '+result.also_searched.join(', '):'';
- box.replaceChildren(el('p','eyebrow','Answer from your meetings'),el('h2','',result.question));
+ box.replaceChildren(el('p','eyebrow','Answer from your meetings'),el('h2','',result.question),el('p','hint ask-context-label','Reads: '+(result.scope?.label||'All meetings')));
  const list=entries=>{const wrap=el('div');for(const entry of entries){const row=el('div','prepare-question'),chips=el('div','item-meetings');chips.append(sourceChip(entry),sourceListen(entry));row.append(el('p','',entry.text),chips);wrap.append(row);}return wrap;};
  if(result.decision_question) {
   const status=el('div','decision-check '+(result.confirmed.length?'ok':'none'));
@@ -4648,7 +4669,7 @@ async function runAsk() {
  const tick=()=>{waiting.textContent='Writing the answer from '+result.sources.length+' passages · '+Math.round((Date.now()-started)/1000)+' s. A local model can take several minutes.';};
  tick(); const timer=setInterval(tick,1000); written.append(waiting,stop);
  try {
-  const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,project,related}),signal:controller.signal});
+  const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,project,related,scope}),signal:controller.signal});
   const full=await response.json(); if(!response.ok) throw new Error(full.error||'Request failed');
   written.replaceChildren();
   if(full.ai?.found){written.append(markdownBlock(full.ai.answer));const cites=el('div','item-meetings');cites.append(el('span','hint','Sources'));

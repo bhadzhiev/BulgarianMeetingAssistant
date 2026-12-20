@@ -7,8 +7,8 @@ const calls=[];let approval='tok';
 const c=vm.createContext({$:node,view:'detail',detail:{id:'m1',series_id:'s1',project_id:'p1'},state:{settings:{summarizer:'local'}},option:(t,v)=>({t,v}),icon:()=>({}),
  el:(tag,cls,text)=>({tag,cls,text,children:[],append(...n){this.children.push(...n);}}),btn:(cls,text,run)=>({text,run}),markdownBlock:t=>({md:t}),sourceChip:s=>({textContent:s.meeting_title}),sourceListen:()=>({}),askEvidence:()=>[],
  askApprovalFor:async()=>approval,api:async(path,body)=>{calls.push([path,body]);if(body.fail)throw Object.assign(new Error('Approve again.'),{status:409});return {ai:{found:true,answer:'Answer '+calls.length,cited:[1]},sources:[{meeting_title:'Weekly'}]};},
- perform:fn=>fn(),document:{body:{classList:{add(){},remove(){}}}},askApproval:null});
-vm.runInContext(slice('let askChat={scopeKey:null,turns:[]}','function renderProcessingTime(){'),c);
+ perform:fn=>fn(),time:s=>String(s),document:{body:{classList:{add(){},remove(){}}}},askApproval:null});
+vm.runInContext('let excerptSelection=null,notesSelection=null;'+slice('let askChat={scopeKey:null,turns:[]}','function renderProcessingTime(){'),c);
 (async()=>{
  assert.deepEqual([...c.askContexts()].map(x=>x[0]),['meeting','transcript','notes','series','project','all'],'a meeting offers its own contexts');
  c.openAskPanel();assert.equal(node('ask-panel').hidden,false);assert.equal(node('ask-context').value,'meeting');
@@ -20,6 +20,12 @@ vm.runInContext(slice('let askChat={scopeKey:null,turns:[]}','function renderPro
  approval=null;await c.sendAskPanel('What changed?');assert.equal(vm.runInContext('askChat.turns[0].note',c),'Nothing was sent to the AI.');assert.equal(calls.length,2);
  c.state.settings.summarizer='none';await c.sendAskPanel('Risks?');assert.equal(calls.at(-1)[1].ai,false);
  c.view='projects';node('workspace-project').value='p9';assert.deepEqual([...c.askContexts()].map(x=>x[0]),['project','project-related','all']);
+ // Ask AI on a selection: the selected words are the only source, with their own suggestions.
+ c.view='detail';vm.runInContext("excerptSelection=null;notesSelection={quote:'The pump must be replaced.'}",c);c.state.settings.summarizer='local';approval='tok';calls.length=0;
+ vm.runInContext('askAboutSelection()',c);assert.equal(node('ask-context').value,'selection');
+ assert.equal(node('ask-suggestions').children[0].text,'Explain this');
+ await c.sendAskPanel('Explain this');assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1].scope)),{kind:'selection',meeting_id:'m1',text:'The pump must be replaced.',start:null});
+ assert.match(html,/data-selection-act="ask">Ask AI<\/button>/);
  assert.match(html,/<button id="ask-open" class="ask-trigger secondary small-action" type="button" aria-controls="ask-panel" aria-expanded="false" title="Ask Atlanta">Ask<\/button>/);
  assert.match(html,/<aside id="ask-panel" class="ask-panel" aria-labelledby="ask-panel-title" hidden>/);
  console.log('Ask panel PASS: contexts from the page, follow-ups carry earlier turns, a new context starts a new chat, Not now and no provider.');

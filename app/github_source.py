@@ -110,6 +110,38 @@ class GitHubConnection:
             return self.request(resource,query,bundle['token'])
 
 
+def _text(value,limit=300):
+    return value[:limit] if isinstance(value,str) else None
+def _person(user):
+    """A GitHub account as GitHub names it: its stable id, its login and whether it is a bot. Nothing else is kept."""
+    if not isinstance(user,dict) or type(user.get('id')) is not int:return None
+    kind=_text(user.get('type'),20) or 'User'
+    return dict(id=str(user['id']),login=_text(user.get('login'),100) or '',type=kind,bot=kind=='Bot' or str(user.get('login','')).endswith('[bot]'))
+def _count(value):
+    return value if type(value) is int and value>=0 else None
+def item_metadata(issue,pull=None):
+    """What the issue and pull request answers already say about people, dates and review (2026-12-20). It stays out of
+    the source revision: a new comment, a label or a reviewer is no change of the quoted source."""
+    labels=[dict(name=_text(l.get('name'),100),color=_text(l.get('color'),6)) for l in issue.get('labels',[]) if isinstance(l,dict) and isinstance(l.get('name'),str)][:30]
+    milestone=issue.get('milestone') if isinstance(issue.get('milestone'),dict) else None
+    meta=dict(author=_person(issue.get('user')),assignees=[p for p in (_person(a) for a in issue.get('assignees',[]) or []) if p][:20],
+              created=_text(issue.get('created_at'),40),updated=_text(issue.get('updated_at'),40),closed=_text(issue.get('closed_at'),40),
+              state_reason=_text(issue.get('state_reason'),40),labels=labels,comments=_count(issue.get('comments')),locked=bool(issue.get('locked')),
+              author_association=_text(issue.get('author_association'),40),
+              milestone=dict(title=_text(milestone.get('title'),200),due=_text(milestone.get('due_on'),40),state=_text(milestone.get('state'),20),number=_count(milestone.get('number'))) if milestone else None)
+    if isinstance(pull,dict):
+        head,base=pull.get('head') or {},pull.get('base') or {}
+        mergeable=pull.get('mergeable')
+        meta.update(draft=bool(pull.get('draft')),
+                    requested_reviewers=[p for p in (_person(u) for u in pull.get('requested_reviewers',[]) or []) if p][:20],
+                    requested_teams=[dict(slug=_text(t.get('slug'),100),name=_text(t.get('name'),200)) for t in pull.get('requested_teams',[]) or [] if isinstance(t,dict)][:20],
+                    head_ref=_text(head.get('ref'),250),base_ref=_text(base.get('ref'),250),head_repo=_text((head.get('repo') or {}).get('full_name'),200),
+                    # GitHub computes mergeability later; None means it does not know yet, not that it cannot merge.
+                    mergeable='yes' if mergeable is True else 'no' if mergeable is False else 'unknown',mergeable_state=_text(pull.get('mergeable_state'),40) or 'unknown',
+                    merged_by=_person(pull.get('merged_by')),merged_at=_text(pull.get('merged_at'),40),
+                    commits=_count(pull.get('commits')),additions=_count(pull.get('additions')),deletions=_count(pull.get('deletions')),
+                    changed_files=_count(pull.get('changed_files')),review_comments=_count(pull.get('review_comments')))
+    return meta
 def item_record(issue,repo,user_id,pull=None):
     number=issue.get('number');issue_id=issue.get('id')
     if type(number) is not int or number<=0 or type(issue_id) is not int or issue_id<=0:raise ValueError('Invalid GitHub issue identity')
@@ -132,10 +164,12 @@ def item_record(issue,repo,user_id,pull=None):
         metadata=dict(pull_id=pull.get('id'),draft=bool(pull.get('draft')),head_sha=pull.get('head',{}).get('sha'),merge_sha=pull.get('merge_commit_sha'))
     assignees=[str(a['id']) for a in issue.get('assignees',[]) if type(a.get('id')) is int]
     author=str(issue.get('user',{}).get('id',''))
-    content=dict(issue_id=issue_id,repository_id=repo['id'],repository=repo['full_name'],number=number,kind=kind,title=title,body=body,state=state,
-                 updated=issue.get('updated_at'),assignees=assignees,author=author,**metadata)
+    # The revision covers the quoted source only: identity, title, body and state (2026-12-20). Before, the update time,
+    # the assignees and the head commit were in it, so every comment or label made a false change of task evidence.
+    content=dict(issue_id=issue_id,repository_id=repo['id'],repository=repo['full_name'],number=number,kind=kind,title=title,body=body,state=state)
     source_text=f'{repo["full_name"]} #{number}: {title}\nGitHub state: {state}\n\n{body}'
-    return dict(content,text=source_text,url=f'https://github.com/{repo["full_name"]}/{"pull" if kind=="pull_request" else "issues"}/{number}',
+    return dict(content,updated=issue.get('updated_at'),assignees=assignees,author=author,**metadata,meta=item_metadata(issue,pull),text=source_text,
+                url=f'https://github.com/{repo["full_name"]}/{"pull" if kind=="pull_request" else "issues"}/{number}',
                 revision=hashlib.sha256(canonical(content).encode()).hexdigest(),fetched_at=time.time(),available=True,
                 assigned=str(user_id) in assignees,created=author==str(user_id))
 
@@ -173,7 +207,12 @@ class GitHubSync:
     def _save(self,account,repo,role,state,record=None):
         with closing(self.db()) as db,db:
             if record:
-                summary={k:record.get(k) for k in ('issue_id','repository_id','repository','number','kind','title','state','url','available','revision','fetched_at','assigned','created','updated')}
+                summary={k:record.get(k) for k in ('issue_id','repository_id','repository','number','kind','title','state','url','available','revision','fetched_at','assigned','created','updated','draft')}
+                meta=record.get('meta') or {}
+                # The list needs the people, the dates and the labels, not the whole metadata.
+                if meta:summary['meta']=dict(author=meta.get('author'),assignees=meta.get('assignees'),created=meta.get('created'),labels=[l['name'] for l in meta.get('labels') or []],
+                                             comments=meta.get('comments'),milestone=(meta.get('milestone') or {}).get('title'),requested_reviewers=meta.get('requested_reviewers'),
+                                             mergeable=meta.get('mergeable'),draft=meta.get('draft'))
                 db.execute('INSERT OR REPLACE INTO objects VALUES (?,?,?,?,?,?,?)',(account,record['issue_id'],record['repository_id'],record['kind'],record['number'],canonical(summary),canonical(record)))
                 if state.get('generation'):db.execute('INSERT OR REPLACE INTO matches VALUES (?,?,?,?,?)',(account,repo,role,record['issue_id'],state['generation']))
             if role:db.execute('INSERT OR REPLACE INTO state VALUES (?,?,?,?)',(account,repo,role,canonical(state)))

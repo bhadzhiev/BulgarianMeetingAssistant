@@ -287,3 +287,76 @@ class HTTPTests(unittest.TestCase):
         body=dict(id=101,revision=record['revision'],title='Synthetic task')
         self.assertEqual(self.request('/api/github/propose',body)[0],200)
         self.assertEqual(self.request('/api/github/propose',dict(body,revision='stale'))[0],409)
+
+
+class MetadataTests(unittest.TestCase):
+    """GitHub PR 1 (2026-12-20): metadata from the answers Atlanta already gets, outside the source revision."""
+    def full_issue(self,**values):
+        row=issue()
+        row.update(user=dict(id=7,login='synthetic-author',type='User'),assignees=[dict(id=8,login='synthetic-owner',type='User')],
+                   created_at='2026-10-01T00:00:00Z',closed_at=None,comments=4,state_reason=None,author_association='MEMBER',
+                   labels=[dict(name='bug',color='d73a4a'),dict(name='priority: high',color='b60205')],
+                   milestone=dict(title='January release',due_on='2027-01-15T00:00:00Z',state='open',number=3))
+        row.update(values);return row
+    def test_issue_metadata_keeps_people_dates_labels_and_milestone(self):
+        meta=item_record(self.full_issue(),REPO,'7')['meta']
+        self.assertEqual(meta['author'],dict(id='7',login='synthetic-author',type='User',bot=False))
+        self.assertEqual([p['login'] for p in meta['assignees']],['synthetic-owner'])
+        self.assertEqual((meta['created'],meta['comments'],meta['milestone']['title']),('2026-10-01T00:00:00Z',4,'January release'))
+        self.assertEqual([l['name'] for l in meta['labels']],['bug','priority: high'])
+    def test_pull_metadata_keeps_reviewers_branches_and_unknown_mergeability(self):
+        row=self.full_issue(number=2,id=202,pull_request=dict(url='x'))
+        row['url']=f'https://api.github.com/repos/{REPO["full_name"]}/issues/2'
+        detail=dict(pull(),state='open',merged=False,merged_at=None,mergeable=None,mergeable_state='unknown',draft=True,
+                    requested_reviewers=[dict(id=9,login='synthetic-reviewer',type='User')],requested_teams=[dict(slug='platform',name='Platform')],
+                    head=dict(sha='a'*40,ref='feature/dns',repo=dict(full_name=REPO['full_name'])),base=dict(repo=REPO,ref='main'),
+                    commits=3,additions=84,deletions=21,changed_files=4,merged_by=None)
+        row['state']='open'
+        meta=item_record(row,REPO,'7',detail)['meta']
+        self.assertEqual((meta['draft'],meta['head_ref'],meta['base_ref'],meta['mergeable']),(True,'feature/dns','main','unknown'))
+        self.assertEqual([p['login'] for p in meta['requested_reviewers']],['synthetic-reviewer']);self.assertEqual(meta['requested_teams'][0]['slug'],'platform')
+        self.assertEqual((meta['commits'],meta['additions'],meta['deletions'],meta['changed_files']),(3,84,21,4))
+        self.assertEqual(item_record(row,REPO,'7',dict(detail,mergeable=False))['meta']['mergeable'],'no')
+    def test_a_bot_is_marked(self):
+        meta=item_record(self.full_issue(user=dict(id=5,login='dependabot[bot]',type='Bot')),REPO,'7')['meta']
+        self.assertTrue(meta['author']['bot'])
+    def test_metadata_changes_keep_the_revision_and_content_changes_change_it(self):
+        base=item_record(self.full_issue(),REPO,'7')['revision']
+        for change in (dict(updated_at='2026-12-20T00:00:00Z'),dict(comments=9),dict(labels=[]),dict(assignees=[]),dict(milestone=None),
+                       dict(user=dict(id=7,login='renamed-author',type='User'))):
+            with self.subTest(change=list(change)):self.assertEqual(item_record(self.full_issue(**change),REPO,'7')['revision'],base)
+        for change in (dict(title='Another title'),dict(body='Another body'),dict(state='closed')):
+            with self.subTest(change=list(change)):self.assertNotEqual(item_record(self.full_issue(**change),REPO,'7')['revision'],base)
+
+
+class MetadataServiceTests(unittest.TestCase):
+    setUp=ServiceTests.setUp
+    run_sync=ServiceTests.run_sync
+    propose=ServiceTests.propose
+    def test_a_metadata_change_keeps_pending_proposals_and_evidence(self):
+        result=self.propose();p=self.service.items.data['proposals'][result['proposals'][0]];revision=self.service.items.revision
+        self.connection.rows[1]=dict(self.connection.rows[1],updated_at='2026-12-20T00:00:00Z',assignees=[],labels=[dict(name='later')],comments=12)
+        self.run_sync(key=101)
+        self.assertEqual(self.service.items.data['proposals'][p['id']]['state'],'pending')
+        self.assertEqual(self.service.items.revision,revision,'no new source revision')
+        self.assertEqual(self.service.github.detail(101)['meta']['labels'][0]['name'],'later','the cache has the new metadata')
+    def test_a_source_saved_with_the_old_revision_keeps_its_evidence_when_the_text_is_the_same(self):
+        # A source saved before 2026-12-20 carries a revision that also covered the update time and the assignees.
+        record=self.service.github.detail(101);legacy=dict(record,revision='0'*64)
+        result=self.service._github_publish(self.connection.account,legacy,[dict(kind='task',text='Review the synthetic GitHub work',
+            quote=record['body'],locator=dict(repository_id=record['repository_id'],issue_id=101))])
+        p=self.service.items.data['proposals'][result['proposals'][0]];revision=self.service.items.revision
+        self.run_sync(key=101)
+        self.assertEqual(self.service.items.data['proposals'][p['id']]['state'],'pending')
+        self.assertEqual(self.service.items.revision,revision,'the same text makes no new revision')
+        self.connection.rows[1]=dict(self.connection.rows[1],body='A genuinely changed request')
+        self.run_sync(key=101)
+        self.assertEqual(self.service.items.data['proposals'][p['id']]['state'],'stale','a real change is still found')
+    def test_an_old_cached_record_without_metadata_still_reads(self):
+        record=self.service.github.detail(101);record.pop('meta',None)
+        from contextlib import closing
+        with closing(self.service.github.db()) as db,db:
+            db.execute('UPDATE objects SET document=? WHERE id=?',(json.dumps(record),101))
+        self.assertNotIn('meta',self.service.github.detail(101))
+        self.run_sync(key=101)
+        self.assertIn('meta',self.service.github.detail(101),'the next sync enriches it')

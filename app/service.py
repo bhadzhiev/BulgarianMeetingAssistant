@@ -3255,7 +3255,9 @@ class MeetingService:
             if source:
                 if record['available']:
                     known=self.items.data['source_revisions'][source['current_revision']]
-                    if source['available'] and known['external_revision']==record['revision']:
+                    # Same quoted text is no change (2026-12-20): a source saved with the older revision, which also covered
+                    # the update time and the assignees, keeps its evidence when only that metadata changed.
+                    if source['available'] and (known['external_revision']==record['revision'] or known.get('text')==record['text']):
                         return
                     self._github_publish(account,record,[])
                 else:WorkGraph(self.items).availability(source['id'],source['current_revision'],False)

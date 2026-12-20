@@ -86,6 +86,8 @@ DESCRIPTION_LIMIT = 2000
 SHORT_CODE = re.compile(r'[A-Za-z0-9][A-Za-z0-9-]{1,15}')
 LINK_CATEGORIES = ('documentation', 'production', 'development', 'testing', 'monitoring', 'infrastructure', 'api', 'design', 'vendor', 'other')
 LINKS_LIMIT = 30
+# Delivery or Ongoing (2026-12-20): Delivery is the default and is not stored; Ongoing is the person's explicit choice.
+PROJECT_KINDS = ('delivery', 'ongoing')
 
 
 def _description(value) -> str | None:
@@ -214,6 +216,7 @@ class Projects(SafeJSON):
                 if kind=='projects' and 'risks' in entry:
                     from .project_health import validate as valid_risks
                     valid_risks(entry['risks'])
+                if kind=='projects' and 'kind' in entry and entry['kind']!='ongoing':raise ValueError('Invalid project type')
                 if kind=='projects' and 'description' in entry and _description(entry['description']) is None:raise ValueError('Invalid project description')
                 if kind=='projects' and 'short_code' in entry and _short_code(entry['short_code']) is None:raise ValueError('Invalid project short code')
                 if kind=='projects' and 'links' in entry and _links(entry['links'])!=entry['links']:raise ValueError('Invalid project links')
@@ -397,6 +400,19 @@ class Projects(SafeJSON):
                 project[name] = value
             else:
                 project.pop(name, None)
+
+    def set_kind(self, project_id, value) -> None:
+        """Delivery (the default, not stored) or Ongoing. A change keeps every other field."""
+        self.guard_write()
+        project = self.get('projects', project_id)
+        if not project:
+            raise ValueError('This project no longer exists. Reload and try again.')
+        if value not in PROJECT_KINDS:
+            raise ValueError('Choose Delivery or Ongoing')
+        if value == 'ongoing':
+            project['kind'] = 'ongoing'
+        else:
+            project.pop('kind', None)
 
     def set_color(self, project_id, color) -> None:
         """The color of a project, shown next to its name. Empty or None clears it."""
@@ -607,6 +623,8 @@ class Projects(SafeJSON):
                     except ValueError:
                         details = (None, None, None)
                     added.update({k: v for k, v in zip(('owner_person_id', 'start_date', 'target_date'), details) if v})
+                if kind == 'projects' and entry.get('kind') == 'ongoing':
+                    added['kind'] = 'ongoing'
                 if kind == 'projects':
                     # The profile text comes back as it was; a short code that this library already uses stays out.
                     for field, check in (('description', _description), ('short_code', _short_code), ('links', _links)):

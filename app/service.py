@@ -2397,7 +2397,7 @@ class MeetingService:
             return rows
         return self.github_links.for_resource(kind, key)
 
-    PROFILE_FIELDS = ('name', 'color', 'goal', 'owner_person_id', 'start_date', 'target_date', 'other_names', 'description', 'short_code', 'links', 'repositories')
+    PROFILE_FIELDS = ('name', 'color', 'goal', 'owner_person_id', 'start_date', 'target_date', 'other_names', 'description', 'short_code', 'links', 'repositories', 'kind')
 
     @staticmethod
     def project_profile(project) -> dict:
@@ -2405,7 +2405,7 @@ class MeetingService:
         return dict(name=project['name'], color=project.get('color'), goal=project.get('goal'), owner_person_id=project.get('owner_person_id'),
                     start_date=project.get('start_date'), target_date=project.get('target_date'), other_names=project.get('other_names') or [],
                     description=project.get('description'), short_code=project.get('short_code'), links=project.get('links') or [],
-                    repositories=project.get('repositories') or [])
+                    repositories=project.get('repositories') or [], kind=project.get('kind') or 'delivery')
 
     def _apply_profile(self, project_id, values, creating=False) -> None:
         """Write the fields of the project editor. The caller holds the locks and takes the memory back on an error."""
@@ -2427,6 +2427,8 @@ class MeetingService:
             self.projects.set_details(project_id, owner or None, start or None, target or None)
         if 'other_names' in values:
             self.projects.set_other_names(project_id, values['other_names'])
+        if 'kind' in values:
+            self.projects.set_kind(project_id, values['kind'] or 'delivery')
         if 'repositories' in values and (values['repositories'] or not creating):
             self.projects.set_repositories(project_id, values['repositories'] or [])
         if {'description', 'short_code', 'links'} & set(values):

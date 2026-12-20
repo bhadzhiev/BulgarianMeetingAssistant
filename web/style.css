@@ -1670,10 +1670,10 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-matching{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}#project-matching>summary{cursor:pointer;color:var(--text-secondary)}
 .project-details .milestone-top .project-edit{margin-left:auto}
 #workspace-more .menu-items>button{text-align:left}
-#add-existing-dialog.add-existing{width:min(720px,calc(100vw - 32px))}.add-existing-filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+dialog.add-existing{width:min(720px,calc(100vw - 32px))}.add-existing-filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}.add-existing-filters>select{flex:1 1 220px}.add-existing-filters>label.checkbox{margin:0}
 .add-existing-list{display:grid;gap:2px;max-height:min(50vh,460px);overflow:auto;margin:4px 0 8px;border:1px solid var(--line);border-radius:8px;padding:4px}
-#add-existing-list .add-existing-row{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;margin:0;border-radius:6px;cursor:pointer;font-weight:var(--weight-regular)}#add-existing-list .add-existing-text>*{margin:0}#add-existing-list .add-existing-row>input{margin:2px 0 0}.add-existing-row:hover{background:var(--surface)}.add-existing-text{display:grid;gap:2px;min-width:0}
-#add-existing-dialog .review-footer{align-items:center}#add-existing-count{margin-right:auto}
+dialog.add-existing .add-existing-row{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;margin:0;border-radius:6px;cursor:pointer;font-weight:var(--weight-regular)}dialog.add-existing .add-existing-text>*{margin:0}dialog.add-existing .add-existing-row>input{margin:2px 0 0}.add-existing-row:hover{background:var(--surface)}.add-existing-text{display:grid;gap:2px;min-width:0}
+dialog.add-existing .review-footer{align-items:center}#add-existing-count{margin-right:auto}
 .project-field{display:grid;gap:4px;align-content:start}.project-field-label{font-size:var(--font-sm);font-weight:var(--weight-medium);color:var(--text-secondary)}
 .project-picker{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.project-picker-chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.project-picker .chip-remove{padding:0 4px;min-height:0;height:auto;line-height:1;margin-left:2px}
 .project-picker-menu{position:relative}.project-picker-menu>summary{list-style:none;cursor:pointer}

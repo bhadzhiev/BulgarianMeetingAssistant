@@ -18,7 +18,9 @@ function setup(aiAvailable=true){
  vm.runInContext(src.slice(src.indexOf('async function openManualTask('),src.indexOf("$('new-task').onclick=")),c);
  const source={provider:'gmail',id:'thread',revision:'rev1'};
  const preview={ai_available:aiAvailable,ai_unavailable_reason:'AI is optional',target:{local_ai_model:'fixture',local_ai_base_url:'local'},preview_token:'approved',characters:40,source_excerpt:'Exact source',suggested_title:'Title from the source',suggested_details:'Text from the source'};
- const fields=()=>Object.fromEntries((function all(n){return [n,...(n.children||[]).flatMap(all)];})(nodes['manual-task-body']).filter(n=>n.tag==='label').map(n=>[n.text,n.children[0]]));
+ const fields=()=>{const all=(function all(n){return [n,...(n.children||[]).flatMap(all)];})(nodes['manual-task-body']);const found=Object.fromEntries(all.filter(n=>n.tag==='label').map(n=>[n.text,n.children[0]]));
+  // Create or link (2026-12-20) is a group with a hidden list that keeps the value; the searchable dialog sets it.
+  const link=all.find(n=>n.tag==='select'&&n.attrs?.['aria-label']==='Create or link');if(link)found['Create or link']=link;return found;};
  const buttons=()=>nodes['manual-task-body'].children.at(-1).children;
  return {c,nodes,errors,requests,fields,buttons,source,preview,setFail:v=>fail=v,
   start:()=>vm.runInContext('openManualTask(null,{source,sourcePreview:preview})',Object.assign(c,{source,preview}))};

@@ -7,7 +7,7 @@ function setup(projects){
  const box=element('div'),calls=[],editors=[];let drafts=0,refreshes=0;
  const c=vm.createContext({el:element,option:(text,value)=>({text,value}),$:()=>box,projectList:()=>projects,draftResource:{kind:'item',id:'task1'},
   api:async(path,body)=>{calls.push([path,body]);return {};},perform:fn=>fn(),renderDraft:async()=>{drafts++;},refreshAfterItemChange:async()=>{refreshes++;},
-  repositoryEditor:(project,options)=>{editors.push([project,options]);return element('section','project-repos');}});
+  actionBtn:(cls,text,run)=>({...element('button',cls,text),run}),editProject:async(project,after,options)=>{editors.push([project,options]);await after();}});
  vm.runInContext(extract('// Which projects take new work','function fillSeries(')+extract('function renderDraftRouting(','function updateDraftLink()'),c);
  return {c,box,calls,editors,drafts:()=>drafts,refreshes:()=>refreshes};
 }
@@ -21,16 +21,16 @@ function setup(projects){
  await apply.onclick();await tick();
  assert.equal(JSON.stringify(t.calls[0]),JSON.stringify(['/api/work/project',{id:'task1',revision:4,project_ids:['p1']}]));
  assert.equal(t.drafts(),1);assert.equal(t.refreshes(),1);
- // A project without repositories: the dialog opens the repository editor for it.
+ // A project without repositories: Link a repository opens the one project editor at its repositories (2026-12-20).
  t=setup([{id:'p1',name:'Platform'}]);
  t.c.renderDraftRouting({repositories:[],projects:[{id:'p1',name:'Platform',repositories:[]}]});
- assert.equal(t.editors.length,1);assert.equal(t.editors[0][1].open,true);
- await t.editors[0][1].onSaved();assert.equal(t.drafts(),1);
- // The same routing does not rebuild the editor, so staged links stay.
- t.c.renderDraftRouting({repositories:[],projects:[{id:'p1',name:'Platform',repositories:[]}]});
- assert.equal(t.editors.length,1);
+ const link=t.box.children.find(n=>n.text==='Link a repository');assert(link);assert.equal(t.editors.length,0);
+ await link.run();assert.equal(t.editors.length,1);assert.equal(t.editors[0][0].id,'p1');assert.equal(t.editors[0][1].section,'repos');assert.equal(t.drafts(),1,'the draft reloads after the save');
+ // The same routing does not rebuild the dialog.
+ const before=t.box.children.length;t.c.renderDraftRouting({repositories:[],projects:[{id:'p1',name:'Platform',repositories:[]}]});
+ assert.equal(t.box.children.length,before);
  // Linked repositories: nothing to fix.
  t=setup([]);t.c.renderDraftRouting({repositories:['org/repo'],projects:[{id:'p1',name:'Platform',repositories:['org/repo']}]});
  assert.equal(t.box.hidden,true);assert.equal(t.editors.length,0);
- console.log('GitHub draft routing PASS: project choice, repository linking, stable editor, hidden when routed.');
+ console.log('GitHub draft routing PASS: project choice, Link a repository opens the project editor, hidden when routed.');
 })().catch(error=>{console.error(error);process.exit(1);});

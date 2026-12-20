@@ -1673,6 +1673,7 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .project-code{font-size:var(--font-xs);font-weight:var(--weight-medium);color:var(--text-secondary);border:1px solid var(--line);border-radius:6px;padding:0 6px;white-space:nowrap}
 .project-links-editor{display:grid;gap:8px;margin:4px 0 8px}.project-link-row{display:grid;grid-template-columns:140px minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}.project-link-row>input:last-child{grid-column:2/4}
 .project-details-fields dd.project-links{display:flex;flex-wrap:wrap;gap:4px 12px}
+.project-repo-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.project-repo-chips .repo-link{font-weight:var(--weight-semibold);color:var(--text-strong);text-decoration:none}.project-repo-add{display:flex;gap:8px;align-items:center}.project-repo-add>input{flex:1}.project-repo-refresh{display:flex;gap:8px;align-items:center;margin-top:4px}
 .project-repos .repo-link{font-weight:var(--weight-semibold);color:var(--text-strong);text-decoration:none}.project-repos .repo-link:hover{text-decoration:underline}
 
 /* Before the daily (2026-12-19, Stitch): compact cards. The agenda head carries its tools on one line; the earlier dailies

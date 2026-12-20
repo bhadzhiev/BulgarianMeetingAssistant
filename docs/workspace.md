@@ -16,11 +16,13 @@ required. It has the stage (only for a new project: Active or Planning), the col
 target dates, and the other names under **Identification and matching**. The dialog stays open until the save works,
 and one save writes every field or none. When the project changed in another window, the save is refused. **⋯ →
 Project settings** shows the details read-only with **Edit project**, and **Settings → Projects** opens the same
-editor with **Edit**. A series keeps its quick **Rename**. A new project can name its GitHub repositories under
-**GitHub repositories**: owner/name, the `https://github.com/…` address with or without `.git`, or the
-`git@github.com:…` address. The list offers the repositories that GitHub sync already read; the editor never asks
-GitHub. Later, Project settings → Repositories changes them, with the same addresses, and each repository opens on
-GitHub.
+editor with **Edit**. A series keeps its quick **Rename**. New and Edit project have the same fields, also **GitHub
+repositories** (2026-12-20, supersedes the separate repository editor): owner/name, the `https://github.com/…` address
+with or without `.git`, or the `git@github.com:…` address. The list offers the repositories that GitHub sync already
+read; the editor asks GitHub only when you choose **Refresh list**. Each repository opens on GitHub. The repositories
+save with the rest of the project, in one change. When you remove a repository that tasks use as their destination,
+the editor asks first. A GitHub draft without a repository offers **Link a repository**, which opens the same editor.
+Only a new project chooses its stage here.
 
 The editor also has a **short code** (for example SAP-PRINT: 2 to 16 letters, digits or hyphens, unique without regard
 to case), a **description** and **Links and documentation** (2026-12-20). The short code shows next to the name on the

@@ -30,7 +30,7 @@ class ProjectEditorTests(Base):
         garden = self.get(made['id'])
         self.assertEqual(self.s.project_profile(garden), dict(name='Garden', color='#5b8def', goal='Grow food', owner_person_id=self.ana,
                                                               start_date='2026-03-01', target_date='2026-09-30', other_names=['Beds'],
-                                                              description=None, short_code=None, links=[]))
+                                                              description=None, short_code=None, links=[], repositories=[]))
         self.assertEqual(garden['lifecycle'], 'planning')
         # A name in use is refused, so the editor keeps the draft; the existing project does not change (2026-12-20).
         with self.assertRaisesRegex(ValueError, 'A project named Garden already exists. Your entries are not saved'):
@@ -82,8 +82,17 @@ class RepositoryAddressTests(Base):
         with self.assertRaisesRegex(ValueError, 'github.com address'):
             self.s.create_project('Docs', profile=dict(repositories=['https://gitlab.com/org/docs']))
         self.assertFalse(any(p['name'] == 'Docs' for p in self.s.projects.data['projects']), 'a refused repository makes no project')
-        with self.assertRaisesRegex(ValueError, 'Invalid project details'):
-            self.s.save_project_profile(dict(id=made['id'], values=dict(repositories=['org/other'])))
+        # Edit saves the repositories with the rest (2026-12-20); a concurrent change is refused.
+        expected = self.s.project_profile(self.get(made['id']))
+        self.s.save_project_profile(dict(id=made['id'], expected=expected, values=dict(repositories=['git@github.com:org/print.git', 'org/other'])))
+        self.assertEqual(self.get(made['id'])['repositories'], ['org/print', 'org/other'])
+        with self.assertRaises(WorkItemConflict):
+            self.s.save_project_profile(dict(id=made['id'], expected=expected, values=dict(repositories=[])))
+        with self.assertRaisesRegex(ValueError, 'github.com address'):
+            self.s.save_project_profile(dict(id=made['id'], values=dict(goal='Kept?', repositories=['https://gitlab.com/x/y'])))
+        self.assertNotIn('goal', self.get(made['id']), 'a refused repository saves nothing')
+        self.s.save_project_profile(dict(id=made['id'], values=dict(repositories=[])))
+        self.assertEqual(self.get(made['id']).get('repositories'), [])
         self.s.set_project_repositories(made['id'], ['https://github.com/org/print', 'https://github.com/org/site'])
         self.assertEqual(self.get(made['id'])['repositories'], ['org/print', 'org/site'])
 

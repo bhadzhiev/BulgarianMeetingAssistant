@@ -2397,19 +2397,20 @@ class MeetingService:
             return rows
         return self.github_links.for_resource(kind, key)
 
-    PROFILE_FIELDS = ('name', 'color', 'goal', 'owner_person_id', 'start_date', 'target_date', 'other_names', 'description', 'short_code', 'links')
+    PROFILE_FIELDS = ('name', 'color', 'goal', 'owner_person_id', 'start_date', 'target_date', 'other_names', 'description', 'short_code', 'links', 'repositories')
 
     @staticmethod
     def project_profile(project) -> dict:
         """The fields of the project editor (2026-12-20), as the editor sends them back to check a concurrent change."""
         return dict(name=project['name'], color=project.get('color'), goal=project.get('goal'), owner_person_id=project.get('owner_person_id'),
                     start_date=project.get('start_date'), target_date=project.get('target_date'), other_names=project.get('other_names') or [],
-                    description=project.get('description'), short_code=project.get('short_code'), links=project.get('links') or [])
+                    description=project.get('description'), short_code=project.get('short_code'), links=project.get('links') or [],
+                    repositories=project.get('repositories') or [])
 
     def _apply_profile(self, project_id, values, creating=False) -> None:
         """Write the fields of the project editor. The caller holds the locks and takes the memory back on an error."""
-        # A new project can name its repositories at once; later, Project settings → Repositories changes them.
-        allowed = set(self.PROFILE_FIELDS) | ({'lifecycle', 'repositories'} if creating else set())
+        # The repositories are part of the profile (2026-12-20): New and Edit save them in the same change as the rest.
+        allowed = set(self.PROFILE_FIELDS) | ({'lifecycle'} if creating else set())
         if not isinstance(values, dict) or set(values) - allowed:
             raise ValueError('Invalid project details')
         if 'name' in values:
@@ -2426,8 +2427,8 @@ class MeetingService:
             self.projects.set_details(project_id, owner or None, start or None, target or None)
         if 'other_names' in values:
             self.projects.set_other_names(project_id, values['other_names'])
-        if values.get('repositories'):
-            self.projects.set_repositories(project_id, values['repositories'])
+        if 'repositories' in values and (values['repositories'] or not creating):
+            self.projects.set_repositories(project_id, values['repositories'] or [])
         if {'description', 'short_code', 'links'} & set(values):
             self.projects.set_profile_text(project_id, *((values[k] or ('' if k != 'links' else [])) if k in values else None for k in ('description', 'short_code', 'links')))
         # A new project starts as Planning or Active (2026-12-20); later stages need the completion review.

@@ -8,11 +8,11 @@ assert.match(dialog,/<input id="project-name" maxlength="80"[^>]*required>/);ass
 assert(dialog.includes('The goal goes with the project name when the AI matches work to projects.'),'the hint says where the goal goes');
 assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/option><option value="planning">Planning<\/option><\/select>/,'a new project starts as Active or Planning');
 (async()=>{
- const nodes={};const node=id=>nodes[id]??={id,value:'',hidden:false,open:false,textContent:'',children:[],replaceChildren(...n){this.children=n;},focus(){},reportValidity(){}};
+ const nodes={};const node=id=>nodes[id]??={id,value:'',hidden:false,open:false,textContent:'',children:[],replaceChildren(...n){this.children=n;},append(...n){this.children.push(...n);},focus(){},reportValidity(){}};
  const dialogNode=node('project-dialog');dialogNode.showModal=()=>{dialogNode.isOpen=true;};dialogNode.close=value=>{dialogNode.returnValue=value;dialogNode.isOpen=false;dialogNode.onclose();};
  const calls=[];
  const c=vm.createContext({$:node,state:{people:[{id:'p1',name:'Ana'}]},projectList:()=>[],PROJECT_PALETTE:['#111111'],option:(t,v)=>({t,v}),personOptions:people=>people.map(p=>({t:p.name,v:p.id})),
-  validDates:()=>true,URL,el:(tag,cls,text)=>({tag,className:cls,textContent:text??'',value:'',children:[],append(...n){this.children.push(...n);},setAttribute(){},remove(){}}),btn:(cls,text,run)=>({text,onclick:run}),perform:async fn=>fn(),api:async(path,body)=>{calls.push([path,body??null]);return path==='/api/github/repos/status'?{repositories:[{full_name:'org/print'}]}:{projects:{projects:[]}};},syncProjects(){},lastProjects:'',toast(){}});
+  validDates:()=>true,URL,AtlantaUX:require('../web/ux.js'),dateTime:v=>v,workspaceData:null,ask:async()=>true,setTimeout,el:(tag,cls,text)=>({tag,className:cls,textContent:text??'',value:'',children:[],append(...n){this.children.push(...n);},setAttribute(){},remove(){}}),btn:(cls,text,run)=>({text,onclick:run,setAttribute(){}}),perform:async fn=>fn(),api:async(path,body)=>{calls.push([path,body??null]);return path==='/api/github/repos/status'?{repositories:[{full_name:'org/print'}]}:{projects:{projects:[]}};},syncProjects(){},lastProjects:'',toast(){}});
  vm.runInContext(slice('// One project editor (2026-12-20)','// A name in use never makes')+slice('async function createProject(','\n'),c);
  // New project: empty fields, the stage choice, and every field returned.
  let done=c.askProject(null,async values=>values);
@@ -21,7 +21,7 @@ assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/
  nodes['project-form'].onsubmit({preventDefault(){}});assert.equal(dialogNode.isOpen,true,'without a name the dialog stays open');
  Object.assign(nodes['project-name'],{value:' Garden '});nodes['project-goal'].value='Grow food';nodes['project-owner'].value='p1';nodes['project-start'].value='2026-03-01';nodes['project-names'].value='Beds, , Veg';nodes['project-stage'].value='planning';
  nodes['project-form'].onsubmit({preventDefault(){}});await new Promise(setImmediate);
- assert.deepEqual(JSON.parse(JSON.stringify(await done)),{description:'',short_code:'',links:[],name:'Garden',color:'#111111',goal:'Grow food',owner_person_id:'p1',start_date:'2026-03-01',target_date:null,other_names:['Beds','Veg'],lifecycle:'planning'});
+ assert.deepEqual(JSON.parse(JSON.stringify(await done)),{description:'',short_code:'',links:[],repositories:[],name:'Garden',color:'#111111',goal:'Grow food',owner_person_id:'p1',start_date:'2026-03-01',target_date:null,other_names:['Beds','Veg'],lifecycle:'planning'});
  // Repositories (2026-12-20): pasted addresses become owner/name; a wrong one keeps the dialog open with the reason.
  assert.deepEqual(['org/print','https://github.com/org/print.git','git@github.com:org/print.git','https://www.github.com/org/print/'].map(c.repoFromInput),['org/print','org/print','org/print','org/print']);
  assert.deepEqual(['https://gitlab.com/org/print','https://github.com/org/print/issues','org','org/..'].map(c.repoFromInput),['','','','']);
@@ -33,9 +33,9 @@ assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/
  assert.deepEqual(JSON.parse(JSON.stringify(calls.find(([path])=>path==='/api/github/repos/status'))),['/api/github/repos/status',null],'the choices come from the cache');
  assert(!app.slice(app.indexOf('function askProject('),app.indexOf('async function editProject(')).includes('/api/github/repos/sync'),'the editor never asks GitHub');
  // Edit project: the current values, no stage, and one save with the values seen at the start.
- const project={id:'g',name:'Garden',color:'#222222',goal:'Grow food',owner_person_id:'p1',target_date:'2026-09-30',other_names:['Beds'],short_code:'GDN',description:'Beds',links:[{title:'Runbook',url:'https://docs.example.com',category:'documentation'}]};
+ const project={id:'g',name:'Garden',color:'#222222',goal:'Grow food',owner_person_id:'p1',target_date:'2026-09-30',other_names:['Beds'],short_code:'GDN',description:'Beds',links:[{title:'Runbook',url:'https://docs.example.com',category:'documentation'}],repositories:['org/print']};
  done=c.editProject(project);
- assert.equal(nodes['project-dialog-title'].textContent,'Edit project');assert.equal(nodes['project-repos-field'].hidden,true,'repositories change in Project settings');assert.equal(nodes['project-ok'].textContent,'Save project');assert.equal(nodes['project-stage-field'].hidden,true);
+ assert.equal(nodes['project-dialog-title'].textContent,'Edit project');assert.equal(nodes['project-repo-chips'].children[0].children[0].textContent,'org/print','Edit shows the linked repositories as chips');assert.equal(nodes['project-repos-field'].open,true);assert.equal(nodes['project-ok'].textContent,'Save project');assert.equal(nodes['project-stage-field'].hidden,true);
  assert.equal(nodes['project-names'].value,'Beds');assert.equal(nodes['project-matching'].open,true);assert.equal(nodes['project-target'].value,'2026-09-30');
  assert.equal(nodes['project-code'].value,'GDN');assert.equal(nodes['project-links'].children.length,1);assert.equal(nodes['project-links-field'].open,true);
  // A link with credentials keeps the dialog open; the backend checks the same.
@@ -45,10 +45,18 @@ assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/
  nodes['project-goal'].value='Grow more food';nodes['project-stage'].value='planning';nodes['project-form'].onsubmit({preventDefault(){}});await done;
  const [path,body]=JSON.parse(JSON.stringify(calls.at(-1)));
  assert.equal(path,'/api/projects/profile');assert.deepEqual(body.values.links,[{title:'Runbook',url:'https://docs.example.com/run',category:'documentation'}]);assert.equal(body.values.goal,'Grow more food');assert.equal(body.values.lifecycle,undefined,'Edit never changes the stage');
- assert.deepEqual(body.expected,{name:'Garden',color:'#222222',goal:'Grow food',owner_person_id:'p1',start_date:null,target_date:'2026-09-30',other_names:['Beds'],description:'Beds',short_code:'GDN',links:[{title:'Runbook',url:'https://docs.example.com',category:'documentation'}]});
+ assert.deepEqual(body.expected,{name:'Garden',color:'#222222',goal:'Grow food',owner_person_id:'p1',start_date:null,target_date:'2026-09-30',other_names:['Beds'],description:'Beds',short_code:'GDN',links:[{title:'Runbook',url:'https://docs.example.com',category:'documentation'}],repositories:['org/print']});
  assert(app.includes("if(current?.short_code)title.append(' ',el('span','project-code',current.short_code));"),'the short code shows by the name');
  assert(app.includes("(p.short_code||'').toLocaleLowerCase().includes(words)"),'project search finds the short code');
  assert(app.includes("detail:(p.short_code?p.short_code+' · ':'')+"),'Jump to finds the short code');
+ assert.deepEqual(body.values.repositories,['org/print'],'the repositories save with the profile');
+ // Removing a repository that tasks use asks first; Keep editing saves nothing and keeps the dialog open.
+ c.workspaceData={projects:[{id:'g',repository_usage:{'org/print':2}}]};let asked=null;c.ask=async(text,options)=>{asked=[text,options];return false;};
+ const count=calls.length;done=c.editProject(project);nodes['project-repo-chips'].children[0].children[1].onclick();
+ nodes['project-form'].onsubmit({preventDefault(){}});await new Promise(setImmediate);
+ assert.match(asked[0],/Unlink org\/print from Garden\?\n\n2 tasks use org\/print as their destination/);assert.equal(asked[1].ok,'Unlink and save');
+ assert.equal(calls.filter(([path])=>path==='/api/projects/profile').length,calls.slice(0,count).filter(([path])=>path==='/api/projects/profile').length,'nothing saved');assert.equal(dialogNode.isOpen,true);
+ c.ask=async()=>true;nodes['project-form'].onsubmit({preventDefault(){}});await done;assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1)[1].values.repositories)),[]);
  // The places that edit a project open this editor, and nothing is edited in two places.
  assert(app.includes("actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace))"));
  assert(app.includes("rename.onclick=()=>perform(async()=>{if(kind==='projects'){await editProject(entry,renderProjectSettings);return;}"));

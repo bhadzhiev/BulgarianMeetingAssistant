@@ -544,6 +544,10 @@ class MeetingService:
             meeting['task_matching'] = (dict(status=matching.get('status'), reason=matching.get('reason'))
                                         if isinstance(matching, dict) and matching.get('status') == 'needs_permission' else None)
             meeting['markers'] = read_json(directory / 'markers.json', [])
+            # Projects of single notes lines (2026-12-20), the person's choices in any meeting type.
+            from .daily_projects import note_projects, note_revision
+            meeting['note_projects'] = note_projects(self, meeting['id'])
+            meeting['note_projects_revision'] = note_revision(directory)
             if meeting_types.of(meeting)['id'] == 'daily':
                 from .daily import after
                 meeting['daily_review'] = after(self, meeting, directory)
@@ -2483,6 +2487,13 @@ class MeetingService:
             self.projects.save()
             return dict(id=key, projects=self.projects.data)
 
+    def _discussed(self, project_id):
+        """Notes lines of other meetings that the person put into this project (2026-12-20); the meetings keep their projects."""
+        if project_id in ('', '__none__'):
+            return []
+        from .daily_projects import note_moments
+        return [row for row in note_moments(self, project_id) if (self.library.get(row['meeting_id']).get('project_id') != project_id)]
+
     def project_workspace(self, project_id=''):
         with self.lock, self.items.lock, self.projects.lock:
             data = self.item_list(light=True)
@@ -2518,7 +2529,8 @@ class MeetingService:
                 from .project_overview import overview as project_overview
                 full = [self.items.items[i['id']] for i in rows if i['id'] in self.items.items]
                 chosen['overview'] = project_overview(chosen, full, chosen['milestones'], today, self._waiting_name)
-            return dict(project_id=project_id, projects=cards, meetings=meetings, items=rows, graph=data['graph'], conversations=self.conversations.attachments(project_id), timeline=self.conversations.timeline(project_id, rows, meetings))
+            return dict(project_id=project_id, projects=cards, meetings=meetings, items=rows, graph=data['graph'], conversations=self.conversations.attachments(project_id), timeline=self.conversations.timeline(project_id, rows, meetings),
+                        discussed=self._discussed(project_id))
 
     def prepare(self, project_id=None, series_id=None, meeting_type=None):
         """Open tasks, questions, decisions and an agenda for the next meeting of a project or series."""

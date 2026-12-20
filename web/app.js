@@ -1257,6 +1257,8 @@ function noteSection(minutes,field,title,busy,hint) {
    if(decision) meta.append(decisionBadge(decision));
    // The line and its place (2026-12-20): a selection in the notes knows which lines it covers.
    li.setAttribute('data-note-field',field);li.setAttribute('data-note-index',String(index));
+   // The projects of this line (2026-12-20): the person's choice in any meeting; the meeting keeps its own project.
+   if(typeof noteProjectPicker==='function'&&!busy)meta.append(noteProjectPicker(field,index));
    const noteText=linkedText(el('p','note-text'),decision?.text||item.text),actions=decision?editDeleteButtons(decision,noteText):noteButtons(items,index,noteText,busy,title);for(const action of actions){action.disabled=busy;for(const inner of action.querySelectorAll?.('button')||[])inner.disabled=busy||inner.disabled;}meta.append(decision?'':reviewBadge(item,busy),mentions.length===1?sourceBlock(item.evidence_timestamp):'',mentions.length===1?moreMoments(item):'',...actions);
    // An unanswered question of the notes is often work in disguise: Make task turns it into a task for
    // someone, and the task keeps this meeting and moment as its source (2026-11-14).
@@ -5001,6 +5003,7 @@ function renderTimeline(box,data){
   const when=new Date(event.at),label=date(event.at);
   if(label!==day){day=label;box.append(el('h3','timeline-day',label));}
   const row=el('article','timeline-event'),kind=event.kind==='code'?'code':event.kind;
+  if(event.kind==='notes'){row.append(el('span','timeline-time',when.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})),dailyMoments(event));box.append(row);continue;}
   if(event.kind==='daily'){row.append(el('span','timeline-time',when.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})),dailyMoments(event));box.append(row);continue;}
   row.append(el('span','timeline-time',when.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})),traceStep(eventNode(event,kind)));
   if(event.event)row.append(el('span','hint',TIMELINE_EVENTS[event.event]||event.event.replace(/_/g,' ')));
@@ -5010,7 +5013,7 @@ function renderTimeline(box,data){
 }
 // What a daily said about this project (2026-12-17): only the topics that the person put in it, each line with its moment.
 function dailyMoments(event){
- const box=el('div','timeline-daily'),list=el('ul','daily-rows');box.append(el('strong','',event.text),el('p','hint','Daily stand-up · '+event.meeting_title));
+ const box=el('div','timeline-daily'),list=el('ul','daily-rows');box.append(el('strong','',event.text),el('p','hint',event.kind==='notes'?'Notes lines that you put into this project':'Daily stand-up · '+event.meeting_title));
  for(const line of event.lines){const row=el('li','daily-row'),actions=el('div','action-group');row.append(el('span','',(line.person?line.person+' · ':'')+line.text));
   if(line.timestamp)actions.append(dailyMomentLink(event.meeting_id,line.timestamp));
   if(line.task_id)actions.append(actionBtn('quiet small-action','Open task',()=>openTaskPanel(line.task_id)));
@@ -5312,6 +5315,9 @@ function renderWorkspace(){
   box.append(el('h2','',AtlantaUX.count(data.meetings.length,'meeting')));
   const meetingList=el('div','entity-list');for(const meeting of data.meetings)meetingList.append(meetingCard(meeting,{onChange:loadWorkspace}));box.append(meetingList);
   if(!data.meetings.length)box.append(emptyNote('No meetings in this project yet. Add one from Library with + Add project.'));
+  // Lines of other meetings that the person put into this project (2026-12-20); those meetings keep their projects.
+  if((data.discussed||[]).length){box.append(el('h3','','Discussed in other meetings · '+data.discussed.length));for(const row of data.discussed){const card=el('article','entity-card discussed-card'),head=btn('entity-title',withDate(row.meeting_title,row.at),()=>perform(async()=>{await openMeeting(row.meeting_id);switchTab('summary');}));card.append(head);
+   for(const line of row.lines){const p=el('p','discussed-line',line.text);if(line.timestamp)p.prepend(listenButton(row.meeting_id,stampSeconds(line.timestamp),{label:'',className:'chip-listen'}));card.append(p);}box.append(card);}}
  }else if(workspaceSection==='conversations'){
   box.append(el('h2','','Project conversations'),el('p','hint','External conversations cached locally and attached to this project. The meetings themselves are in the Meetings tab. Source snapshots do not imply a task or commitment.'));
   if(!(data.conversations||[]).length)box.append(emptyNote('No external conversations attached yet. Attach one from Library.'));
@@ -6293,22 +6299,22 @@ function projectTone(hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!m)retur
 // One project field for a task (2026-12-20, supersedes the single project list of Edit task and New task): a chip with ×
 // for each project and ＋ Project with a search by name or short code. Add keeps the other projects, × removes one, and
 // Use meeting projects or No project are explicit. Only projects that take work are offered; a finished one stays a chip.
-function projectPicker(ids,{canInherit=false}={}){
+function projectPicker(ids,{canInherit=false,purpose='work',day=null,tools:withTools=true,label='＋ Project'}={}){
  const box=el('div','project-picker'),chips=el('div','project-picker-chips'),menu=el('details','project-picker-menu'),search=el('input'),list=el('div','project-picker-list'),tools=el('div','project-picker-actions');
  let selected=[...ids],inherit=false,changed=false;
- const summary=el('summary','secondary small-action','＋ Project');menu.append(summary);search.type='search';search.placeholder='Search by name or code';search.setAttribute('aria-label','Search projects');
+ const summary=el('summary','secondary small-action',label);summary.setAttribute?.('aria-label','Add a project');menu.append(summary);search.type='search';search.placeholder='Search by name or code';search.setAttribute('aria-label','Search projects');
  const changedNow=()=>{changed=true;menu.open=false;search.value='';draw();box.onchange?.();};
  const draw=()=>{
   chips.replaceChildren(...selected.map(id=>{const project=projectList().find(p=>p.id===id),chip=project?projectChip(project):el('span','project-chip','Removed project'),remove=btn('quiet chip-remove','×',()=>{selected=selected.filter(key=>key!==id);inherit=false;changedNow();});
    remove.setAttribute('aria-label','Remove '+(project?projectTitle(project):'the removed project'));chip.append(remove);return chip;}));
   if(!selected.length)chips.append(el('span','hint',inherit?'The projects of its meetings, after Save':'No project'));
-  const words=search.value.trim().toLocaleLowerCase(),rows=projectList().filter(p=>!selected.includes(p.id)&&projectTakes(p,'work')&&(!words||p.name.toLocaleLowerCase().includes(words)||(p.short_code||'').toLocaleLowerCase().includes(words)));
+  const words=search.value.trim().toLocaleLowerCase(),rows=projectList().filter(p=>!selected.includes(p.id)&&projectTakes(p,purpose,day)&&(!words||p.name.toLocaleLowerCase().includes(words)||(p.short_code||'').toLocaleLowerCase().includes(words)));
   list.replaceChildren(...rows.map(p=>{const choice=btn('quiet project-picker-option',projectOptionText(p),()=>{selected=[...selected,p.id];inherit=false;changedNow();});choice.type='button';return choice;}));
   if(!rows.length)list.append(el('p','hint',words?'No project has this name or code.':'Every project that takes work is chosen.'));
  };
  search.oninput=draw;
  if(canInherit)tools.append(btn('quiet small-action','Use meeting projects',()=>{selected=[];inherit=true;changedNow();}));
- tools.append(btn('quiet small-action','No project',()=>{selected=[];inherit=false;changedNow();}));
+ if(withTools)tools.append(btn('quiet small-action','No project',()=>{selected=[];inherit=false;changedNow();}));
  const pop=el('div','project-picker-pop');pop.append(search,list,tools);menu.append(pop);box.append(chips,menu);draw();
  menu.addEventListener?.('toggle',()=>{if(menu.open)search.focus();});
  box.ids=()=>[...selected];box.state=()=>({changed,inherit,ids:[...selected]});box.set=next=>{selected=[...next];inherit=false;draw();};
@@ -7352,6 +7358,17 @@ function selectedTranscriptRange(){
  const range=selection.getRangeAt(0),root=$('transcript');if(!root.contains(range.commonAncestorContainer))return null;
  const indices=[...root.querySelectorAll('[data-segment-index]')].filter(node=>range.intersectsNode(node)).map(node=>Number(node.dataset.segmentIndex));
  return indices.length?{first:Math.min(...indices),last:Math.max(...indices)}:null;
+}
+// Projects of single notes lines (2026-12-20): chips with ×, and ＋ with the projects that take this meeting. A change saves
+// at once and offers Undo; it changes no task and not the project of the meeting.
+function noteProjectPicker(field,index){
+ const key=field+':'+index,own=detail.note_projects?.[key]||[],picker=projectPicker(own,{purpose:'meeting',day:detail.started_at||detail.created,tools:false,label:'＋'});picker.classList?.add('note-projects');
+ picker.onchange=()=>perform(async()=>{const next=picker.ids();await saveNoteProjects(field,index,next);undoToast(next.length?'Projects of the line: '+next.map(id=>projectShort(projectList().find(p=>p.id===id))).join(', '):'The line has no project',()=>perform(()=>saveNoteProjects(field,index,own)));});
+ return picker;
+}
+async function saveNoteProjects(field,index,ids){
+ const result=await api('/api/meetings/'+detail.id+'/note-projects',{revision:detail.minutes_revision,projects_revision:detail.note_projects_revision,choices:[{field,index,project_ids:ids}]});
+ detail.note_projects=result.note_projects;detail.note_projects_revision=result.note_projects_revision;lastFingerprint='';renderDetail();
 }
 // A passage of the saved notes (2026-12-20): the lines that the selection covers and its words.
 let notesSelection=null;

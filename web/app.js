@@ -4697,6 +4697,57 @@ async function runAsk() {
  } finally { clearInterval(timer); }
 }
 
+// Ask Atlanta (2026-12-20, Ask Atlanta PR 5): one panel beside every page, no new destination. The context comes from the
+// page and can be changed; a new context starts a new chat. Follow-ups carry the earlier turns as data, inside the approval.
+let askChat={scopeKey:null,turns:[]},askPanelContexts=[];
+const ASK_SUGGESTIONS=['What was decided?','What remains unresolved?','What did I promise?','What are the risks?','What changed?'];
+function askContexts(){
+ const list=[];
+ if(view==='detail'&&detail){list.push(['meeting','This meeting',{kind:'meeting',meeting_id:detail.id}],['transcript','Its transcript',{kind:'transcript',meeting_id:detail.id}],['notes','Its notes',{kind:'notes',meeting_id:detail.id}]);
+  if(detail.series_id)list.push(['series','Its series',{kind:'series',series_id:detail.series_id}]);if(detail.project_id)list.push(['project','Its project',{kind:'project',project_id:detail.project_id,related:false}]);}
+ const project=view==='projects'?$('workspace-project').value:'';
+ if(project&&project!=='__none__')list.push(['project','This project · assigned and confirmed',{kind:'project',project_id:project,related:false}],['project-related','This project · with related discussions',{kind:'project',project_id:project,related:true}]);
+ list.push(['all','All meetings',{kind:'all'}]);return list;
+}
+function openAskPanel(){
+ const previous=$('ask-context').value;askPanelContexts=askContexts();$('ask-context').replaceChildren(...askPanelContexts.map(([value,label])=>option(label,value)));
+ $('ask-context').value=askPanelContexts.some(c=>c[0]===previous)?previous:askPanelContexts[0][0];
+ $('ask-panel').hidden=false;$('ask-open').setAttribute('aria-expanded','true');document.body.classList.add('ask-open');renderAskPanel();$('ask-panel-input').focus();
+}
+function closeAskPanel(){$('ask-panel').hidden=true;$('ask-open').setAttribute('aria-expanded','false');document.body.classList.remove('ask-open');}
+function askPanelScope(){return (askPanelContexts.find(c=>c[0]===$('ask-context').value)||[])[2]||{kind:'all'};}
+function renderAskPanel(){
+ const box=$('ask-messages');box.replaceChildren();
+ for(const turn of askChat.turns){
+  const item=el('article','ask-turn');item.append(el('p','ask-question',turn.question));
+  if(turn.state==='asking')item.append(el('p','hint','Reading the passages…'));
+  const r=turn.result;
+  if(r?.ai?.found){const cites=el('div','item-meetings');for(const n of r.ai.cited){const chip=sourceChip(r.sources[n-1]);chip.textContent='['+n+'] '+chip.textContent;cites.append(chip,sourceListen(r.sources[n-1]));}item.append(markdownBlock(r.ai.answer),cites);}
+  else if(r?.ai)item.append(el('p','hint','The found passages do not answer this question.'));
+  if(r)item.append(...askEvidence(r));
+  if(turn.note)item.append(el('p','notice ask-note',turn.note));
+  box.append(item);
+ }
+ $('ask-suggestions').replaceChildren(...(askChat.turns.length?[]:ASK_SUGGESTIONS.map(text=>btn('quiet small-action',text,()=>perform(()=>sendAskPanel(text))))));
+ box.scrollTop=box.scrollHeight;
+}
+async function sendAskPanel(question){
+ question=question.trim();if(!question)return;const scope=askPanelScope(),key=JSON.stringify(scope);
+ if(askChat.scopeKey!==key)askChat={scopeKey:key,turns:[]};
+ const turn={question,state:'asking'};askChat.turns.push(turn);renderAskPanel();
+ try{
+  if(!['local','openai'].includes(state.settings?.summarizer)){turn.result=await api('/api/ask',{question,scope,ai:false});turn.note='No AI provider is set, so these are the passages only.';}
+  else{const approval=await askApprovalFor(question,scope);
+   if(!approval)turn.note='Nothing was sent to the AI.';
+   else{const history=askChat.turns.slice(0,-1).filter(t=>t.answer).map(t=>({question:t.question,answer:t.answer}));turn.result=await api('/api/ask',{question,scope,approval,history});turn.answer=turn.result.ai?.found?turn.result.ai.answer:null;}}
+ }catch(problem){if(problem.status===409){askApproval=null;turn.note=problem.message+' Ask again to review what is sent.';}else turn.note=problem.message;}
+ finally{turn.state='done';renderAskPanel();}
+}
+$('ask-open').prepend(icon('sparkle'));$('ask-open').onclick=()=>$('ask-panel').hidden?openAskPanel():closeAskPanel();$('ask-close').onclick=closeAskPanel;
+$('ask-new').onclick=()=>{askChat={scopeKey:null,turns:[]};renderAskPanel();$('ask-panel-input').focus();};
+$('ask-context').onchange=()=>{askChat={scopeKey:null,turns:[]};renderAskPanel();};
+$('ask-panel-form').onsubmit=event=>{event.preventDefault();const question=$('ask-panel-input').value;$('ask-panel-input').value='';perform(()=>sendAskPanel(question));};
+$('ask-panel-input').onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();$('ask-panel-form').requestSubmit();}};
 function renderProcessingTime(){
  if(!detail)return;
  const d=detail, active=d.status==='processing', now=Date.now()/1000;

@@ -663,7 +663,16 @@ provider, model and endpoint, what the answer reads, the kinds of passages that 
 number of eligible meetings and passages, and the size of the first request. **Send to …** approves the conversation;
 **Not now** sends nothing. Later questions in the same context, to the same model, may send other passages from it
 without asking again. Atlanta asks again when the context reads more, when the provider, endpoint or model changes, when
-new meetings become part of the answer, and after the app restarts. Every other AI workflow keeps its own preview. For a decision without a confirmed
+new meetings become part of the answer, and after the app restarts. Every other AI workflow keeps its own preview.
+
+**Ask Atlanta** (2026-12-20): **Ask** in the top bar opens a panel on the right of every page; it is not a new page. Its
+context comes from the page — on a meeting: this meeting, its transcript, its notes, its series and its project; on a
+project: the project with or without related discussions — and **All meetings** is always there. Another context starts a
+new chat; **New chat** also does. Suggestions such as "What was decided?" start a question. A follow-up question carries
+the earlier questions and answers of the chat to the model as data, so "who had to do it?" is clear, and it also searches
+with the words of the question before it. Each answer shows its sources, the coverage line and the evidence. The first
+question of a chat asks for the conversation approval; without an AI provider the panel shows the passages only. Chats
+stay in the panel until AI PR 8 saves them. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
 A local model can take several minutes; the answer shows the time and a **Stop waiting** button. A local

@@ -2716,14 +2716,18 @@ class MeetingService:
         directory = self.library.directory(meeting_id)
         return read_json(directory / 'transcript.json', None) or read_json(directory / 'live-transcript.json', [])
 
-    def ask(self, question, project='', ai=True, related=False, scope=None, approval=None):
+    def ask(self, question, project='', ai=True, related=False, scope=None, approval=None, history=None):
         """An answer only from the passages of its context, with a separate check for confirmed decisions."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError('Type a question')
         from . import retrieval
         if scope is None:
             scope = dict(kind='project', project_id=project, related=related) if project and project != '__none__' else dict(kind='all')
-        resolved, results, whole = self.evidence(question, scope)
+        if history is not None and (not isinstance(history, list) or len(history) > 20):
+            raise ValueError('Invalid conversation')
+        # A follow-up ("Who had to do it?") finds its passages with the words of the question before it (2026-12-20).
+        earlier = next((t.get('question') for t in reversed(history or []) if isinstance(t, dict) and isinstance(t.get('question'), str)), '')
+        resolved, results, whole = self.evidence((question + ' ' + earlier[:300]).strip(), scope)
         also = self._expanded(question)[1]
         # A replaced decision is no longer in force: it is not proposed and it is not an answer source.
         current = [r for r in results if not (r['kind'] == 'decision' and r['status'] == 'superseded')]
@@ -2752,7 +2756,7 @@ class MeetingService:
             # One approval for the conversation (2026-12-20, Ask Atlanta PR 4); a request beyond it needs a new one.
             self.ask_approvals.check(approval, resolved, {s.get('meeting_id') for s in sources if s.get('meeting_id')})
             try:
-                result['ai'] = search.ai_answer(dict(self.settings,_prompt_snapshot=self.prompts.snapshot()), self.ai_key(self.settings.get('summarizer')), question.strip(), sources)
+                result['ai'] = search.ai_answer(dict(self.settings,_prompt_snapshot=self.prompts.snapshot()), self.ai_key(self.settings.get('summarizer')), question.strip(), sources, history)
             except Exception as exc:
                 message = str(exc)
                 result['ai_error'] = self.redact(message)

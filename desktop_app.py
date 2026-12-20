@@ -615,7 +615,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/backups/reveal':
                 result = service.reveal_backup(body['name'])
             elif path == '/api/ask':
-                result = service.ask(body['question'], body.get('project', ''), body.get('ai', True) is not False, body.get('related') is True, body.get('scope'), body.get('approval'))
+                result = service.ask(body['question'], body.get('project', ''), body.get('ai', True) is not False, body.get('related') is True, body.get('scope'), body.get('approval'), body.get('history'))
             elif path == '/api/ask/preview':
                 result = service.ask_approvals.preview(body.get('question') or '', body.get('scope'))
             elif path == '/api/people/channel':

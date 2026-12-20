@@ -184,8 +184,10 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   searchable Completed history. My Work has up to three locally selected Focus tasks.
   Work comes first (2026-12-17): in My Work the filters, Focus and the bulk tools open on request and an active filter is a chip; a
   Normal priority shows no badge. Projects opens on cards, the ones that need attention first with the reason; a project shows Now,
-  milestones, risks and open work. Its tabs are Overview, Work, Meetings, Conversations and Timeline; Project settings are a
-  section of the ⋯ menu (2026-12-19, supersedes the closed section at the end), and the project selector stays in the page header.
+  milestones, risks and open work. Its tabs are Overview, Work, Meetings, Conversations and Timeline. The ⋯ menu manages the project
+  (2026-12-20, supersedes the Project settings section): Sources, Edit project, the stage actions, Archive/Restore and Delete
+  apart at the end; the Overview shows the setup and the project details; `section=settings` opens the Overview. Settings →
+  Projects is a directory with Open in Projects, plus the series. The project selector stays in the page header.
   Settings (2026-12-19) has one vertical tree rail: Recording (Transcription, Vocabulary), AI (Notes, Prompts, Trackers),
   People & sources (Speakers, Calendar), Workspace (Projects, Meeting types) and Advanced (Backup, Help); narrow windows
   show it as one scrolling row. Record lists load while you scroll (2026-12-19, `loadOnScroll`): no page numbers,

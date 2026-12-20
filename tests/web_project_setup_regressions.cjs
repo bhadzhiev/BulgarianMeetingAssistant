@@ -21,6 +21,6 @@ assert.match(setup,/btn\('secondary small-action','Add to '\+project\.name,/);
 assert.match(setup,/changes:\{project_ids:\[project\.id\]\}/);
 assert.match(setup,/'Review '\+AtlantaUX\.count\(loose\.length,'task'\)\+' without a project'/);
 assert.match(setup,/\$\('workspace-project'\)\.value='__none__';await loadWorkspace\(\);/);
-assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
+assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectSetup\(current,data\),projectDetails\(current\),projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 assert.match(css,/\.project-setup\{display:grid;gap:8px;/);
 console.log('Project setup UI PASS: steps open the editor, existing work, candidates added one by one.');

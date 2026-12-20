@@ -59,7 +59,7 @@ assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/
  c.ask=async()=>true;nodes['project-form'].onsubmit({preventDefault(){}});await done;assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1)[1].values.repositories)),[]);
  // The places that edit a project open this editor, and nothing is edited in two places.
  assert(app.includes("actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace))"));
- assert(app.includes("rename.onclick=()=>perform(async()=>{if(kind==='projects'){await editProject(entry,renderProjectSettings);return;}"));
+ assert(app.includes("action('Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace))"),'the ⋯ menu opens the editor');
  assert.doesNotMatch(app,/action:'(goal|names|details)',value/,'the goal, other names, owner and dates are saved only by the editor');
  assert.match(app,/const PROJECT_SCHEDULE=\{late:\['danger','Late'\],at_risk:\['warn','At risk'\],set:\['ok','Planned'\]\};/);
  assert.match(css,/\.project-editor-row>label:not\(\[hidden\]\)\{display:grid;/);

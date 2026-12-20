@@ -8,15 +8,19 @@ meetings, tasks, decisions, questions and linked source evidence together.
 
 **Projects** opens on the project cards (2026-12-17). The projects that need attention come first, with the reason,
 the next milestone and the owner. Choose a stage above the cards, or search by name or other name in every stage. A
-project opens with **Now**, its milestones, risks and open work. **⋯ → Project settings** has the setup, the owner and
-dates, the repositories and the archive (`section=settings`). A project without work shows a note that leads there.
+project opens with **Now**, its milestones, risks and open work.
+
+**One place to manage a project** (2026-12-20, supersedes **⋯ → Project settings**): the Overview shows the setup advice
+and **Project details**, and the project **⋯** menu has **Edit project**, the stage actions, **Archive project…** (or
+**Restore project**) and, apart at the end, **Delete project…**, which asks first. An old `section=settings` address
+opens the Overview. **Settings → Projects** is a directory: each project shows its stage and **Open in Projects**, and
+the series of recurring meetings stay managed there.
 
 **One project editor** (2026-12-20): **New project** and **Edit project** use the same dialog. Only the name is
 required. It has the stage (only for a new project: Active or Planning), the color, the goal, the owner, the start and
 target dates, and the other names under **Identification and matching**. The dialog stays open until the save works,
-and one save writes every field or none. When the project changed in another window, the save is refused. **⋯ →
-Project settings** shows the details read-only with **Edit project**, and **Settings → Projects** opens the same
-editor with **Edit**. A series keeps its quick **Rename**. New and Edit project have the same fields, also **GitHub
+and one save writes every field or none. When the project changed in another window, the save is refused. The Overview
+shows the details read-only with **Edit project**. A series keeps its quick **Rename**. New and Edit project have the same fields, also **GitHub
 repositories** (2026-12-20, supersedes the separate repository editor): owner/name, the `https://github.com/…` address
 with or without `.git`, or the `git@github.com:…` address. The list offers the repositories that GitHub sync already
 read; the editor asks GitHub only when you choose **Refresh list**. Each repository opens on GitHub. The repositories
@@ -160,7 +164,7 @@ brings it back. Only open high-impact risks change the health. A restored projec
 
 ### Project owner and dates
 
-**Project details** in Project settings show the owner and dates (2026-12-15); **Edit project** changes them. Choose the
+**Project details** in the Overview show the owner and dates (2026-12-15); **Edit project** changes them. Choose the
 owner from People, and set an optional start date and target date; the start cannot be after the target. They are stored
 in `projects.json`. The project card shows the owner, the start date and the target date.
 
@@ -514,7 +518,7 @@ opens its own view. **Library** starts with Search and closed Filters, with chip
 active filters and an explicit Apply action. Empty Library and My Work views show the
 next useful action instead of unused controls.
 
-Projects use **Overview, Work, Meetings, Conversations, Timeline**. Project settings and Sources are in
+Projects use **Overview, Work, Meetings, Conversations, Timeline**. Sources and the project actions are in
 **⋯**; Work includes its kind filter. The project selector stays in the page header, after the title, on every tab. The **Recent meetings** project filter in Library is
 separate from the project workspace, and full search is **Search & ask** in the sidebar. Below 1000 px navigation becomes an icon rail; phones use a compact top bar.
 

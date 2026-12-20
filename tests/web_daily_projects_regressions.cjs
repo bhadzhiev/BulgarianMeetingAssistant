@@ -6,7 +6,7 @@ const node=(tag,cls,text)=>({tag,cls,text:text||'',children:[],append(...n){this
 const flat=n=>typeof n==='string'?[]:[n,...n.children.flatMap(flat)];
 const c=vm.createContext({dailyLooseOpen:true,dailyTopicsOpen:new Set(),AtlantaUX:require('../web/ux.js'),el:node,option:(text,value)=>({...node('option','',text),value}),btn:(cls,text,run)=>({...node('button',cls,text),run}),actionBtn:(cls,text,run)=>({...node('button',cls,text),run}),perform:run=>run(),date:d=>d,showMoment(){},
  projectList:()=>[{id:'p',name:'Pond'},{id:'g',name:'Garden'},{id:'o',name:'Old',archived:true}]});
-vm.runInContext(slice('function dailyByProject(','function renderDailyAfter('),c);
+vm.runInContext(slice('// Which projects take new work','function fillSeries(')+slice('function dailyByProject(','function renderDailyAfter('),c);
 const line=(text,field='updates')=>({key:text,field,text,person:'Vera',timestamp:'00:01:00'}),saved=[];
 const units=[{id:'1',topic:'Pump',chosen:false,suggestion:{project_id:'p',reason:'The notes name this project'},lines:[line('Fixed'),line('Test','today')]},{id:'2',topic:'Lunch',chosen:false,suggestion:{project_id:null,reason:'Earlier'},lines:[line('Pizza')]},
  {id:'3',topic:'Soil',chosen:true,project_id:'g',kept:'moment',lines:[line('Dug')]},{id:'4',topic:'Talk',chosen:true,project_id:null,lines:[line('News')]},{id:'5',topic:null,chosen:false,suggestion:{project_id:'g',reason:'A line mentions it',weak:true},lines:[line('Buy seeds','decisions')]}];

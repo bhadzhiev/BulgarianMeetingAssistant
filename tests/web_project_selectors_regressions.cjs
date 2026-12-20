@@ -40,5 +40,9 @@ for(const call of ["fillProjects($('record-project'),$('record-project').value,'
 for(const filter of ["fillProjects($('project-filter'),$('project-filter').value,'All projects'","fillProjects($('find-project'),$('find-project').value,'All projects');",
  "fillProjects($('team-project'),$('team-project').value,'All projects');"])
  assert(app.includes(filter),filter);
+// A new task never takes a finished project from its meeting; New task says so (PR 3).
+assert(app.includes("projectNote.textContent='The meeting belongs to '+projectLabel(own)+'. Choose another project, or reopen that one.'"));
+assert(app.includes("if(!repos.size||typeof projectTakes==='function'&&!projectTakes(project,'work'))return [];"),'project setup offers no task to a finished project');
+assert(app.includes("const choicesFor=id=>projectOptions({purpose:'meeting',day,keep:id});"),'a daily topic lists the projects that take the meeting');
 assert.doesNotMatch(app,/activeOnly/,'no list means "not archived" any more');
 console.log('Project selectors PASS: assignment lists by stage, the current project marked, history filters grouped.');

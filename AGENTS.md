@@ -114,7 +114,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
 - Only Planning and Active projects take new work (2026-12-20, `app/projects.py`: `accepts_work`, `accepts_meetings`,
   `accepts_correction`, `Projects.require_work`, `require_meeting`): a new task, conversation, milestone or risk. On hold also
   takes new meetings. Completed and Cancelled take a meeting dated on or before `lifecycle_at` only. Only a new association
-  is checked; existing ones stay. Every path that adds a project to work calls these checks.
+  is checked; existing ones stay. Every path that adds a project to work calls these checks. A new or accepted task does
+  not inherit a project without new work from its meeting (`MeetingService._no_finished_inheritance`), and Use meeting
+  projects counts as a new association. Daily topic suggestions list only projects that take work.
 - A task is always in the project of its milestone, on every path that moves it (`_foreign_milestone`, 2026-12-17). A deleted project or
   person leaves every task first: names stay as text, links go, and the history keeps the change.
 - A change in several stores goes through `_as_a_whole` (`app/recovery.py`, 2026-12-17): name every file that it can write before the first

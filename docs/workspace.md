@@ -30,6 +30,13 @@ Planning groups. The current project of existing work stays in the list, marked 
 for history (Library, Search & ask, Team, Prepare me) shows every project, grouped by its stage. Projects without new
 work have no **New task in this project**, **＋ Milestone** or **＋ Risk**.
 
+A new task never takes a project without new work from its meeting. This is true for a task from the notes, a
+question, a decision or an accepted proposal. The task then has no project, or only the projects that take work, and
+the meeting stays linked as its evidence. New task says that the meeting belongs to a finished project. **Use meeting
+projects** cannot bring such a project back. Older tasks keep the projects they inherit. In a daily, code suggests only
+projects that take new work, and a topic takes a project only when that project takes the meeting. Project setup
+offers repository tasks only to projects that take new work.
+
 A **Completed** project with later work offers **Make project active** (2026-12-17): an open task that was not open when you
 completed it, or one that was finished and reopened after that. **Keep Completed** hides the offer until there is later work. Atlanta never
 changes the stage by itself.

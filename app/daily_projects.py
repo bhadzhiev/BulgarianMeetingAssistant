@@ -14,6 +14,7 @@ import re
 from . import items, meeting_types
 from .daily import FIELDS, receipt_states, review_rows
 from .live import read_json
+from .projects import accepts_work
 from .prompts import digest
 from .storage import atomic_json
 from .task_progress import normalized_time
@@ -173,7 +174,8 @@ def _nearest(unit, rows):
 
 def suggest(service, meeting, rows, states) -> None:
     """One suggestion with its reason for a unit without a choice. Two possible projects give no suggestion."""
-    projects = [p for p in service.projects.data['projects'] if not p.get('archived')]
+    # Code suggests only a project that takes new work (2026-12-20); the person can still choose another one.
+    projects = [p for p in service.projects.data['projects'] if accepts_work(p)]
     active, past = {p['id'] for p in projects}, _history(service, meeting)
     usable = lambda key: key is None or key in active
     refs = service._meeting_refs()
@@ -260,12 +262,16 @@ def save(service, meeting_id, body) -> dict:
             for row in unit['rows']:
                 if row['own'] and 'line:' + row['key'] not in kept:
                     kept['line:' + row['key']] = dict(targets['line:' + row['key']], project_id=row['project_id'], at=now)
+        current = {u['id']: u['project_id'] for u in rows} | {'line:' + r['key']: r['project_id'] for u in rows for r in u['rows']}
         for entry in entries:
             target, project_id = targets.get(entry['id']), entry.get('project_id')
             if not target:
                 raise WorkItemConflict('This topic changed. Reopen the daily review.')
             if project_id is not None and not service.projects.get('projects', project_id):
                 raise ValueError('This project no longer exists. Reload and try again.')
+            # A topic is a part of the meeting: the project must take this meeting (2026-12-20). A kept choice stays.
+            if not entry.get('clear'):
+                service.projects.require_meeting(project_id, meeting.get('started_at') or meeting.get('created') or '', before=current.get(entry['id']))
             kept.pop(entry['id'], None)
             if not entry.get('clear'):
                 kept[entry['id']] = dict(target, project_id=project_id, at=now)

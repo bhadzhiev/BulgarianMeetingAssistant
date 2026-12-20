@@ -46,6 +46,20 @@ class DailyProjectsTests(unittest.TestCase):
         units, revision = self.units(key)
         return self.save(key, dict(revision=revision, choices=[dict(id=units[name]['id'], project_id=value) for name, value in choices.items()]))
 
+    def test_a_finished_project_is_not_suggested_and_takes_only_its_own_dailies(self):
+        # Which projects take new work (2026-12-20): a topic is a part of the meeting.
+        s = self.service
+        key = self.meeting('2026-12-10', updates=[line('Pruned the roses', '00:01:00', 'Rose Garden')])
+        self.assertEqual(self.units(key)[0]['Rose Garden']['suggestion']['project_id'], self.garden)
+        s.change_scope('projects', self.garden, 'lifecycle', value='completed')
+        s.projects.get('projects', self.garden)['lifecycle_at'] = '2026-12-01'; s.projects.save()
+        self.assertIsNone(self.units(key)[0]['Rose Garden'].get('suggestion'))
+        with self.assertRaisesRegex(ValueError, 'Rose Garden is Completed'):
+            self.choose(key, **{'Rose Garden': self.garden})
+        s.projects.get('projects', self.garden)['lifecycle_at'] = '2026-12-10'; s.projects.save()
+        self.choose(key, **{'Rose Garden': self.garden})
+        self.assertEqual(self.units(key)[0]['Rose Garden']['project_id'], self.garden)
+
     def test_a_choice_covers_every_line_of_the_topic_and_can_be_taken_back(self):
         key = self.meeting('2026-12-10', updates=[line('Dug the bed', '00:01:00', 'Soil'), line('Cut grass', '00:03:00', 'Lawn')],
                            today=[line('Plant seeds', '00:02:00', 'soil')], blockers=[line('No key', '00:04:00')])

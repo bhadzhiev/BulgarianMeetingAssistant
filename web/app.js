@@ -4034,12 +4034,13 @@ function renderDailyBefore(data){
 }
 let dailyView='person',dailyLooseOpen=false;const dailyTopicsOpen=new Set();
 // The topics of a daily by project. The person chooses; code suggests with a reason, and nothing is saved before a click.
-function dailyByProject(units,labels,busy,save){
+function dailyByProject(units,labels,busy,save,day=null){
  const box=el('div','daily-projects'),projects=projectList(),name=id=>id?projects.find(p=>p.id===id)?.name||'Unknown project':'No project';
  const open=units.filter(unit=>!unit.chosen),offered=open.filter(unit=>unit.suggestion&&!unit.suggestion.weak);
  // A line with its own project leaves the card of its topic and stands under that project.
  const apart=(unit,line)=>!!unit.topic&&line.own&&(!unit.chosen||line.project_id!==unit.project_id);
- const choicesFor=id=>projects.filter(p=>!p.archived||p.id===id).map(p=>option(p.name,p.id));
+ // A topic is a part of the meeting (2026-12-20): the projects that take this meeting, and the project it has.
+ const choicesFor=id=>projectOptions({purpose:'meeting',day,keep:id});
  const lineRow=(unit,item,extra)=>{const line=el('li','daily-row'),actions=el('div','action-group');line.append(el('span','',[item.person,unit.topic&&labels[item.field]].filter(Boolean).join(' · ')+(item.person||unit.topic?': ':'')+item.text));
   if(item.timestamp){const at=btn('quiet small-action',item.timestamp,()=>showMoment(item.timestamp));at.title='Open this moment';actions.append(at);}if(extra)actions.append(extra);line.append(actions);return line;};
  const ownPick=(unit,item)=>{const pick=el('select');pick.setAttribute('aria-label','Project of the line '+item.text);pick.append(option('Same as the topic','__open__'),option('No project',''),...choicesFor(item.project_id));pick.value=item.own?item.project_id||'':'__open__';pick.disabled=busy;
@@ -4114,7 +4115,7 @@ function renderDailyAfter(meeting,busy){
  const units=daily.projects||[],projectOf=new Map(units.flatMap(unit=>unit.lines.filter(line=>line.project_id).map(line=>[line.key,projectList().find(p=>p.id===line.project_id)])));
  if(units.length){
   const picker=el('div','segmented');segmentedChoice(picker,[['person','By person'],['project','By project']],dailyView,value=>{dailyView=value;renderDailyAfter(meeting,busy);});box.append(picker);
-  if(dailyView==='project'){box.append(dailyByProject(units,labels,busy,async choices=>{await api('/api/daily/'+meeting.id+'/projects',{revision:daily.revision,projects_revision:daily.projects_revision,choices});await reload();}));return;}
+  if(dailyView==='project'){box.append(dailyByProject(units,labels,busy,async choices=>{await api('/api/daily/'+meeting.id+'/projects',{revision:daily.revision,projects_revision:daily.projects_revision,choices});await reload();},meeting.started_at||meeting.created));return;}
  }
  const draw=row=>{
   const card=el('article','daily-review-row'),actions=el('div','action-group'),project=projectOf.get(row.key);
@@ -5115,7 +5116,7 @@ function projectStage(project,items){
 // candidates (a task without a project whose repository is one of the project's); the person adds each one. No AI.
 function setupSteps(project){return [['goal','A goal',!!project.goal],['owner','An owner',!!project.owner_person_id],['target','A target date',!!project.target_date],['milestone','A first milestone',!!(project.milestones||[]).length]];}
 function setupCandidates(project,items){
- const repos=new Set((project.repositories||[]).map(r=>r.toLowerCase()));if(!repos.size)return [];
+ const repos=new Set((project.repositories||[]).map(r=>r.toLowerCase()));if(!repos.size||typeof projectTakes==='function'&&!projectTakes(project,'work'))return [];
  return items.filter(i=>i.kind==='task'&&AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed'&&!i.dismissed&&!(i.effective_project_ids||[]).length&&repos.has((i.destination_repository||'').toLowerCase()));
 }
 function projectSetup(project,data){
@@ -6356,19 +6357,22 @@ async function openManualTask(meetingId=null,{text:startText='',details:startDet
  const project=el('select');project.setAttribute('aria-label','Project');
  const initial=projectId?projectId:source?(Object.hasOwn(source,'capture_project_id')?source.capture_project_id:contextProject()):((state.meetings||[]).find(m=>m.id===meetingId)?.project_id||(view==='projects'?contextProject():($('work-project').value!=='__none__'?$('work-project').value:'')));
  fillProjects(project,initial||'','No project',[],{purpose:'work',keep:null});
+ // A new task never takes a finished project from its meeting (2026-12-20); the meeting stays as its evidence.
+ const projectNote=el('p','hint');projectNote.hidden=true;
+ const finishedNote=()=>{const own=typeof projectTakes==='function'&&projectList().find(p=>p.id===(state.meetings||[]).find(m=>m.id===meeting.value)?.project_id);projectNote.hidden=!own||projectTakes(own,'work')||!!project.value;if(!projectNote.hidden)projectNote.textContent='The meeting belongs to '+projectLabel(own)+'. Choose another project, or reopen that one.';};finishedNote();
  // A task links to one milestone of its project (2026-12-14), here as in Edit task: the list follows the project.
  const milestone=el('select');milestone.setAttribute('aria-label','Milestone');
  const milestoneOptions=()=>{const chosen=milestone.value,rows=((state.projects?.projects||[]).find(p=>p.id===project.value)?.milestones||[]).filter(m=>!m.reached).map(m=>option(m.name+(m.target_date?' · '+date(m.target_date):''),m.id));
   milestone.replaceChildren(option('No milestone',''),...rows);milestone.value=rows.some(o=>o.value===chosen)?chosen:'';milestone.closest?.('label')?.toggleAttribute('hidden',!rows.length);};
  milestone.onchange=()=>editorDirty.set(dirtyKey,true);
- let projectEdited=false;project.onchange=()=>{projectEdited=true;editorDirty.set(dirtyKey,true);milestoneOptions();};meeting.onchange=()=>{if(!projectEdited){fillProjects(project,(state.meetings||[]).find(m=>m.id===meeting.value)?.project_id||'','No project',[],{purpose:'work',keep:null});milestoneOptions();}};
+ let projectEdited=false;project.onchange=()=>{projectEdited=true;editorDirty.set(dirtyKey,true);milestoneOptions();finishedNote();};meeting.onchange=()=>{if(!projectEdited){fillProjects(project,(state.meetings||[]).find(m=>m.id===meeting.value)?.project_id||'','No project',[],{purpose:'work',keep:null});milestoneOptions();}finishedNote();};
  const actions=el('div','action-group editor-actions'),save=el('button','primary','Create task'),cancel=el('button','secondary','Cancel'),draft=btn('secondary','Draft with AI…'),improve=btn('secondary','Improve with AI');save.type=cancel.type=draft.type=improve.type='button';actions.append(cancel,draft,improve,save);
  // An action from a 1:1 starts the draft with its text, owner and due date; the person still edits and creates it.
  text.value=startText;details.value=startDetails||'';
  // A source fills the title and the description from its own text (2026-11-23), so the dialog never opens empty.
  if(source&&sourcePreview&&!startText&&!startDetails){text.value=sourcePreview.suggested_title||'';details.value=sourcePreview.suggested_details||'';}
  due.value=startDue||source?.capture_due_date||'';criterion.value=startExpected;
- const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};const grid=el('div','task-card-grid');grid.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Start date',start),label('Due date',due),label('Project',project),label('Milestone',milestone));milestoneOptions();
+ const label=(name,input)=>{const l=el('label','',name);l.append(input);return l;};const grid=el('div','task-card-grid');grid.append(label('Owner',taskFieldMark(owner,TASK_MARKS.owner)),label('Priority',taskFieldMark(priority,TASK_MARKS.priority)),label('Start date',start),label('Due date',due),(()=>{const field=label('Project',project);field.append(projectNote);return field;})(),label('Milestone',milestone));milestoneOptions();
  // New task waits for (2026-12-14) as in Edit task: the open tasks that must finish first. The server checks them.
  // The form also opens where the task list is not loaded yet; then it offers no tasks.
  const waits=[],waitsList=el('div','task-waits-list'),waitsPick=el('select');waitsPick.setAttribute('aria-label','Add a task to wait for');

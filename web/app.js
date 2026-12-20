@@ -5123,13 +5123,17 @@ function setupCandidates(project,items){
  const repos=new Set((project.repositories||[]).map(r=>r.toLowerCase()));if(!repos.size||typeof projectTakes==='function'&&!projectTakes(project,'work'))return [];
  return items.filter(i=>i.kind==='task'&&AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed'&&!i.dismissed&&!(i.effective_project_ids||[]).length&&repos.has((i.destination_repository||'').toLowerCase()));
 }
+// The milestone form lives in the Overview (2026-12-20): Add milestone goes there first, then opens the form.
+function openMilestoneForm(){if(workspaceSection!=='overview'){workspaceSection='overview';renderWorkspace();syncRoute(true);}const add=document.querySelector('.project-milestones .milestone-add');if(add){add.open=true;add.scrollIntoView({block:'center'});add.querySelector('input')?.focus();}}
 function projectSetup(project,data){
+ // Setup advice is for a project that takes work (2026-12-20): On hold, Completed, Cancelled and archived get none.
+ if(typeof projectTakes==='function'&&!projectTakes(project,'work'))return null;
  const steps=setupSteps(project),done=steps.filter(([, ,ok])=>ok).length;if(done===steps.length)return null;
  const box=el('section','project-setup'),head=el('div','milestone-top');head.append(el('h3','','Set up this project'),el('span','hint',done+' of '+steps.length+' done'));box.append(head);
  // The goal, the owner and the target date are set in the one project editor (2026-12-20).
  const list=el('ul','project-setup-steps');
  for(const [key,label,ok] of steps){const row=el('li',ok?'done':'');row.append(icon(ok?'check':'circle'),document.createTextNode(' '+label));
-  if(!ok){const go=btn('quiet small-action',key==='milestone'?'Add milestone':'Edit project',()=>{if(key==='milestone'){const add=document.querySelector('.project-milestones .milestone-add');if(add){add.open=true;add.scrollIntoView({block:'center'});add.querySelector('input')?.focus();}}else perform(()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace));});row.append(go);}
+  if(!ok){const go=btn('quiet small-action',key==='milestone'?'Add milestone':'Edit project',()=>{if(key==='milestone')openMilestoneForm();else perform(()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace));});row.append(go);}
   list.append(row);}
  box.append(list);
  const tasks=(data.items||[]).filter(i=>i.kind==='task'),counts=[[project.meetings,'meeting'],[tasks.filter(t=>AtlantaTasks.isOpen(t)&&t.acceptance_state!=='proposed'&&!t.dismissed).length,'open task'],[tasks.filter(t=>AtlantaTasks.workflow(t)==='done').length,'completed task'],[(data.items||[]).filter(i=>i.kind==='decision'&&i.status==='accepted').length,'decision'],[project.open_questions,'open question']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));
@@ -5248,7 +5252,7 @@ function renderWorkspace(){
     // The heading counts the open items; Work lists every item of the kind, also closed ones.
     if(rows.length>5)box.append(actionBtn('secondary small-action workspace-show-all','All '+title.toLowerCase()+' in Work →',async()=>{workspaceSection='work';workspaceWorkKind=kind;workspaceTaskStatus='open';renderWorkspace();syncRoute(true);}));}
   }
-  if(real&&!current.open_tasks&&!current.meetings&&setupSteps(current).some(([, ,ok])=>!ok)){const done=setupSteps(current).filter(([, ,ok])=>ok).length,note=el('div','notice project-setup-note');note.append(el('span','','Set up this project: '+done+' of 4 done.'),actionBtn('secondary small-action','Project settings',async()=>{workspaceSection='settings';renderWorkspace();syncRoute(true);}));box.append(note);}
+  if(real&&projectTakes(current,'work')&&!current.open_tasks&&!current.meetings&&setupSteps(current).some(([, ,ok])=>!ok)){const done=setupSteps(current).filter(([, ,ok])=>ok).length,note=el('div','notice project-setup-note');note.append(el('span','','Set up this project: '+done+' of 4 done.'),actionBtn('secondary small-action','Project settings',async()=>{workspaceSection='settings';renderWorkspace();syncRoute(true);}));box.append(note);}
  }else if(workspaceSection==='settings'){
   const current=data.projects.find(p=>p.id===data.project_id),real=current&&current.id!=='__none__';
   if(!real)box.append(emptyNote('Choose a project to see its settings.'));

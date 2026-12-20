@@ -4585,7 +4585,9 @@ function resultRow(result) {
  const project=result.project_id&&projectList().find(p=>p.id===result.project_id),row=el('article','entity-card result-card '+result.kind),main=el('div','entity-main'),top=el('div','entity-top'),meta=el('div','entity-meta'),chips=el('div','entity-chips');
  if(project?.color){row.classList.add('has-project-line');row.style.setProperty('--project-color',project.color);}
  const title=btn('entity-title',withDate(result.meeting_title,result.meeting_date),()=>perform(async()=>{await openMeeting(result.meeting_id);if(result.timestamp&&detail.transcript.length)showMoment(result.timestamp);else switchTab('outcomes');}));title.title='Open the meeting at this moment';
- if(project)chips.append(projectChip(project,{full:true}));top.append(title,chips);
+ if(project)chips.append(projectChip(project,{full:true}));
+ if(result.scope==='related')chips.append(statusBadge({tone:'muted',label:'Related discussion'}));else if(result.scope==='confirmed')chips.append(statusBadge({tone:'ok',label:'Put into the project'}));
+ top.append(title,chips);
  meta.append(el('span','change-kind',RESULT_LABELS[result.kind]||result.kind));
  if(result.status)meta.append(el('span','decision-status '+result.status,STATUS_LABELS[result.status]||result.status));
  const facts=[result.speaker,result.timestamp].filter(Boolean);if(facts.length)meta.append(el('span','',facts.join(' · ')));
@@ -4602,9 +4604,12 @@ async function openFind(query) {
  $('find-query').focus(); if($('find-query').value.trim()) perform(runFind);
 }
 let findSequence=0;
+// A project scope (2026-12-20, Ask Atlanta PR 2): its meetings and the confirmed parts of other meetings; related
+// discussions from every meeting only when the person turns them on, and marked as related.
+function findRelated(){const project=$('find-project').value;$('find-related-field').hidden=!project||project==='__none__';return !$('find-related-field').hidden&&$('find-related').checked;}
 async function runFind() {
- const query=$('find-query').value.trim(),sequence=++findSequence; $('find-results').replaceChildren(); if(!query) return;
- const results=await api('/api/find?'+new URLSearchParams({q:query,kind:findKind,project:$('find-project').value}));
+ findRelated();const query=$('find-query').value.trim(),sequence=++findSequence; $('find-results').replaceChildren(); if(!query) return;
+ const results=await api('/api/find?'+new URLSearchParams({q:query,kind:findKind,project:$('find-project').value,...(findRelated()?{related:'1'}:{})}));
  // A slower answer to an earlier search must not replace the newer results.
  if(sequence!==findSequence)return;
  if(!results.length){$('find-results').append(el('p','empty-content card find-empty','Nothing matches. Try fewer or other words.'));return;}
@@ -4626,7 +4631,8 @@ async function runAsk() {
  const question=$('find-query').value.trim(); if(!question) return;
  askController?.abort(); const controller=askController=new AbortController();
  const box=$('find-answer'), project=$('find-project').value; box.hidden=false; box.replaceChildren(el('p','hint','Searching…'));
- const result=await api('/api/ask',{question,project,ai:false});
+ const related=findRelated(),result=await api('/api/ask',{question,project,ai:false,related});
+ $('find-also').hidden=!result.also_searched?.length;$('find-also').textContent=result.also_searched?.length?'Also searched: '+result.also_searched.join(', '):'';
  box.replaceChildren(el('p','eyebrow','Answer from your meetings'),el('h2','',result.question));
  const list=entries=>{const wrap=el('div');for(const entry of entries){const row=el('div','prepare-question'),chips=el('div','item-meetings');chips.append(sourceChip(entry),sourceListen(entry));row.append(el('p','',entry.text),chips);wrap.append(row);}return wrap;};
  if(result.decision_question) {
@@ -4642,7 +4648,7 @@ async function runAsk() {
  const tick=()=>{waiting.textContent='Writing the answer from '+result.sources.length+' passages · '+Math.round((Date.now()-started)/1000)+' s. A local model can take several minutes.';};
  tick(); const timer=setInterval(tick,1000); written.append(waiting,stop);
  try {
-  const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,project}),signal:controller.signal});
+  const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,project,related}),signal:controller.signal});
   const full=await response.json(); if(!response.ok) throw new Error(full.error||'Request failed');
   written.replaceChildren();
   if(full.ai?.found){written.append(markdownBlock(full.ai.answer));const cites=el('div','item-meetings');cites.append(el('span','hint','Sources'));
@@ -4709,7 +4715,7 @@ showAdvanced(stored('settings-advanced')==='1');
 
 $('find-form').onsubmit=event=>{event.preventDefault();$('find-answer').hidden=true;perform(runFind);};
 $('find-ask').onclick=()=>perform(runAsk);
-$('find-project').onchange=()=>perform(runFind);
+$('find-project').onchange=()=>perform(runFind);$('find-related').onchange=()=>perform(runFind);
 $('open-find').onclick=()=>openFind();
 // The server says when something changed; the tab loads data only then, and not at all while it is hidden.
 let events=null, refreshing=false, refreshPending=false, pendingChanged=[];

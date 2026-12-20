@@ -640,7 +640,14 @@ question and a "but only if …" after it. Windows of one meeting that touch bec
 transcript windows share one size budget (about 14,000 characters; notes take at most a share of it while transcript
 windows wait). **Evidence for the answer** lists each passage as it goes to the model, and a line says how much of what
 matched it uses, for example "Uses 66 passages from 28 meetings · 120 matches in 36 meetings; the rest did not fit". The
-evidence is chosen by code; no AI reads anything to choose it. For a decision without a confirmed
+evidence is chosen by code; no AI reads anything to choose it.
+
+**Names and projects** (2026-12-20): a question that uses the name, short code or another name of a project, or a term or
+variant of the vocabulary, also finds the other registered names; **Also searched** lists them. A project filter covers the
+meetings of the project and, in other meetings, only what is confirmed for it: notes lines and daily topics that you put
+into the project, saved excerpts and notes passages, and the project's tasks and decisions. **Include related discussions**
+(off by default) also searches every other meeting for the project's names; those results say **Related discussion**, and
+nothing changes a project link. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
 A local model can take several minutes; the answer shows the time and a **Stop waiting** button. A local

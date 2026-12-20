@@ -1670,6 +1670,7 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-matching{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}#project-matching>summary{cursor:pointer;color:var(--text-secondary)}
 .project-details .milestone-top .project-edit{margin-left:auto}
 #workspace-more .menu-items>button{text-align:left}
+.ask-evidence{margin:8px 0}.ask-evidence-row{display:grid;gap:4px;padding:6px 0;border-top:1px solid var(--line)}.ask-evidence-text{margin:0;white-space:pre-wrap;color:var(--text-normal)}
 .project-picker.note-projects{display:inline-flex}.discussed-card{display:grid;gap:4px}.discussed-line{margin:0;display:flex;gap:6px;align-items:baseline}
 .selection-toolbar{position:fixed;z-index:40;display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px var(--shadow-strong,rgba(0,0,0,.18))}
 .selection-toolbar>button{background:transparent;color:var(--text-strong);padding:4px 10px;border-radius:6px;font-size:var(--font-sm);font-weight:var(--weight-medium)}.selection-toolbar>button:hover{background:var(--surface)}

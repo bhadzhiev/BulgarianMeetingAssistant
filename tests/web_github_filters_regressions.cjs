@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8');
+// GitHub PR 3 (2026-12-20): author, assignee, label, created, no activity and bots filter the cached items on this Mac.
+const pick=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
+const c=vm.createContext({state:{people:[{name:'Maria Ivanova',github:{id:2}}]},Date});
+vm.runInContext(pick('function ghPerson(','function renderGitHubList(')+';this.match=ghMatches;this.text=ghSearchText;',c);
+const now=Date.parse('2026-12-20T12:00:00Z'),ago=d=>new Date(now-d*864e5).toISOString();
+const a={title:'Fix SAP printing',number:127,repository:'x/print',updated:ago(20),meta:{author:{id:'9',login:'ivan'},assignees:[],created:ago(40),labels:['bug'],milestone:'January'}};
+const b={title:'Bump undici',number:5,repository:'x/web',updated:ago(1),meta:{author:{id:'3',login:'dependabot[bot]',bot:true},assignees:[{id:'2',login:'maria'}],created:ago(2),labels:[]}};
+const f=(v={})=>Object.assign({author:'',assignee:'',label:'',created:'',idle:'',bots:false},v);
+const pickRows=v=>[a,b].filter(r=>c.match(r,f(v),now)).map(r=>r.number);
+assert.deepEqual(pickRows({author:'9'}),[127]);
+assert.deepEqual(pickRows({assignee:'__none__'}),[127],'Unassigned');assert.deepEqual(pickRows({assignee:'2'}),[5]);
+assert.deepEqual(pickRows({label:'bug'}),[127]);
+assert.deepEqual(pickRows({created:'7'}),[5]);assert.deepEqual(pickRows({created:'older'}),[127]);
+assert.deepEqual(pickRows({idle:'14'}),[127],'no activity for 14 days or more');
+assert.deepEqual(pickRows({bots:true}),[127],'Hide bots');
+assert.deepEqual([{title:'x',number:1,meta:undefined}].filter(r=>c.match(r,f({author:'9'}),now)),[],'an old row without metadata does not match a person filter');
+assert(c.text(b).includes('maria ivanova')&&c.text(b).includes('dependabot[bot]'),'search finds people by People name and login');
+assert(c.text(a).includes('bug')&&c.text(a).includes('january'),'search finds labels and the milestone');
+for(const id of ['github-author-filter','github-assignee-filter','github-label-filter','github-created-filter','github-idle-filter','github-hide-bots','github-filter-reset'])assert(html.includes('id="'+id+'"'),id);
+assert.match(app,/&&\(!query\|\|ghSearchText\(r\)\.includes\(query\)\)&&ghMatches\(r,filters\)\);/);
+console.log('GitHub filters regression PASS: author, assignee, label, created, no activity, bots and a wider search.');

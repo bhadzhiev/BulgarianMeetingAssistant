@@ -2800,7 +2800,7 @@ async function loadGitHub(){
  renderGitHubKinds();
  const repos=[...new Set(ghItems.map(r=>r.repository))].sort((a,b)=>a.localeCompare(b)),select=$('github-repo-filter'),old=select.value;
  select.replaceChildren(option('All repositories · '+ghItems.length,''),...repos.map(name=>option(name+' · '+ghItems.filter(r=>r.repository===name).length,name)));select.value=repos.includes(old)?old:'';
- renderGitHubList();
+ if(typeof fillGitHubFilters==='function')fillGitHubFilters();renderGitHubList();
  if(!ghItem)emptyState($('github-detail'),ghItems.length?'Choose an issue or a pull request above to read it here.':'');
  if(ghWasRunning&&!status.job.running){lastTasks='';await loadTasks();if(ghItem)await openGitHubItem(ghItem);}ghWasRunning=status.job.running;
  if(ghTimer)clearTimeout(ghTimer);ghTimer=null;if(status.job.running&&view==='tasks'&&workTab==='github'&&!document.hidden)ghTimer=setTimeout(()=>perform(loadGitHub),1500);
@@ -2814,14 +2814,40 @@ function ghRowMeta(r){const m=r.meta;if(!m)return '';const parts=[m.author&&'by 
  if(r.kind==='pull_request'){parts.push(m.draft?'Draft':(m.requested_reviewers||[]).length?'Review: '+m.requested_reviewers.map(ghPerson).join(', '):'');if(m.mergeable==='no')parts.push('Conflicts');}
  else parts.push((m.assignees||[]).length?'→ '+m.assignees.map(ghPerson).join(', '):'Unassigned');
  parts.push(m.created&&ghAge(m.created)+' old',...(m.labels||[]).slice(0,2).map(l=>typeof l==='string'?l:l.name));return parts.filter(Boolean).join(' · ');}
+// Filters on the open items (2026-12-20, GitHub PR 3): author, assignee, label, created, no activity and bots, from the
+// metadata of the cached items. They narrow the list on this Mac and send nothing to GitHub.
+const GH_FILTERS=['author','assignee','label','created','idle'];
+function ghLabels(m){return (m?.labels||[]).map(l=>typeof l==='string'?l:l.name);}
+function ghFilterValues(){const f={};for(const key of GH_FILTERS)f[key]=$('github-'+key+'-filter').value;f.bots=$('github-hide-bots').checked;return f;}
+function ghMatches(r,f,now=Date.now()){const m=r.meta||{},assignees=m.assignees||[];
+ if(f.author&&m.author?.id!==f.author)return false;
+ if(f.assignee==='__none__'?assignees.length>0:f.assignee&&!assignees.some(p=>p.id===f.assignee))return false;
+ if(f.label&&!ghLabels(m).includes(f.label))return false;
+ if(f.created){const t=Date.parse(m.created||'');if(!t)return false;const days=(now-t)/864e5;if(f.created==='older'?days<=30:days>Number(f.created))return false;}
+ if(f.idle){const t=Date.parse(r.updated||m.updated||'');if(!t||now-t<Number(f.idle)*864e5)return false;}
+ if(f.bots&&m.author?.bot)return false;
+ return true;}
+function ghSearchText(r){const m=r.meta||{},people=[m.author,...(m.assignees||[]),...(m.requested_reviewers||[])].filter(Boolean);
+ return [r.title,'#'+r.number,r.repository,...people.flatMap(p=>[p.login,ghPerson(p)]),...ghLabels(m),m.milestone?.title||m.milestone].filter(Boolean).join(' ').toLocaleLowerCase();}
+function fillGitHubFilters(){
+ const people=new Map(),assignees=new Map(),labels=new Set();
+ for(const r of ghItems){const m=r.meta||{};if(m.author)people.set(m.author.id,m.author);for(const p of m.assignees||[])assignees.set(p.id,p);for(const l of ghLabels(m))labels.add(l);}
+ const fill=(id,first,extra,rows)=>{const select=$(id),old=select.value;select.replaceChildren(option(first,''),...extra,...rows);select.value=[...select.options].some(o=>o.value===old)?old:'';};
+ const byName=map=>[...map.values()].map(p=>[ghPerson(p),p.id]).sort((a,b)=>a[0].localeCompare(b[0])).map(([name,id])=>option(name,id));
+ fill('github-author-filter','Anyone',[],byName(people));fill('github-assignee-filter','Anyone',[option('Unassigned','__none__')],byName(assignees));
+ fill('github-label-filter','Any label',[],[...labels].sort((a,b)=>a.localeCompare(b)).map(l=>option(l,l)));
+}
 function renderGitHubList(){
  const query=$('github-search').value.trim().toLocaleLowerCase(),repo=$('github-repo-filter').value,list=$('github-items');const focused=list.contains(document.activeElement);
- const rows=ghItems.filter(r=>(ghKind==='all'||r.kind===ghKind)&&(!repo||r.repository===repo)&&(!query||(r.title+' #'+r.number).toLocaleLowerCase().includes(query)));
+ const filters=ghFilterValues(),active=GH_FILTERS.filter(key=>filters[key]).length+(filters.bots?1:0);$('github-filter-count').textContent=active?'('+active+')':'';
+ const rows=ghItems.filter(r=>(ghKind==='all'||r.kind===ghKind)&&(!repo||r.repository===repo)&&(!query||ghSearchText(r).includes(query))&&ghMatches(r,filters));
  list.replaceChildren(...rows.map(r=>sourceRow(r.issue_id===ghItem,[el('span','row-tag '+(r.kind==='issue'?'issue':'pr'),r.kind==='issue'?'Issue':'PR'),el('span','row-who',r.repository.split('/')[1]),el('span','row-number','#'+r.number),(()=>{const cell=el('span','row-main'),line=ghRowMeta(r);cell.append(sourceTitle('strong',r.title,sourceTasks('github','issue:'+r.issue_id)));if(line)cell.append(el('span','row-meta',line));return cell;})(),el('span','row-when',relTime(Date.parse(r.updated)))],()=>openGitHubItem(r.issue_id))));
  if(focused)list.querySelector('.selected')?.focus();
  if(!rows.length)emptyState(list,ghItems.length?'No item matches this filter.':ghState.last_sync?'Nothing open here. Good news.':ghWasRunning?'Syncing the open items…':'No cached items. Choose Sync to try again.');
 }
-$('github-search').oninput=$('github-repo-filter').onchange=renderGitHubList;listKeys($('github-items'));
+$('github-search').oninput=$('github-repo-filter').onchange=renderGitHubList;
+for(const key of GH_FILTERS)$('github-'+key+'-filter').onchange=renderGitHubList;$('github-hide-bots').onchange=renderGitHubList;
+$('github-filter-reset').onclick=()=>{for(const key of GH_FILTERS)$('github-'+key+'-filter').value='';$('github-hide-bots').checked=false;renderGitHubList();};listKeys($('github-items'));
 function ghFacts(r){
  const m=r.meta,box=el('dl','gh-facts');if(!m){box.append(el('dd','hint','People, dates and labels show after the next sync.'));return box;}
  const add=(label,value)=>{if(value==null||value==='')return;box.append(el('dt','',label));const dd=el('dd');if(value instanceof Node)dd.append(value);else dd.textContent=value;box.append(dd);};

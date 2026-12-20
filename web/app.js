@@ -5010,7 +5010,8 @@ function riskBlock(project){
   const actions=el('div','action-group'),edit=el('details','milestone-edit');edit.append(el('summary','','Edit'),riskForm(project,row));
   actions.append(actionBtn('secondary small-action',row.open?'Close':'Reopen',()=>changeRisk({project_id:project.id,action:row.open?'close':'reopen',id:row.id})),edit,
    actionBtn('quiet danger-text small-action','Delete…',async()=>{if(!(await ask('Delete the risk "'+row.text+'"?',{ok:'Delete',danger:true})))return;await changeRisk({project_id:project.id,action:'delete',id:row.id});toast('Risk deleted');}));
-  line.append(main,actions);box.append(line);
+  // An archived project keeps its risks as they were (2026-12-20): no change until it is restored.
+  line.append(main,...(project.archived?[]:[actions]));box.append(line);
  }
  if(projectTakes(project,'work'))add.append(el('summary','','＋ Risk'),riskForm(project,null)),box.append(add);
  return box;
@@ -5149,7 +5150,7 @@ function milestoneBlock(project){
   actions.append(actionBtn((row.ready?'primary':'secondary')+' small-action',row.reached?'Reopen':'Mark reached',()=>changeMilestone({project_id:project.id,action:row.reached?'reopen':'reach',id:row.id})));
   const edit=el('details','milestone-edit');edit.append(el('summary','','Edit'),milestoneForm(project,row));
   actions.append(edit,actionBtn('quiet danger-text small-action','Delete…',async()=>{if(!(await ask('Delete the milestone '+row.name+'? '+AtlantaUX.count(row.total,'linked task')+' stay in the project without it.',{ok:'Delete',danger:true})))return;await changeMilestone({project_id:project.id,action:'delete',id:row.id});toast('Milestone deleted');}));
-  line.append(main,actions);box.append(line);
+  line.append(main,...(project.archived?[]:[actions]));box.append(line);
  }
  if(projectTakes(project,'work'))add.append(el('summary','','＋ Milestone'),milestoneForm(project,null)),box.append(add);
  return box;
@@ -5171,10 +5172,10 @@ function shownProjects(projects,stage,search){
  const rank=p=>p.new_work?.length?1:HEALTH_ORDER[p.health?.state]??4;
  return found.sort((a,b)=>rank(a)-rank(b)||(b.open_tasks||0)-(a.open_tasks||0)||a.name.localeCompare(b.name));
 }
-function projectCard(project){
+function projectCard(project,{everyStage=false}={}){
  const card=el('button','project-card'),head=el('div','project-card-head'),health=PROJECT_HEALTH[project.health?.state];head.append(projectDot(project),el('strong','',project.name));if(project.short_code)head.append(el('span','project-code',project.short_code));
  if(project.color){card.classList.add('has-project-line');card.style.setProperty('--project-color',project.color);}
- if(stageBadge(project))head.append(stageBadge(project));if(project.new_work?.length)head.append(statusBadge({tone:'warn',label:'New work'}));
+ if(stageBadge(project))head.append(stageBadge(project));else if(everyStage&&!project.archived)head.append(statusBadge({tone:'ok',label:'Active'}));if(project.archived&&everyStage)head.append(statusBadge({tone:'muted',label:'Archived'}));if(project.new_work?.length)head.append(statusBadge({tone:'warn',label:'New work'}));
  const ended=['completed','cancelled'].includes(project.lifecycle);if(ended&&project.open_tasks)head.append(statusBadge({tone:'warn',label:AtlantaUX.count(project.open_tasks,'open task')}));
  if(!ended&&health&&project.health.state!=='no_plan')head.append(statusBadge({tone:health[0],label:health[1]}));card.append(head);
  // The badge alone says nothing: the reasons do.
@@ -5191,9 +5192,11 @@ function renderProjectBrowser(data){
  const counts={};for(const project of data.projects)if(project.id!=='__none__')counts[projectStageKey(project)]=(counts[projectStageKey(project)]||0)+1;
  if(!counts[projectStageShown]&&projectStageShown!=='active')projectStageShown='active';
  const stages=[...Object.entries(PROJECT_STAGE).map(([key,[,label]])=>[key,label]),['archived','Archived']].filter(([key])=>key==='active'||counts[key]);
- $('workspace-stages').hidden=stages.length<2;segmentedChoice($('workspace-stages'),stages.map(([key,label])=>[key,label+' · '+(counts[key]||0)]),projectStageShown,value=>{projectStageShown=value;search.value='';renderProjectBrowser(data);});
+ $('workspace-stages').hidden=stages.length<2;segmentedChoice($('workspace-stages'),stages.map(([key,label])=>[key,label+' · '+(counts[key]||0)]),search.value.trim()?'':projectStageShown,value=>{projectStageShown=value;search.value='';renderProjectBrowser(data);});
  search.hidden=Object.values(counts).reduce((a,b)=>a+b,0)<7;search.oninput=()=>renderProjectBrowser(data);
- const rows=shownProjects(data.projects,projectStageShown,search.value),loose=data.projects.find(p=>p.id==='__none__');cards.replaceChildren(...rows.map(projectCard));
+ // Search covers every stage (2026-12-17); since 2026-12-20 it says so, no stage stays selected, and each card shows its stage.
+ const searching=!!search.value.trim(),rows=shownProjects(data.projects,projectStageShown,search.value),loose=data.projects.find(p=>p.id==='__none__');
+ cards.replaceChildren(...(searching?[el('p','project-search-scope','Search covers every stage.')]:[]),...rows.map(project=>projectCard(project,{everyStage:searching})));
  if(!rows.length)cards.append(emptyNote(search.value?'No project has this name.':'No projects in this stage. Choose ＋ New project.'));
  if(loose&&!search.value&&projectStageShown==='active'&&(loose.open_tasks||loose.meetings))cards.append(projectCard({...loose,name:'Without a project'}));
 }
@@ -5202,7 +5205,7 @@ function renderWorkspace(){
  renderProjectBrowser(data);
  const activeSection=['task','decision','question'].includes(workspaceSection)?'work':workspaceSection;
  for(const b of $('workspace-tabs').querySelectorAll('button')){const on=b.dataset.section===activeSection;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));const count=b.dataset.section==='meetings'?data.meetings.length:b.dataset.section==='work'?data.items.length:b.dataset.section==='conversations'?(data.conversations||[]).length:0;const title={overview:'Overview',work:'Work',meetings:'Meetings',timeline:'Timeline',conversations:'Conversations'}[b.dataset.section];b.textContent=title+(count?' · '+count:'');}
- const extraSection={sources:'Sources'}[activeSection];$('workspace-more-label').textContent='...';$('workspace-more-label').setAttribute('aria-label','More project sections'+(extraSection?' · '+extraSection+' selected':''));$('workspace-more-label').title='More project sections'+(extraSection?' · '+extraSection+' selected':'');$('workspace-more-label').classList.toggle('selected',!!extraSection);renderProjectMenu(data.projects.find(p=>p.id===data.project_id),data.items||[]);
+ const extraSection={sources:'Sources'}[activeSection];$('workspace-more-label').textContent='...';$('workspace-more-label').setAttribute('aria-label','Project menu'+(extraSection?' · '+extraSection+' selected':''));$('workspace-more-label').title='Project menu: Sources and project actions'+(extraSection?' · '+extraSection+' selected':'');$('workspace-more-label').classList.toggle('selected',!!extraSection);renderProjectMenu(data.projects.find(p=>p.id===data.project_id),data.items||[]);
  const box=$('workspace-content');box.replaceChildren();box.hidden=!data.project_id&&workspaceSection==='overview';if(box.hidden)return;
  const today=state.task_summary?.today||new Date().toLocaleDateString('en-CA');
  const archived=new Set(data.projects.filter(p=>p.archived).map(p=>p.id));

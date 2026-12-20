@@ -21,6 +21,8 @@ class LifecycleBackupTests(unittest.TestCase):
         self.meeting = meeting
         self.task = self.s.create_task(dict(text='Clean the filter', request_id='a' * 32, project_id=self.garden))['id']
         self.s.change_scope('projects', self.garden, 'lifecycle', value='completed')
+        self.stone = self.s.change_milestone(dict(project_id=self.pond, action='add', name='Fish in'))['id']
+        self.risk = self.s.change_risk(dict(project_id=self.pond, action='add', text='Frost', impact='low'))['id']
         self.s.change_scope('projects', self.pond, 'lifecycle', value='on_hold')
         self.s.change_scope('projects', self.pond, 'archive')
 
@@ -65,7 +67,13 @@ class LifecycleBackupTests(unittest.TestCase):
                 self.s.change_scope('projects', self.pond, action, value=value)
         with self.assertRaisesRegex(ValueError, 'Pond is archived'):
             self.s.set_project_repositories(self.pond, ['garden/pump'])
+        # Its milestones and risks stay as they were too (2026-12-20).
+        for change in (lambda: self.s.change_milestone(dict(project_id=self.pond, action='reach', id=self.stone)),
+                       lambda: self.s.change_risk(dict(project_id=self.pond, action='close', id=self.risk))):
+            with self.assertRaisesRegex(ValueError, 'Pond is archived. Restore it before you change it'):
+                change()
         self.s.change_scope('projects', self.pond, 'restore')
+        self.s.change_milestone(dict(project_id=self.pond, action='reach', id=self.stone))
         pond = self.s.projects.get('projects', self.pond)
         self.assertEqual((pond['lifecycle'], pond.get('archived')), ('on_hold', False))
         self.s.change_scope('projects', self.pond, 'rename', name='Lake')

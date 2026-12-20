@@ -1671,6 +1671,7 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .project-details .milestone-top .project-edit{margin-left:auto}
 #workspace-more .menu-items>button{text-align:left}
 .project-top .project-edit{margin-left:auto}.project-shortcuts{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0}.project-shortcut{font-weight:var(--weight-medium);color:var(--accent-strong);text-decoration:none}.project-shortcut:hover{text-decoration:underline}
+.project-search-scope{grid-column:1/-1;margin:0;color:var(--text-secondary);font-size:var(--font-sm)}
 .project-facts{margin:2px 0;color:var(--text-secondary);font-size:var(--font-sm)}
 .project-goal-line{margin:6px 0 2px;color:var(--text-strong);white-space:pre-wrap;max-width:760px}.project-description>summary{cursor:pointer;color:var(--text-secondary)}.project-description>p{white-space:pre-wrap;max-width:760px;margin:4px 0}
 .menu-items>.menu-separator{border:0;border-top:1px solid var(--line);margin:4px 0}.menu-items>p.project-menu-stage{margin:0;padding:5px 10px}

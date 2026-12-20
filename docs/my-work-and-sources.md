@@ -285,7 +285,11 @@ conversation does the same. Its people and message count then show in the list. 
 their messages when you open them. The list is sorted by the latest activity in Google Chat.
 Direct messages without activity in the last 30 days are hidden. A note says how many, and a search
 still finds them. Group chats and spaces always show. Named spaces use their names; a group chat
-without a name shows its people after its messages are synced. System membership messages are
+without a name shows its people after its messages are synced. People are told apart by their Chat user id, each
+with its newest name, and you are the user id of the connected Google account, not a guess from names (2026-12-20).
+Your messages are marked as yours, and you are left out of a conversation's name. An unnamed conversation without
+messages shows "Direct message" or "Group chat" until its messages are synced; member names would need another
+Google permission. A search also finds a conversation by the name of one of its people. System membership messages are
 excluded by the provider. This view covers conversations the signed-in user can access, not the whole organization.
 
 New messages and older history are two separate reads (2026-12-20). **Sync conversation** reads from

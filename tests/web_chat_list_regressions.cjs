@@ -10,7 +10,8 @@ assert.equal(c.chatQuiet({type:'DIRECT_MESSAGE',last:now/1000-2*day},now),false)
 assert.equal(c.chatQuiet({type:'GROUP_CHAT',last:0},now),false,'group chats and spaces always show');
 assert.equal(c.chatQuiet({type:'SPACE',last:0},now),false);
 const list=slice('function renderChatList(','\n$(\'chat-search\')');
-assert.match(list,/query\?chatLabel\(s\)\.toLocaleLowerCase\(\)\.includes\(query\):!chatQuiet\(s\)\|\|s\.name===chatSpace/);
+// Since 2026-12-20 a search also matches the names of the people of a conversation.
+assert.match(list,/query\?\[chatLabel\(s\),\.\.\.chatPeople\(s,\{me:true\}\)\]\.join\(' '\)\.toLocaleLowerCase\(\)\.includes\(query\):!chatQuiet\(s\)\|\|s\.name===chatSpace/);
 assert.match(list,/' without activity in the last 30 days hidden\. Search to find one\.'/);
 // The list refreshes itself when Chat opens and the last refresh is older than 10 minutes.
 const load=slice('async function loadChat(','\nconst CHAT_LIST_AGE');

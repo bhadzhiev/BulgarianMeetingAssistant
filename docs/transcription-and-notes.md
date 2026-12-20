@@ -632,8 +632,15 @@ decisions with their current status. Matches are highlighted, and each result op
 
 1. At once, without AI, it shows whether a **confirmed** (accepted) decision matches, and lists proposed
    decisions that are not confirmed. If there is none, it says **No confirmed decision found**.
-2. Then the notes provider (**Settings → Notes**) writes a short answer from the 12 best passages only.
-   It must cite them; an answer without valid citations is not shown. For a decision without a confirmed
+2. Then the notes provider (**Settings → Notes**) writes a short answer from the found evidence only.
+   It must cite it; an answer without valid citations is not shown.
+
+**The evidence** (2026-12-20, `app/retrieval.py`): a transcript hit comes with the turns around it, so a "Yes" keeps its
+question and a "but only if …" after it. Windows of one meeting that touch become one passage. Notes, work items and
+transcript windows share one size budget (about 14,000 characters; notes take at most a share of it while transcript
+windows wait). **Evidence for the answer** lists each passage as it goes to the model, and a line says how much of what
+matched it uses, for example "Uses 66 passages from 28 meetings · 120 matches in 36 meetings; the rest did not fit". The
+evidence is chosen by code; no AI reads anything to choose it. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
 A local model can take several minutes; the answer shows the time and a **Stop waiting** button. A local

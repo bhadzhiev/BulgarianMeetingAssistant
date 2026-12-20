@@ -2590,13 +2590,25 @@ class MeetingService:
         """An answer only from the passages that search finds, with a separate check for confirmed decisions."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError('Type a question')
-        results = self.find(question, project=project)
-        order = {'decision': 0, 'task': 1, 'transcript': 3, 'draft': 3}
+        from . import retrieval
+        results = self.find(question, project=project, limit=retrieval.CANDIDATES)
         # A replaced decision is no longer in force: it is not proposed and it is not an answer source.
         current = [r for r in results if not (r['kind'] == 'decision' and r['status'] == 'superseded')]
-        sources = sorted(current, key=lambda r: order.get(r['kind'], 2))[:12]
+        # The evidence (2026-12-20, Ask Atlanta PR 1): transcript hits with the turns around them, notes and items in one
+        # budget, ranked by the search; the coverage says how much of what matched the answer used.
+        cache = {}
+        def transcript(meeting_id):
+            if meeting_id not in cache:
+                directory = self.library.directory(meeting_id)
+                cache[meeting_id] = read_json(directory / 'transcript.json', None) or read_json(directory / 'live-transcript.json', [])
+            return cache[meeting_id]
+        picked = retrieval.select(current, transcript)
+        sources = picked['sources']
+        for source in sources:
+            if source.get('window'):
+                source['timestamp'] = time_stamp(source['start'] or 0)
         decisions = [r for r in current if r['kind'] == 'decision']
-        result = dict(question=question.strip(), sources=sources, decision_question=bool(search.DECISION_QUESTION.search(question)),
+        result = dict(question=question.strip(), sources=sources, coverage=picked['coverage'], decision_question=bool(search.DECISION_QUESTION.search(question)),
                       confirmed=[r for r in decisions if r['status'] == 'accepted'][:5],
                       proposed=[r for r in decisions if r['status'] != 'accepted'][:5], ai=None, ai_error=None,
                       provider=self.settings.get('summarizer', 'none'))

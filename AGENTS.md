@@ -106,6 +106,9 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   (2026-12-17), and `Registry.save` takes a failed change back from the memory, so a later save never writes it.
 - A series belongs to one project or to the team (`project_id` is null, 2026-12-16). A meeting in a team series keeps its own
   project, because tasks without a project take the project of their meeting.
+- Answer evidence (2026-12-20, Ask Atlanta PR 1, `app/retrieval.py`): transcript hits become windows with their turns,
+  windows merge, notes and windows share one budget, and `coverage` reports what matched and what was used; say when
+  coverage is incomplete.
 - Projects of single notes lines (2026-12-20): `daily-projects.json` also keeps `notes` choices (`daily_projects.save_notes`,
   `note_projects`, `note_moments`) for every meeting type; write the file only through `_write`, which keeps the other parts.
 - The project of a daily topic is the person's choice (`daily-projects.json` of the meeting, 2026-12-17). It keeps the moments of the topic,

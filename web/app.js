@@ -4612,6 +4612,15 @@ async function runFind() {
   const group=el('section','result-group'),list=el('div','entity-list'); list.append(...rows.map(resultRow)); group.append(el('h2','',title+' · '+rows.length),list); $('find-results').append(group); }
 }
 let askController=null;
+// The evidence of an answer (2026-12-20, Ask Atlanta PR 1): how much of what matched the answer uses, and each passage as it
+// goes to the model, transcript windows with their turns. Incomplete coverage is said, never hidden.
+function coverageText(c){if(!c)return '';const parts=['Uses '+AtlantaUX.count(c.used,'passage')+' from '+AtlantaUX.count(c.meetings_used,'meeting')];
+ if(!c.complete)parts.push(c.matched+' matches in '+AtlantaUX.count(c.meetings_matched,'meeting')+'; the rest did not fit. Ask a narrower question for more.');return parts.join(' · ');}
+function askEvidence(result){
+ if(!result.sources?.length)return [];const box=el('details','ask-evidence');box.append(el('summary','','Evidence for the answer · '+AtlantaUX.count(result.sources.length,'passage')));
+ result.sources.forEach((source,i)=>{const row=el('div','ask-evidence-row'),chips=el('div','item-meetings');const chip=sourceChip(source);chip.textContent='['+(i+1)+'] '+chip.textContent;chips.append(chip,sourceListen(source));row.append(chips,el('p','ask-evidence-text',source.text));box.append(row);});
+ return [el('p','hint ask-coverage',coverageText(result.coverage)),box];
+}
 // The check for confirmed decisions and the passages come at once; the written answer can take minutes.
 async function runAsk() {
  const question=$('find-query').value.trim(); if(!question) return;
@@ -4626,7 +4635,7 @@ async function runAsk() {
   box.append(status); if(result.confirmed.length) box.append(list(result.confirmed));
   if(result.proposed.length) box.append(el('p','hint','Proposed or waiting for review, not confirmed:'),list(result.proposed));
  }
- const written=el('div','ai-answer'); box.append(written); await runFind();
+ const written=el('div','ai-answer'); box.append(written,...askEvidence(result)); await runFind();
  if(!result.sources.length){written.append(el('p','hint','Nothing in your meetings matches this question.'));return;}
  if(result.provider==='none'){written.append(el('p','hint','Choose a notes provider in Settings → Notes & AI to get a written answer. The passages below are the sources.'));return;}
  const waiting=el('p','hint'), stop=el('button','quiet','Stop waiting'), started=Date.now(); stop.type='button'; stop.onclick=()=>controller.abort();

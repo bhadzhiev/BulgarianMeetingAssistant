@@ -62,7 +62,7 @@ assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/
  const steps=vm.runInContext(slice('// An Ongoing project (2026-12-20) needs no target date','function setupCandidates(')+';setupSteps',c);
  assert.deepEqual([...steps({kind:'ongoing'})].map(([key])=>key),['goal','owner']);assert.deepEqual([...steps({})].map(([key])=>key),['goal','owner','target','milestone']);
  // The places that edit a project open this editor, and nothing is edited in two places.
- assert(app.includes("actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace))"));
+ assert(app.includes("top.append(actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===current.id)||current,loadWorkspace)))"),'the Overview header opens the editor');
  assert(app.includes("action('Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace))"),'the ⋯ menu opens the editor');
  assert.doesNotMatch(app,/action:'(goal|names|details)',value/,'the goal, other names, owner and dates are saved only by the editor');
  assert.match(app,/const PROJECT_SCHEDULE=\{late:\['danger','Late'\],at_risk:\['warn','At risk'\],set:\['ok','Planned'\]\};/);

@@ -10,8 +10,12 @@ meetings, tasks, decisions, questions and linked source evidence together.
 the next milestone and the owner. Choose a stage above the cards, or search by name or other name in every stage. A
 project opens with **Now**, its milestones, risks and open work.
 
+**The project at a glance** (2026-12-20, supersedes the Project details list): the Overview starts with the short code,
+the type, the owner and the dates, the GitHub repositories and named links (they open in the browser), the goal and the
+folded **Project description**, with **Edit project** beside the name.
+
 **One place to manage a project** (2026-12-20, supersedes **⋯ → Project settings**): the Overview shows the setup advice
-and **Project details**, and the project **⋯** menu has **Edit project**, the stage actions, **Archive project…** (or
+and the project at a glance, and the project **⋯** menu has **Edit project**, the stage actions, **Archive project…** (or
 **Restore project**) and, apart at the end, **Delete project…**, which asks first. An old `section=settings` address
 opens the Overview. **Settings → Projects** is a directory: each project shows its stage and **Open in Projects**, and
 the series of recurring meetings stay managed there.
@@ -173,7 +177,7 @@ brings it back. Only open high-impact risks change the health. A restored projec
 
 ### Project owner and dates
 
-**Project details** in the Overview show the owner and dates (2026-12-15); **Edit project** changes them. Choose the
+The Overview shows the owner and dates (2026-12-15); **Edit project** changes them. Choose the
 owner from People, and set an optional start date and target date; the start cannot be after the target. They are stored
 in `projects.json`. The project card shows the owner, the start date and the target date.
 

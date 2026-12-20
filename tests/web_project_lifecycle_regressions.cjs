@@ -21,7 +21,7 @@ assert.match(stage,/'\\n\\nOpen work stays open\. Close or move it yourself\.':'
 assert.match(stage,/if\(!\(await ask\(text,\{ok:left\.length\?verb\+' anyway':verb\+' project',cancel:'Not now'\}\)\)\)return;/);
 assert.match(stage,/api\('\/api\/projects\/change',\{kind:'projects',id:project\.id,action:'lifecycle',value\}\)/);
 assert.match(app,/if\(current&&stageBadge\(current\)\)title\.append\(' ',stageBadge\(current\)\);/);
-assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectSetup\(current,data\),projectDetails\(current\),projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
+assert.match(app,/box\.append\(\.\.\.projectHeader\(current\),projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectSetup\(current,data\),projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 assert.match(app,/el\('strong','',project\.name\)\);[\s\S]*?if\(stageBadge\(project\)\)head\.append\(stageBadge\(project\)\);/);
 assert.match(css,/\.project-stage\{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:8px 0\}/);
 console.log('Project lifecycle UI PASS: menu actions, badges, review before completing.');

@@ -8,7 +8,7 @@ assert.ok(src.includes("emptyNote('No projects yet. Choose ＋ New project.')"),
 (async()=>{
  const buttons={},calls=[];let spec={name:'Platform',color:'#5b8def'};
  const c=vm.createContext({state:{projects:[]},lastProjects:'x',$:id=>(buttons[id]=buttons[id]||{}),perform:fn=>fn(),leaveEdits:async()=>true,
-  askProject:async()=>spec,api:async(path,body)=>{calls.push([path,body]);return {id:'p1',projects:[{id:'p1',name:body.name}]};},
+  askProject:async()=>spec,sameNameProject:async()=>false,api:async(path,body)=>{calls.push([path,body]);return {id:'p1',projects:[{id:'p1',name:body.name}]};},
   syncProjects:()=>calls.push('sync'),renderProjectSettings:()=>calls.push('render'),fillProjects(){},option(){},loadWorkspace:async()=>calls.push('workspace')});
  vm.runInContext(src.slice(src.indexOf('async function createProject('),src.indexOf('\n',src.indexOf("$('settings-new-project').onclick="))),c);
  await buttons['settings-new-project'].onclick();

@@ -3816,7 +3816,7 @@ function syncScopeSeries(value) {
  $('scope-series-name').hidden=$('scope-series').value!=='__new__';
 }
 function openScopeDialog(d) {
- clearError(); fillProjects($('scope-project'),d.project_id,'No project',[option('New project…','__new__')],{purpose:'meeting',day:d.started_at||d.created}); syncScopeSeries(d.series_id);
+ clearError(); fillProjects($('scope-project'),d.project_id,'No project',[option('New project…','__new__')],{purpose:'meeting',day:d.started_at||d.created});$('scope-project-history').hidden=!projectList().some(p=>p.id!==d.project_id&&!projectTakes(p,'meeting')&&projectTakes(p,'meeting',d.started_at||d.created)); syncScopeSeries(d.series_id);
  $('scope-project-name').value=''; $('scope-series-name').value=''; $('scope-dialog').showModal();
 }
 $('scope-project').onchange=()=>{syncScopeSeries(isTeamSeries($('scope-series').value)?$('scope-series').value:'');if($('scope-project').value==='__new__')$('scope-project-name').focus();};
@@ -5057,7 +5057,7 @@ function riskBlock(project){
  const order={high:0,medium:1,low:2},rows=[...(project.risks||[])].sort((a,b)=>Number(b.open)-Number(a.open)||order[a.impact]-order[b.impact]||a.created.localeCompare(b.created));
  const open=rows.filter(r=>r.open).length,box=el('section','project-risks'),add=el('details','milestone-add');
  box.append(el('h3','','Risks'+(rows.length?' · '+open+' open':'')));
- if(!rows.length)box.append(emptyNote('No risks recorded. Add what may go wrong, its impact and how you plan to handle it.'));
+ if(!rows.length)box.append(emptyNote(typeof projectTakes==='function'&&!projectTakes(project,'work')?'No risks recorded.':'No risks recorded. Add what may go wrong, its impact and how you plan to handle it.'));
  for(const row of rows){
   const line=el('div','milestone-row risk-row'+(row.open?'':' closed')),main=el('div'),top=el('div','milestone-top');
   top.append(el('strong','',row.text),statusBadge({tone:row.open?({high:'danger',medium:'warn',low:'muted'})[row.impact]:'muted',label:row.open?RISK_IMPACT[row.impact]:'Closed'}));
@@ -5089,7 +5089,7 @@ function stageBadge(project){const stage=project.lifecycle||'active';if(stage===
 function closingSummary(project,items){
  const tasks=items.filter(i=>i.kind==='task'&&i.acceptance_state!=='proposed'&&!i.dismissed),open=tasks.filter(t=>AtlantaTasks.isOpen(t)),review=open.filter(t=>AtlantaTasks.workflow(t)==='review').length;
  const reached=(project.milestones||[]).filter(m=>m.state==='reached').length,unreached=(project.milestones||[]).length-reached;
- const done=[[tasks.filter(t=>AtlantaTasks.workflow(t)==='done').length,'completed task'],[reached,'reached milestone']].filter(([n])=>n).map(([n,label])=>'✓ '+AtlantaUX.count(n,label));
+ const done=[[tasks.filter(t=>AtlantaTasks.workflow(t)==='done').length,'completed task'],[items.filter(i=>i.kind==='decision'&&i.status==='accepted').length,'accepted decision'],[items.filter(i=>i.kind==='question'&&i.status==='answered').length,'answered question'],[reached,'reached milestone']].filter(([n])=>n).map(([n,label])=>'✓ '+AtlantaUX.count(n,label));
  const left=[[open.length,'open task'],[review,'result awaiting acceptance','results awaiting acceptance'],[items.filter(i=>i.kind==='question'&&questionOpen(i)).length,'open question'],
   [(project.risks||[]).filter(r=>r.open).length,'open risk'],[unreached,'milestone not reached','milestones not reached']].filter(([n])=>n).map(([n,one,many])=>'⚠ '+(n===1?'1 '+one:many?n+' '+many:AtlantaUX.count(n,one)));
  return {done,left};
@@ -5099,10 +5099,18 @@ function projectStage(project,items){
  for(const [value,[,label]] of Object.entries(PROJECT_STAGE))stage.append(option(label,value));stage.value=project.lifecycle||'active';
  stage.onchange=()=>perform(async()=>{const value=stage.value,[,label]=PROJECT_STAGE[value];
   if(['completed','cancelled'].includes(value)){const {done,left}=closingSummary(project,items),verb=value==='completed'?'Complete':'Cancel';
-   const text=verb+' project · '+project.name+'\n\n'+[...done,...left].join('\n')+(left.length?'\n\nOpen work stays open. Close or move it yourself.':'\n\nNo open work remains.');
-   if(!(await ask(text,{ok:verb+' project',cancel:'Not now'}))){stage.value=project.lifecycle||'active';return;}}
+   // Open work warns, it does not block (2026-12-20): the stage stays the person's choice, and nothing closes by itself.
+   const text=verb+' project · '+project.name+'\n\n'+[...done,...left].join('\n')+(left.length?'\n\nOpen work stays open. Close or move it yourself.':'\n\nNo open work remains.')+'\n\nAfter this, the project takes no new work until you reopen it.';
+   if(!(await ask(text,{ok:left.length?verb+' anyway':verb+' project',cancel:'Not now'}))){stage.value=project.lifecycle||'active';return;}}
   state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'lifecycle',value})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project stage: '+label);});
  box.append(fieldLabel('Stage',stage));if(project.lifecycle_at&&project.lifecycle)box.append(el('span','hint',PROJECT_STAGE[project.lifecycle][1]+' since '+date(project.lifecycle_at+'T12:00:00')));
+ // Reopen is one explicit step (2026-12-20): a finished project takes new work only after it. An archived one is restored first.
+ if(['completed','cancelled','on_hold'].includes(project.lifecycle)){
+  if(project.archived)box.append(el('span','hint','Restore the project before you reopen it.'));
+  else box.append(actionBtn('primary small-action project-reopen',project.lifecycle==='on_hold'?'Resume project':'Reopen project',async()=>{
+   if(!(await ask((project.lifecycle==='on_hold'?'Resume ':'Reopen ')+project.name+'?\n\nThe project becomes Active and takes new work again.',{ok:project.lifecycle==='on_hold'?'Resume project':'Reopen project',cancel:'Not now'})))return;
+   state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'lifecycle',value:'active'})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project stage: Active');}));
+ }
  // A completed project with later work (2026-12-17): Atlanta offers Active; the stage stays the person's choice.
  if(project.new_work?.length){
   const note=el('div','notice project-new-work'),list=el('ul','daily-rows'),actions=el('div','action-group'),change=async(body,text)=>{state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,...body})).projects;lastProjects='';syncProjects();await loadWorkspace();toast(text);};
@@ -5154,7 +5162,7 @@ function milestoneForm(project,row){
 function milestoneBlock(project){
  const rows=[...(project.milestones||[])].sort((a,b)=>Number(a.reached)-Number(b.reached)||(a.target_date||'9999').localeCompare(b.target_date||'9999')||a.name.localeCompare(b.name));
  const box=el('section','project-milestones'),add=el('details','milestone-add');box.append(el('h3','','Milestones'+(rows.length?' · '+rows.length:'')));
- if(!rows.length)box.append(emptyNote('No milestones yet. Add one, then link tasks to it in the task editor.'));
+ if(!rows.length)box.append(emptyNote(typeof projectTakes==='function'&&!projectTakes(project,'work')?'No milestones.':'No milestones yet. Add one, then link tasks to it in the task editor.'));
  for(const row of rows){
   const line=el('div','milestone-row'),main=el('div'),top=el('div','milestone-top'),[tone,label]=MILESTONE_STATES[row.state]||['muted',row.state];
   top.append(el('strong','',row.name),statusBadge({tone,label}));
@@ -6037,7 +6045,16 @@ $('workspace-project').onchange=()=>perform(async()=>{if(!(await leaveEdits())){
 $('workspace-refresh').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;itemsData=await api('/api/items?light=1');await loadWorkspace();});
 function askProject(){return new Promise(resolve=>{const dialog=$('project-dialog');$('project-name').value='';$('project-goal').value='';$('project-color').value=PROJECT_PALETTE[projectList().length%PROJECT_PALETTE.length];dialog.returnValue='';dialog.onclose=()=>{resolve(dialog.returnValue==='ok'&&$('project-name').value.trim()?{name:$('project-name').value.trim(),goal:$('project-goal').value.trim(),color:$('project-color').value}:null);};dialog.showModal();$('project-name').focus();});}
 // One way to create a project, from Projects and from Settings → Projects.
-async function createProject(){const spec=await askProject();if(!spec)return null;const created=await api('/api/projects/create',spec);state.projects=created.projects;lastProjects='';syncProjects();return created;}
+// A new project never reuses a finished one with the same name in silence (2026-12-20): the person opens or reopens it.
+async function sameNameProject(spec){
+ const found=projectList().find(p=>p.name.toLocaleLowerCase()===String(spec.name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase());if(!found||projectTakes(found,'work'))return false;
+ const stage=projectStageOf(found),since=found.lifecycle_at&&!found.archived?'\n'+STAGE_LABEL[stage]+' since '+date(found.lifecycle_at+'T12:00:00'):'';
+ const choice=await ask('A project with this name already exists.\n\n'+projectLabel(found)+since+'\n\nOpen it, or '+(found.archived?'restore it':stage==='on_hold'?'resume it':'reopen it')+'. Choose another name for a new project.',{ok:found.archived?'Restore project':stage==='on_hold'?'Resume project':'Reopen project',extra:'Open project',cancel:'Cancel'});
+ if(choice===true)state.projects=(await api('/api/projects/change',found.archived?{kind:'projects',id:found.id,action:'restore'}:{kind:'projects',id:found.id,action:'lifecycle',value:'active'})).projects,lastProjects='',syncProjects();
+ if(choice){const select=$('workspace-project');if(![...select.options].some(o=>o.value===found.id))select.append(option(found.name,found.id));select.value=found.id;workspaceSection='overview';await $('open-projects').onclick();}
+ return true;
+}
+async function createProject(){const spec=await askProject();if(!spec)return null;if(await sameNameProject(spec))return null;const created=await api('/api/projects/create',spec);state.projects=created.projects;lastProjects='';syncProjects();return created;}
 $('workspace-new').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;const created=await createProject();if(!created)return;fillProjects($('workspace-project'),created.id,'All projects',[option('Unassigned','__none__')]);await loadWorkspace();});
 $('settings-new-project').onclick=()=>perform(async()=>{if(await createProject())renderProjectSettings();});
 for(const b of $('workspace-tabs').querySelectorAll('button'))b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;workspaceSection=b.dataset.section;renderWorkspace();syncRoute(true);});

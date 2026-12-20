@@ -1670,6 +1670,9 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-matching{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}#project-matching>summary{cursor:pointer;color:var(--text-secondary)}
 .project-details .milestone-top .project-edit{margin-left:auto}
 #workspace-more .menu-items>button{text-align:left}
+.project-top .project-edit{margin-left:auto}.project-shortcuts{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0}.project-shortcut{font-weight:var(--weight-medium);color:var(--accent-strong);text-decoration:none}.project-shortcut:hover{text-decoration:underline}
+.project-facts{margin:2px 0;color:var(--text-secondary);font-size:var(--font-sm)}
+.project-goal-line{margin:6px 0 2px;color:var(--text-strong);white-space:pre-wrap;max-width:760px}.project-description>summary{cursor:pointer;color:var(--text-secondary)}.project-description>p{white-space:pre-wrap;max-width:760px;margin:4px 0}
 .menu-items>.menu-separator{border:0;border-top:1px solid var(--line);margin:4px 0}.menu-items>p.project-menu-stage{margin:0;padding:5px 10px}
 .project-code{font-size:var(--font-xs);font-weight:var(--weight-medium);color:var(--text-secondary);border:1px solid var(--line);border-radius:6px;padding:0 6px;white-space:nowrap}
 .project-links-editor{display:grid;gap:8px;margin:4px 0 8px}.project-link-row{display:grid;grid-template-columns:140px minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}.project-link-row>input:last-child{grid-column:2/4}

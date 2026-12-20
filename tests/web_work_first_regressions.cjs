@@ -31,7 +31,7 @@ assert.match(app,/box\.hidden=!data\.project_id&&workspaceSection==='overview';i
  const page=slice('function renderWorkspace(','\n}\n'),at=x=>{const i=page.indexOf(x);assert.notEqual(i,-1,x);return i;};
  assert.ok(at('projectNowBlock(current)')<at('milestoneBlock(current)')&&at('milestoneBlock(current)')<at("Object.entries(kinds)){\n   const rows")&&at("Object.entries(kinds)){\n   const rows")<at("}else if(workspaceSection==='meetings'){"),'now, milestones and open work');
  assert(!page.includes("workspaceSection==='settings'"),'no Project settings section (2026-12-20): the details and the setup are in the Overview');
- assert.match(page,/\.\.\.\[projectSetup\(current,data\),projectDetails\(current\),/,'the setup and the details stand in the Overview');
+ assert.match(page,/box\.append\(\.\.\.projectHeader\(current\),projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectSetup\(current,data\),/,'the project at a glance, then the setup, in the Overview');
 }
 console.log('Projects PASS: cards by attention with reasons, stages and search, delivery first, the setup and details in the Overview.');
 // The task editor: what holds the task, then the update; nothing for plain work without an update.

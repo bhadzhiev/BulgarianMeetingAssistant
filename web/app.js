@@ -5017,16 +5017,21 @@ function riskBlock(project){
 }
 // Project owner and dates (2026-12-15): the person chooses them; code compares the dates with the open work.
 const PROJECT_SCHEDULE={late:['danger','Late'],at_risk:['warn','At risk'],set:['ok','Planned']};
-function projectDetails(project){
- // The registered facts of the project, read-only; Edit project opens the one editor (2026-12-20).
- const box=el('section','project-details'),owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name;
- const head=el('div','milestone-top');head.append(el('h3','','Project details'));const [tone,label]=PROJECT_SCHEDULE[project.schedule?.state]||[];if(label)head.append(statusBadge({tone,label}));
- head.append(actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace)));
- const facts=el('dl','project-details-fields');for(const [name,value] of [['Type',project.kind==='ongoing'?'Ongoing':'Delivery'],['Short code',project.short_code||'None'],['Owner',owner||'No owner'],['Start',project.start_date?date(project.start_date):'Not set'],['Target',project.target_date?date(project.target_date):'Not set'],['Goal',project.goal||'No goal yet'],['Description',project.description||'None'],['Other names',(project.other_names||[]).join(', ')||'None']])facts.append(el('dt','',name),el('dd','',value));
- const repos=el('dd','project-links');for(const name of project.repositories||[]){const a=el('a','repo-link',name);a.href='https://github.com/'+name;a.target='_blank';a.rel='noopener noreferrer';a.title='Open '+name+' on GitHub';repos.append(a);}if(!repos.children.length)repos.textContent='None';facts.append(el('dt','','Repositories'),repos);
- const links=el('dd','project-links');for(const link of project.links||[]){const a=el('a','',LINK_CATEGORIES[link.category]+' · '+link.title);a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.title=link.description||link.url;links.append(a);}if(!links.children.length)links.textContent='None';facts.append(el('dt','','Links'),links);
- box.append(head,facts);if(project.schedule?.notes?.length)box.append(el('p','hint project-schedule',project.schedule.notes.join(' · ')));
- return box;
+// The project at a glance (2026-12-20, supersedes the Project details list): type, owner and dates, then the GitHub and
+// named links, the goal and the folded description. The work follows; the editor and the ⋯ menu change the project.
+function projectHeader(project){
+ const owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name,parts=[];
+ const facts=[project.short_code,project.kind==='ongoing'?'Ongoing':'Delivery',owner?'Owner '+owner:'No owner',project.start_date&&'Started '+date(project.start_date),project.target_date&&'Target '+date(project.target_date)].filter(Boolean);
+ const line=el('p','project-facts',facts.join(' · '));const [tone,label]=PROJECT_SCHEDULE[project.schedule?.state]||[];if(label)line.append(' ',statusBadge({tone,label}));parts.push(line);
+ if(project.schedule?.notes?.length)parts.push(el('p','project-facts project-schedule',project.schedule.notes.join(' · ')));
+ const links=el('div','project-shortcuts'),link=(text,href,title)=>{const a=el('a','project-shortcut',text+' ↗');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.title=title;links.append(a);};
+ for(const name of project.repositories||[])link('GitHub · '+name,'https://github.com/'+name,'Open '+name+' on GitHub');
+ for(const item of project.links||[])link(item.title,item.url,LINK_CATEGORIES[item.category]+(item.description?' · '+item.description:'')+' · '+item.url);
+ if(links.children.length)parts.push(links);
+ parts.push(el('p','project-goal-line',project.goal||'No goal yet. Edit project to write what this project exists to deliver.'));
+ if(project.description){const more=el('details','project-description');more.append(el('summary','','Project description'),el('p','',project.description));parts.push(more);}
+ if((project.other_names||[]).length)parts.push(el('p','project-facts','Also called: '+project.other_names.join(', ')));
+ return parts;
 }
 // Project lifecycle (2026-12-16): the stage is the person's choice, separate from the health (code) and the archive (lists).
 // Completing or cancelling shows the remaining work first; nothing closes by itself.
@@ -5218,8 +5223,8 @@ function renderWorkspace(){
   if(current?.archived)box.append(el('p','notice','Archived project'));
   // Delivery first (2026-12-17): what needs attention, the milestones, the risks and the open work. The project details and
   // the setup stand here (2026-12-20, supersedes the Project settings section); the ⋯ menu edits and manages the project.
-  if(real){const owner=(state.people||[]).find(p=>p.id===current.owner_person_id)?.name,facts=[owner&&'Owner '+owner,current.target_date&&'Target '+date(current.target_date)].filter(Boolean).join(' · ');if(facts)top.append(el('span','hint project-facts',facts));
-   box.append(projectStage(current,data.items||[]),...[projectSetup(current,data),projectDetails(current),projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));addProjectJump(box);}
+  if(real){if(!current.archived)top.append(actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===current.id)||current,loadWorkspace)));
+   box.append(...projectHeader(current),projectStage(current,data.items||[]),...[projectSetup(current,data),projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));addProjectJump(box);}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?questionOpen(i):i.status==='accepted'));
    if(rows.length){box.append(el('h3','',title+' · '+rows.length));for(const item of rows.slice(0,5))box.append(workCard(item));

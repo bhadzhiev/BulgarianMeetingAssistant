@@ -31,7 +31,7 @@ assert.equal(text(none),'NowNext milestone–No open milestoneNeeds attention0No
 // The numbered jump row names the sections that the overview shows (2026-12-18).
 assert.match(app,/milestoneBlock\(current\),riskBlock\(current\)\);addProjectJump\(box\);\}/);
 assert.match(app,/nav\.append\(btn\('quiet project-jump-item',String\(i\+1\)\.padStart\(2,'0'\)\+' '\+title,\(\)=>section\.scrollIntoView\(\{block:'start'\}\)\)\);/);
-assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectSetup\(current,data\),projectDetails\(current\),projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
+assert.match(app,/box\.append\(\.\.\.projectHeader\(current\),projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectSetup\(current,data\),projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 assert.match(css,/\.project-now-grid\{display:grid;grid-template-columns:repeat\(auto-fit,minmax\(240px,1fr\)\)/);
 console.log('Project Now PASS: next milestone, attention, the last 7 days, above Health.');
 // The weekly review adds the changes of the week; risks and milestones do not open a task.

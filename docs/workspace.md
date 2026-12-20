@@ -20,7 +20,14 @@ editor with **Edit**. A series keeps its quick **Rename**. A new project can nam
 **GitHub repositories**: owner/name, the `https://github.com/…` address with or without `.git`, or the
 `git@github.com:…` address. The list offers the repositories that GitHub sync already read; the editor never asks
 GitHub. Later, Project settings → Repositories changes them, with the same addresses, and each repository opens on
-GitHub. **New project…** in the meeting project dialog still needs only
+GitHub.
+
+The editor also has a **short code** (for example SAP-PRINT: 2 to 16 letters, digits or hyphens, unique without regard
+to case), a **description** and **Links and documentation** (2026-12-20). The short code shows next to the name on the
+project page and card, and project search and Jump to find it; task IDs do not change. Each link has a category, a
+title, an https address and an optional description. An address with a user name or password is refused, and you must
+not paste passwords or tokens. The description and the links stay on this Mac: no AI request reads them. A backup keeps
+them; a restore leaves out a short code that the library already uses. **New project…** in the meeting project dialog still needs only
 a name.
 
 Each project has a **Stage**: Planning, Active, On hold, Completed or Cancelled. The stage is your

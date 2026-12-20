@@ -5073,7 +5073,8 @@ function projectDetails(project){
  const box=el('section','project-details'),owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name;
  const head=el('div','milestone-top');head.append(el('h3','','Project details'));const [tone,label]=PROJECT_SCHEDULE[project.schedule?.state]||[];if(label)head.append(statusBadge({tone,label}));
  head.append(actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace)));
- const facts=el('dl','project-details-fields');for(const [name,value] of [['Owner',owner||'No owner'],['Start',project.start_date?date(project.start_date):'Not set'],['Target',project.target_date?date(project.target_date):'Not set'],['Goal',project.goal||'No goal yet'],['Other names',(project.other_names||[]).join(', ')||'None']])facts.append(el('dt','',name),el('dd','',value));
+ const facts=el('dl','project-details-fields');for(const [name,value] of [['Short code',project.short_code||'None'],['Owner',owner||'No owner'],['Start',project.start_date?date(project.start_date):'Not set'],['Target',project.target_date?date(project.target_date):'Not set'],['Goal',project.goal||'No goal yet'],['Description',project.description||'None'],['Other names',(project.other_names||[]).join(', ')||'None']])facts.append(el('dt','',name),el('dd','',value));
+ const links=el('dd','project-links');for(const link of project.links||[]){const a=el('a','',LINK_CATEGORIES[link.category]+' · '+link.title);a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';a.title=link.description||link.url;links.append(a);}if(!links.children.length)links.textContent='None';facts.append(el('dt','','Links'),links);
  box.append(head,facts);if(project.schedule?.notes?.length)box.append(el('p','hint project-schedule',project.schedule.notes.join(' · ')));
  return box;
 }
@@ -5183,12 +5184,12 @@ let projectStageShown='active';
 const HEALTH_ORDER={off_track:0,attention:1,on_track:2,no_dates:3,no_plan:4};
 function projectStageKey(project){return project.archived?'archived':project.lifecycle||'active';}
 function shownProjects(projects,stage,search){
- const words=search.trim().toLocaleLowerCase(),found=projects.filter(p=>p.id!=='__none__'&&(words?p.name.toLocaleLowerCase().includes(words)||(p.other_names||[]).some(name=>name.toLocaleLowerCase().includes(words)):projectStageKey(p)===stage));
+ const words=search.trim().toLocaleLowerCase(),found=projects.filter(p=>p.id!=='__none__'&&(words?p.name.toLocaleLowerCase().includes(words)||(p.short_code||'').toLocaleLowerCase().includes(words)||(p.other_names||[]).some(name=>name.toLocaleLowerCase().includes(words)):projectStageKey(p)===stage));
  const rank=p=>p.new_work?.length?1:HEALTH_ORDER[p.health?.state]??4;
  return found.sort((a,b)=>rank(a)-rank(b)||(b.open_tasks||0)-(a.open_tasks||0)||a.name.localeCompare(b.name));
 }
 function projectCard(project){
- const card=el('button','project-card'),head=el('div','project-card-head'),health=PROJECT_HEALTH[project.health?.state];head.append(projectDot(project),el('strong','',project.name));
+ const card=el('button','project-card'),head=el('div','project-card-head'),health=PROJECT_HEALTH[project.health?.state];head.append(projectDot(project),el('strong','',project.name));if(project.short_code)head.append(el('span','project-code',project.short_code));
  if(project.color){card.classList.add('has-project-line');card.style.setProperty('--project-color',project.color);}
  if(stageBadge(project))head.append(stageBadge(project));if(project.new_work?.length)head.append(statusBadge({tone:'warn',label:'New work'}));
  const ended=['completed','cancelled'].includes(project.lifecycle);if(ended&&project.open_tasks)head.append(statusBadge({tone:'warn',label:AtlantaUX.count(project.open_tasks,'open task')}));
@@ -5234,6 +5235,7 @@ function renderWorkspace(){
  }
  if(workspaceSection==='overview'){
   const current=data.projects.find(p=>p.id===data.project_id),title=el('h2'),real=current&&current.id!=='__none__',top=el('div','project-top');if(current?.color)title.append(projectDot(current));title.append(document.createTextNode(current?.id==='__none__'?'Without a project':current?.name||'All projects'));
+  if(current?.short_code)title.append(' ',el('span','project-code',current.short_code));
   if(current&&stageBadge(current))title.append(' ',stageBadge(current));top.append(title);box.append(top);
   if(current?.archived)box.append(el('p','notice','Archived project'));
   // Delivery first (2026-12-17): what needs attention, the milestones, the risks and the open work. The settings of the
@@ -6040,12 +6042,21 @@ $('workspace-project').onchange=()=>perform(async()=>{if(!(await leaveEdits())){
 $('workspace-refresh').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;itemsData=await api('/api/items?light=1');await loadWorkspace();});
 // One project editor (2026-12-20): New project and Edit project share it. Only the name is required; the stage is chosen
 // here only for a new project, because a later stage has its own review. The dialog stays open until the save works.
-function projectProfile(p){return {name:p.name,color:p.color||null,goal:p.goal||null,owner_person_id:p.owner_person_id||null,start_date:p.start_date||null,target_date:p.target_date||null,other_names:p.other_names||[]};}
+function projectProfile(p){return {name:p.name,color:p.color||null,goal:p.goal||null,owner_person_id:p.owner_person_id||null,start_date:p.start_date||null,target_date:p.target_date||null,other_names:p.other_names||[],description:p.description||null,short_code:p.short_code||null,links:p.links||[]};}
+// Named links (2026-12-20): https only, never a user name or password in the address, as app/projects.py checks.
+const LINK_CATEGORIES={documentation:'Documentation',production:'Production',development:'Development',testing:'Testing',monitoring:'Monitoring',infrastructure:'Infrastructure',api:'API',design:'Design',vendor:'Vendor',other:'Other'};
+function linkProblem(value){let url;try{url=new URL(String(value||'').trim());}catch{return 'Enter a link as an https address';}if(url.protocol!=='https:'||!url.hostname)return 'Enter a link as an https address';if(url.username||url.password||/@/.test(String(value).split('/')[2]||''))return 'A link cannot contain a user name or password';return '';}
+function projectLinkRow(link={}){
+ const row=el('div','project-link-row'),category=el('select'),title=el('input'),url=el('input'),note=el('input'),remove=btn('quiet small-action','Remove',()=>row.remove());
+ category.setAttribute('aria-label','Link category');category.append(...Object.entries(LINK_CATEGORIES).map(([value,label])=>option(label,value)));category.value=link.category||'documentation';
+ title.maxLength=80;title.placeholder='Title';title.setAttribute('aria-label','Link title');title.value=link.title||'';url.type='url';url.maxLength=2000;url.placeholder='https://';url.setAttribute('aria-label','Link address');url.value=link.url||'';
+ note.maxLength=200;note.placeholder='Description (optional)';note.setAttribute('aria-label','Link description');note.value=link.description||'';
+ row.append(category,title,url,remove,note);row.value=()=>({title:title.value.trim(),url:url.value.trim(),category:category.value,...(note.value.trim()?{description:note.value.trim()}:{})});return row;}
 // A pasted repository (2026-12-20), as app/github_source.normalize_repo reads it: owner/name, its https address with or
 // without .git, or the SSH address. Anything else gives ''.
 function repoFromInput(value){const match=String(value||'').trim().match(/^(?:https:\/\/(?:www\.)?github\.com\/|git@github\.com:)?([A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?\/?$/);const name=match?.[1]||'';return name&&!['.','..'].includes(name.split('/')[1])?name:'';}
 function projectEditorRepos(){const names=[],bad=[];for(const part of $('project-repos').value.split(/[\s,]+/).filter(Boolean)){const name=repoFromInput(part);if(!name)bad.push(part);else if(!names.some(n=>n.toLowerCase()===name.toLowerCase()))names.push(name);}return {names,bad};}
-function projectEditorValues(){return {name:$('project-name').value.trim(),color:$('project-color').value,goal:$('project-goal').value.trim(),owner_person_id:$('project-owner').value||null,start_date:$('project-start').value||null,target_date:$('project-target').value||null,other_names:$('project-names').value.split(',').map(n=>n.trim()).filter(Boolean)};}
+function projectEditorValues(){return {description:$('project-description').value.trim(),short_code:$('project-code').value.trim(),links:[...$('project-links').children].map(row=>row.value()).filter(l=>l.title||l.url),name:$('project-name').value.trim(),color:$('project-color').value,goal:$('project-goal').value.trim(),owner_person_id:$('project-owner').value||null,start_date:$('project-start').value||null,target_date:$('project-target').value||null,other_names:$('project-names').value.split(',').map(n=>n.trim()).filter(Boolean)};}
 function askProject(project=null,save=null){return new Promise(resolve=>{
  const dialog=$('project-dialog'),form=$('project-form'),edit=!!project;let result=null;
  $('project-dialog-title').textContent=edit?'Edit project':'New project';$('project-ok').textContent=edit?'Save project':'Create project';$('project-error').hidden=true;
@@ -6054,9 +6065,12 @@ function askProject(project=null,save=null){return new Promise(resolve=>{
  // The choices come from the cache of GitHub sync; opening the editor never asks GitHub (2026-12-20).
  if(!edit&&typeof api==='function')api('/api/github/repos/status').then(data=>{$('project-repos-known').replaceChildren(...(data.repositories||[]).map(r=>option(r.full_name,r.full_name)));}).catch(()=>{});
  $('project-owner').replaceChildren(option('No owner',''),...personOptions(state.people||[]));$('project-owner').value=project?.owner_person_id||'';
+ $('project-description').value=project?.description||'';$('project-code').value=project?.short_code||'';
+ $('project-links').replaceChildren(...(project?.links||[]).map(projectLinkRow));$('project-links-field').open=!!project?.links?.length;$('project-link-add').onclick=()=>{const row=projectLinkRow();$('project-links').append(row);row.querySelector?.('input')?.focus();};
  $('project-start').value=project?.start_date||'';$('project-target').value=project?.target_date||'';$('project-names').value=(project?.other_names||[]).join(', ');$('project-matching').open=!!project?.other_names?.length;
  form.onsubmit=event=>{event.preventDefault();if(!$('project-name').value.trim()){$('project-name').reportValidity();return;}if(!validDates(form))return;
   const values=projectEditorValues();if(!edit&&$('project-stage').value==='planning')values.lifecycle='planning';
+  const linkError=values.links.map(l=>!l.title?'Each link needs a title.':linkProblem(l.url)).find(Boolean);if(linkError){$('project-links-field').open=true;$('project-error').textContent=linkError;$('project-error').hidden=false;return;}
   if(!edit){const {names,bad}=projectEditorRepos();if(bad.length){$('project-repos-field').open=true;$('project-error').textContent='Not a GitHub repository: '+bad.join(', ')+'. Enter owner/name or a github.com address.';$('project-error').hidden=false;return;}if(names.length>30){$('project-error').textContent='A project can have at most 30 repositories.';$('project-error').hidden=false;return;}if(names.length)values.repositories=names;}
   if(!save){result=values;dialog.close('ok');return;}
   perform(async()=>{result=await save(values);dialog.close('ok');});};
@@ -7257,7 +7271,7 @@ function jumpSources(){
  return [
   go('Today','open-today'),{...go('My Work','open-tasks'),run:()=>{if(SOURCE_TABS.includes(workTab))workTab=stored('last-work-tab')||'task';return $('open-tasks').onclick();}},go('Projects','open-projects'),go('Team','open-team'),go('Library','open-conversations'),go('Calendar','open-calendar'),go('Prepare me','open-prepare'),go('Search & ask','open-find'),go('Gmail','open-gmail'),go('Google Chat','open-chat'),go('GitHub','open-github'),go('AgentMail','open-agentmail'),
   act('New meeting',()=>$('new-meeting').onclick()),act('New task',()=>openManualTask()),act('Weekly review',()=>openWeekly('')),act('Settings',()=>openSettings()),act('Keyboard shortcuts',()=>openShortcuts()),
-  ...projectList().map(p=>({group:'Projects',title:p.name,detail:projectStageOf(p)==='active'?'Project':STAGE_LABEL[projectStageOf(p)],run:()=>openProject(p.id)})),
+  ...projectList().map(p=>({group:'Projects',title:p.name,detail:(p.short_code?p.short_code+' · ':'')+(projectStageOf(p)==='active'?'Project':STAGE_LABEL[projectStageOf(p)]),run:()=>openProject(p.id)})),
   ...(state?.people||[]).map(p=>({group:'People',title:p.name,detail:'Person',run:()=>openTeamPerson(p.id)})),
   ...(state?.meetings||[]).map(m=>({group:'Meetings',title:m.title,detail:[date(m.created),projects.get(m.project_id)].filter(Boolean).join(' · '),run:()=>openMeeting(m.id)})),
   ...(itemsData?.items||[]).filter(i=>i.kind==='task'&&!i.dismissed&&i.acceptance_state!=='proposed'&&AtlantaTasks.isOpen(i)).map(i=>({group:'Tasks',title:i.text,detail:[AtlantaTasks.STATES[AtlantaTasks.workflow(i)],...(i.effective_project_ids||[]).map(id=>projects.get(id))].filter(Boolean).join(' · '),run:()=>openTaskPanel(i.id)})),

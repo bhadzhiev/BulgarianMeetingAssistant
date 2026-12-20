@@ -15,6 +15,12 @@ project opens with **Now**, its milestones, risks and open work.
 the type, the owner and the dates, the GitHub repositories and named links (they open in the browser), the goal and the
 folded **Project description**, with **Edit project** beside the name.
 
+**Add existing work** (2026-12-20): Project → Work has **Add existing work** beside **New task in this project**, for
+projects that take work. It lists the open tasks, accepted decisions or open questions that are not in the project, with
+**All**, **No project** and **Other projects**, and a search by title, ID (`#TASK-…`), owner or project name and short
+code. **Keep their other projects** is on by default: one item then belongs to several projects, and Atlanta never makes
+a copy. Without it, the work moves to this project after a question.
+
 **One place to manage a project** (2026-12-20, supersedes **⋯ → Project settings**): the Overview shows the setup advice
 and the project at a glance, and the project **⋯** menu has **Edit project**, the stage actions, **Archive project…** (or
 **Restore project**) and, apart at the end, **Delete project…**, which asks first. An old `section=settings` address

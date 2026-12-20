@@ -3084,6 +3084,45 @@ function meetingMatchCard(p,ev){
  else actions.append(el('span','hint',p.state==='linked'?'Linked':p.state==='accepted'?'New task':p.state==='dismissed'?'Skipped':p.state));
  card.append(actions);return card;
 }
+// Add existing work to a project (2026-12-20): one item, several projects, never a copy. The list holds the open tasks,
+// accepted decisions or open questions that are not in the project; search finds a title, an ID, an owner or a project
+// (name or short code). Keep their other projects is the default; without it the work moves here, after a question.
+let addExisting=null;
+const ADD_EXISTING_KINDS={task:['Tasks','task','tasks'],decision:['Decisions','decision','decisions'],question:['Questions','question','questions']};
+function addExistingCandidates({project,kind,scope},words,items){
+ const open=i=>kind==='task'?AtlantaTasks.isOpen(i):kind==='question'?questionOpen(i):i.status==='accepted';
+ return items.filter(i=>i.kind===kind&&!i.dismissed&&i.acceptance_state!=='proposed'&&open(i)&&!(i.effective_project_ids||[]).includes(project.id))
+  .filter(i=>scope==='all'||(scope==='none'?!(i.effective_project_ids||[]).length:!!(i.effective_project_ids||[]).length))
+  .filter(i=>{if(!words)return true;const projects=(i.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)).filter(Boolean);
+   return [i.text,i.id,i.kind+'-'+i.id.slice(0,6),i.owner||'',...projects.flatMap(p=>[p.name,p.short_code||''])].some(value=>String(value).toLocaleLowerCase().includes(words));});
+}
+function renderAddExisting(){
+ const state_=addExisting,[,one,many]=ADD_EXISTING_KINDS[state_.kind],rows=addExistingCandidates(state_,$('add-existing-search').value.trim().toLocaleLowerCase(),itemsData?.items||[]);
+ segmentedChoice($('add-existing-kind'),Object.entries(ADD_EXISTING_KINDS).map(([key,[label]])=>[key,label]),state_.kind,value=>{state_.kind=value;state_.selected.clear();renderAddExisting();});
+ segmentedChoice($('add-existing-scope'),[['all','All'],['none','No project'],['other','Other projects']],state_.scope,value=>{state_.scope=value;renderAddExisting();});
+ $('add-existing-list').replaceChildren(...rows.map(item=>{const row=el('label','add-existing-row'),check=el('input'),projects=(item.effective_project_ids||[]).map(id=>projectList().find(p=>p.id===id)).filter(Boolean);
+  check.type='checkbox';check.checked=state_.selected.has(item.id);check.onchange=()=>{check.checked?state_.selected.add(item.id):state_.selected.delete(item.id);countAddExisting();};
+  const text=el('span','add-existing-text');text.append(el('strong','',item.text),el('span','hint',['#'+(item.kind==='task'?'TASK':item.kind==='question'?'Q':'D')+'-'+item.id.slice(0,6),projects.map(projectShort).join(', ')||'No project',item.owner,item.kind==='task'?AtlantaTasks.STATES[AtlantaTasks.workflow(item)]:''].filter(Boolean).join(' · ')));
+  row.append(check,text);return row;}));
+ if(!rows.length)$('add-existing-list').append(emptyNote($('add-existing-search').value.trim()?'Nothing matches the search.':'No '+many+' to add.'));
+ countAddExisting();
+}
+function countAddExisting(){const n=addExisting.selected.size,[,one,many]=ADD_EXISTING_KINDS[addExisting.kind];$('add-existing-count').textContent=n?n+' selected':'';$('add-existing-ok').disabled=!n;$('add-existing-ok').textContent=n?($('add-existing-keep').checked?'Add ':'Move ')+AtlantaUX.count(n,one,many):'Add';}
+async function openAddExisting(project){
+ if(!project||!projectTakes(project,'work'))return;
+ itemsData=await api('/api/items?light=1');addExisting={project,kind:'task',scope:'all',selected:new Set()};
+ $('add-existing-title').textContent='Add existing work to '+projectShort(project);$('add-existing-search').value='';$('add-existing-keep').checked=true;$('add-existing-error').hidden=true;
+ $('add-existing-search').oninput=renderAddExisting;$('add-existing-keep').onchange=countAddExisting;renderAddExisting();$('add-existing-dialog').showModal();$('add-existing-search').focus();
+}
+async function saveAddExisting(){
+ const {project,kind,selected}=addExisting,keep=$('add-existing-keep').checked,rows=[...selected].map(id=>(itemsData?.items||[]).find(i=>i.id===id)).filter(Boolean),[,one,many]=ADD_EXISTING_KINDS[kind];if(!rows.length)return;
+ if(!keep&&!(await ask('Move '+AtlantaUX.count(rows.length,one,many)+' to '+project.name+'?\n\nTheir other projects leave them.',{ok:'Move',cancel:'Keep editing'})))return;
+ if(kind==='task')for(let at=0;at<rows.length;at+=100)await api('/api/items/bulk',{items:rows.slice(at,at+100).map(t=>({id:t.id,revision:t.revision})),changes:keep?{add_project_ids:[project.id]}:{project_ids:[project.id]},request_id:crypto.randomUUID().replaceAll('-','')});
+ else for(const row of rows)await api('/api/work/project',{id:row.id,revision:row.revision,project_ids:keep?[...new Set([...(row.effective_project_ids||[]),project.id])]:[project.id]});
+ $('add-existing-dialog').close();lastTasks='';itemsData=await api('/api/items?light=1');await loadWorkspace();toast(AtlantaUX.count(rows.length,one,many)+(keep?' added to ':' moved to ')+projectShort(project));
+}
+$('add-existing-ok').onclick=()=>perform(saveAddExisting);
+$('add-existing-cancel').onclick=$('add-existing-close').onclick=()=>$('add-existing-dialog').close();
 async function graphAction(action,body){await api('/api/work/'+action,body);await refreshAfterItemChange();}
 function renderWorkGraph(){
  // The proposals exist only in the Inbox and the questions only in their tab; the other views paid for both on every task change (2026-12-07).
@@ -5254,7 +5293,7 @@ function renderWorkspace(){
  }else if(['work','task','decision','question'].includes(workspaceSection)){
   // The tools of the Work tab stand in one row (2026-12-19, Stitch): New task, the kind and the task state.
   const tools=el('div','workspace-work-tools');box.append(tools);
-  if(data.project_id&&data.project_id!=='__none__'&&projectTakes(data.projects.find(p=>p.id===data.project_id),'work'))tools.append(actionBtn('primary','New task in this project',()=>openManualTask()));
+  if(data.project_id&&data.project_id!=='__none__'&&projectTakes(data.projects.find(p=>p.id===data.project_id),'work'))tools.append(actionBtn('primary','New task in this project',()=>openManualTask()),actionBtn('secondary add-existing-open','Add existing work',()=>openAddExisting(projectList().find(p=>p.id===data.project_id))));
   const filter=el('select');filter.setAttribute('aria-label','Work kind');filter.append(option('All work',''),...Object.entries(kinds).map(([key,title])=>option(title,key)));
   filter.value=workspaceSection==='work'?workspaceWorkKind:workspaceSection;filter.hidden=!visible.length;
   filter.onchange=()=>{workspaceSection='work';workspaceWorkKind=filter.value;workspaceTaskStatus='open';workspaceHistoryQuery='';workspaceHistoryLimit=20;renderWorkspace();syncRoute(true);};tools.append(filter);
@@ -7150,7 +7189,8 @@ const dialogPolicies={
  'meeting-email-dialog':{close:'meeting-email-close',cancel:'meeting-email-cancel',transient:true},
  'task-hierarchy-dialog':{close:'task-hierarchy-close',cancel:'task-hierarchy-cancel'},
  'ask-dialog':{transient:true},// A typed project name is an edit: Cancel and Escape ask before they discard it.
- 'project-dialog':{cancel:'project-cancel',dismiss:()=>$('project-dialog').close()}
+ 'project-dialog':{cancel:'project-cancel',dismiss:()=>$('project-dialog').close()},
+ 'add-existing-dialog':{close:'add-existing-close',cancel:'add-existing-cancel'}
 };
 // The values before the first edit. pointerdown and keydown come before the change they cause.
 const dialogBaselines=new WeakMap();

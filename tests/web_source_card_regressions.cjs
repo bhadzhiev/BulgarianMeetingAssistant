@@ -24,7 +24,7 @@ assert.match(slice('function sourceCard(source){'),/el\('article','entity-card s
 assert.match(slice('function resultRow(result) {'),/el\('article','entity-card result-card '\+result\.kind\)/);
 assert.match(app,/const card=el\('article','entity-card followup-card'\)/);
 const finding=slice('function findingCard(f,r,busy){');
-assert.match(finding,/'AI inference'/);assert.match(finding,/el\('details','finding-evidence'\)/);assert.match(finding,/'Suggest a task'/);
+assert.match(finding,/'AI inference'/);assert.match(finding,/el\('details','finding-evidence'\)/);assert.match(finding,/'Create task'/);assert.match(finding,/'Link to existing task'/);
 // A card without bulk selection has no empty selection column.
 // The first column holds the selection box or the Mark done circle; a proposal leaves it empty.
 assert.match(app,/row\.append\(marks,main\)/);

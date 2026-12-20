@@ -372,7 +372,7 @@ recording, and that each point links to its source moment.
   words of the meeting gets no due date from AI. You can set it yourself.
 - **Open questions.** Each question has a **context**: who asked it, what is known and what is
   still unclear. It is empty when the meeting said nothing more than the question. An unanswered
-  question also has **Make task**: it opens the task editor with the question as the source and
+  question also has **Create task**: it opens the task editor with the question as the source and
   turns it into a task for someone. The task keeps a lasting link back to the question, and the
   question shows the tasks made from it.
 - Each decision has a **reason**: why it was taken and how the people reacted, with their names.
@@ -503,7 +503,7 @@ A tracked question opens in the **question panel** (2026-12-19): click its text 
 panel has the layout of Edit task and docks beside the list in a wide window. It shows the question, the answer, the
 meeting it comes from, the saved quotes and the history; the project, the status and the tasks made from it stand
 right. **Save** writes only what changed. An answer marks the question answered, and an empty answer opens it again.
-**Make task** and **Reopen** stay in the panel footer.
+**Create task** and **Reopen** stay in the panel footer.
 
 The answer is Markdown (2026-12-19): **Write** and **Preview** switch over the field. **Answered by** takes a person of
 People, a name or an email address; no profile is needed. **Recorded by** is the person of **This is me**, and Atlanta

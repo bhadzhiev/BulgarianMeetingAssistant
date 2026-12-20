@@ -1268,14 +1268,16 @@ function noteSection(minutes,field,title,busy,hint) {
     // Answer… opens the question panel from the notes line (2026-12-19); an untracked line becomes tracked only on Save.
     const answerNow=btn('secondary small-action',question?'Open question':'Answer…',()=>perform(()=>answerQuestion({text:item.text,source:{meeting_id:detail.id,evidence_timestamp:item.evidence_timestamp||null},item_id:questionId||null})));answerNow.disabled=busy;meta.append(compactAction(answerNow,question?'external':'check',{label:true}));
     if(question?.status==='answered')meta.append(statusBadge({tone:'ok',label:'Answered'}),el('span','question-answer',question.answer));
-    else{const make=btn('secondary small-action','Make task');make.disabled=busy;make.title='Turn this question into a task for someone; the task stays linked to the question';make.onclick=()=>perform(()=>openManualTask(detail.id,{text:item.text,evidence:item.evidence_timestamp||null,questionSource:{field,index,text:item.text,evidence_timestamp:item.evidence_timestamp||null},minutesRevision:detail.minutes_revision}));meta.append(compactAction(make,'taskAdd'));}
+    else{const make=btn('secondary small-action','Create task');make.disabled=busy;make.title='Turn this question into a task for someone; the task stays linked to the question';make.onclick=()=>perform(()=>openManualTask(detail.id,{text:item.text,evidence:item.evidence_timestamp||null,questionSource:{field,index,text:item.text,evidence_timestamp:item.evidence_timestamp||null},minutesRevision:detail.minutes_revision}));meta.append(compactAction(make,'taskAdd'));
+     if(questionId){const link=btn('secondary small-action','Link to existing task',()=>perform(()=>linkExistingTask(question,'derives_from')));link.disabled=busy;meta.append(compactAction(link,'link'));}}
     for(const id of detail.question_tasks?.[questionId]||[]){const task=detail.items[id];if(task)meta.append(btn('quiet small-action','Task: '+task.text,()=>perform(()=>openTaskPanel(id))));}
    }
    if(field==='decisions'){
     const decisionId=detail.decision_items?.[String(index)]||item.item_id;
     if(decisionId)li.setAttribute('data-decision-id',decisionId);
-    const make=btn('secondary small-action','Make task');make.disabled=busy;make.title='Create a task to carry out this decision; the task stays linked to the decision';
+    const make=btn('secondary small-action','Create task');make.disabled=busy;make.title='Create a task to carry out this decision; the task stays linked to the decision';
     make.onclick=()=>perform(()=>openManualTask(detail.id,{text:item.text,details:item.rationale||'',evidence:item.evidence_timestamp||null,decisionSource:{index,text:item.text,evidence_timestamp:item.evidence_timestamp||null},minutesRevision:detail.minutes_revision}));meta.append(compactAction(make,'taskAdd'));
+    if(decisionId&&detail.items?.[decisionId]){const link=btn('secondary small-action','Link to existing task',()=>perform(()=>linkExistingTask(detail.items[decisionId],'implements')));link.disabled=busy;meta.append(compactAction(link,'link'));}
     for(const id of detail.decision_tasks?.[decisionId]||[]){const task=detail.items[id];if(task)meta.append(btn('quiet small-action','Task: '+task.text,()=>perform(()=>openTaskPanel(id))));}
    }
    if(decision&&decisionState(decision).action){const accept=btn('primary small-action',decisionState(decision).action);accept.disabled=busy;accept.onclick=()=>perform(()=>changeItem(decision,{status:'accepted'}));meta.append(compactAction(accept,'verified'));} const tools=el('div','card-tools');for(const action of actions)tools.append(action);for(const action of meta.querySelectorAll(':scope > .card-action'))tools.append(action);li.append(noteText,tools);const why=noteExplanation(field,item);if(why)li.append(why);li.append(meta);if(mentions.length>1){const evidence=el('details','item-history meeting-task-evidence');evidence.append(el('summary','',mentions.length+' mentions in this meeting'));for(const mention of mentions)evidence.append(el('p','',mention.text),sourceBlock(mention.evidence_timestamp));li.append(evidence);}
@@ -2625,11 +2627,13 @@ async function openMail(key){
   if(message.identity)top.append(senderIdentityButton(message.identity,message.sender));
   card.append(top,message.body?sourceText(message.body):el('p','message-text',message.omitted?'This message is too large to load here. Open it in Gmail.':'No inline text body. Attachments are not fetched.'));
   if(message.body){
-   const actions=el('div','message-actions'),suggest=el('button','secondary small-action','Suggest a task'),analyze=el('button','quiet small-action','Analyze with AI');
+   const actions=el('div','message-actions'),suggest=el('button','secondary small-action','Create task'),analyze=el('button','quiet small-action','Analyze with AI');
    suggest.onclick=()=>perform(()=>suggestTask(suggest,{provider:'gmail',id:thread.id,revision:thread.revision,message_id:message.id}));
    const status=el('p','hint gmail-message-ai-status');status.hidden=true;status.setAttribute('role','status');
    suggest.type=analyze.type='button';analyze.dataset.messageAi='';
-   analyze.onclick=()=>perform(()=>analyzeMail(thread,message,analyze,status));actions.append(suggest,analyze);card.append(actions,status);
+   analyze.onclick=()=>perform(()=>analyzeMail(thread,message,analyze,status));
+   // Create task and Link to existing task (2026-12-20), the same words as on every selection.
+   const linkTask=btn('secondary small-action','Link to existing task',()=>perform(()=>suggestTask(linkTask,{provider:'gmail',id:thread.id,revision:thread.revision,message_id:message.id,link_only:true})));actions.append(suggest,linkTask,analyze);card.append(actions,status);
   }
   body.append(card);
  }
@@ -2774,12 +2778,13 @@ function renderChatActions(picked){
  const bar=$('chat-detail').querySelector('.reader-actions');if(!bar)return;picked=(picked||[]).filter(Boolean);
  if(!picked.length){bar.replaceChildren(el('span','hint','Select a message to turn it into a task. Shift-click adds more messages.'));return;}
  const usable=picked.filter(m=>m.available&&m.body),first=usable[0]||picked[0];
- const suggest=el('button','primary small-action','Suggest a task'),refresh=el('button','secondary small-action','Refresh this message');
+ const suggest=el('button','primary small-action','Create task'),refresh=el('button','secondary small-action','Refresh this message');
  suggest.disabled=!usable.length;
  suggest.onclick=()=>perform(()=>suggestTask(suggest,usable.length>1?{provider:'chat',name:usable[0].name,names:usable.map(m=>m.name),revisions:usable.map(m=>m.revision)}:{provider:'chat',name:first.name,revision:first.revision}));
  refresh.onclick=()=>perform(()=>chatAction('refresh',{name:first.name}));
  const quote=(picked.length>1?AtlantaUX.count(picked.length,'message')+' · ':'')+first.sender+': '+(first.body||'').slice(0,90);
- bar.replaceChildren(el('span','reader-quote',quote),suggest,...(picked.length===1?[refresh]:[]));
+ const linkTask=btn('secondary small-action','Link to existing task',()=>perform(()=>suggestTask(linkTask,{...(usable.length>1?{provider:'chat',name:usable[0].name,names:usable.map(m=>m.name),revisions:usable.map(m=>m.revision)}:{provider:'chat',name:first.name,revision:first.revision}),link_only:true})));
+ bar.replaceChildren(el('span','reader-quote',quote),suggest,linkTask,...(picked.length===1?[refresh]:[]));
 }
 async function chatConnect(){const result=await api('/api/calendar/connect',{capability:'chat'});$('chat-auth-link').href=result.authorization_url;$('chat-auth-link').hidden=false;toast('Approve Chat read-only permission in your browser, then come back here');}
 $('chat-connect').onclick=$('chat-connect-again').onclick=()=>perform(chatConnect);
@@ -2894,11 +2899,12 @@ async function openGitHubItem(key){
  // The GitHub state and the age of the local copy are two facts: a badge and a separate note.
  meta.append(el('span','',r.repository+' #'+r.number+' · '+(r.kind==='issue'?'Issue':'Pull request')),statusBadge({tone:r.state==='open'?'muted':'ok',label:r.state?r.state[0].toUpperCase()+r.state.slice(1):'State unknown'}),r.available?el('span','','Local copy from '+dateTime(r.fetched_at*1000)):statusBadge({tone:'warn',label:'Source unavailable'}));head.append(title,meta);
  const body=el('div','reader-body');body.append(ghFacts(r),r.available&&r.body?sourceText(r.body):el('p','message-text',r.available?'No description.':'Access or source unavailable. Saved work item source quotes remain.'));
- const actions=el('div','reader-actions'),suggest=el('button','primary small-action','Suggest a task'),refresh=el('button','secondary small-action','Refresh'),link=el('a','secondary small-action button-link','Open on GitHub ');link.append(icon('external'));
+ const actions=el('div','reader-actions'),suggest=el('button','primary small-action','Create task'),refresh=el('button','secondary small-action','Refresh'),link=el('a','secondary small-action button-link','Open on GitHub ');link.append(icon('external'));
  link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';suggest.disabled=!r.available;
  suggest.onclick=()=>perform(()=>suggestTask(suggest,{provider:'github',id:key,revision:r.revision}));
  refresh.onclick=()=>perform(async()=>{await api('/api/github/refresh',{id:key});ghWasRunning=true;await loadGitHub();});
- actions.append(el('span','reader-quote','Local task status stays independent of GitHub.'),suggest,refresh,link);
+ const linkTask=btn('secondary small-action','Link to existing task',()=>perform(()=>suggestTask(linkTask,{provider:'github',id:key,revision:r.revision,link_only:true})));linkTask.disabled=!r.available;
+ actions.append(el('span','reader-quote','Local task status stays independent of GitHub.'),suggest,linkTask,refresh,link);
  const linked=await api('/api/github/links?'+new URLSearchParams({repository:r.repository,number:String(r.number)}));
  if(linked.length){const box=el('div','linked-in-atlanta');box.append(el('h4','','Linked in Atlanta · on this Mac'));for(const l of linked)box.append(el('p','profile-row',(l.resource_kind==='deleted'?'':l.resource_kind+' · ')+l.resource_text));body.prepend(box);}
  if(readers.current(request)&&view==='tasks'&&workTab==='github'){$('github-detail').replaceChildren(head,body,actions);readerFocus($('github-detail'));}
@@ -2971,8 +2977,9 @@ function findingCard(f,r,busy){
   main.append(box);
  }
  // Suggest a task opens an editable draft; nothing is saved before you accept it.
- const suggest=btn('secondary small-action','Suggest a task');suggest.disabled=busy;suggest.onclick=()=>perform(()=>suggestTask(suggest,{provider:'report',id:r.id,finding_id:f.id}));
- const actions=el('div','action-group');actions.append(suggest);main.append(actions);card.append(main);return card;
+ const suggest=btn('secondary small-action','Create task');suggest.disabled=busy;suggest.onclick=()=>perform(()=>suggestTask(suggest,{provider:'report',id:r.id,finding_id:f.id}));
+ const linkTask=btn('secondary small-action','Link to existing task',()=>perform(()=>suggestTask(linkTask,{provider:'report',id:r.id,finding_id:f.id,link_only:true})));linkTask.disabled=busy;
+ const actions=el('div','action-group');actions.append(suggest,linkTask);main.append(actions);card.append(main);return card;
 }
 function renderRepoReport(){
  const r=repoReport,box=$('repo-report-detail'),expanded=new Set([...box.querySelectorAll('details[open]')].map(node=>node.querySelector('summary')?.textContent));const activeId=document.activeElement?.id;box.replaceChildren();if(!r)return;
@@ -3119,6 +3126,14 @@ async function chooseWorkItem({kind='task',title='Link to existing task',ok='Lin
   dialog.onclose=()=>resolve(dialog.returnValue==='ok'?(itemsData.items||[]).find(i=>i.id===pickItem.chosen)||null:null);dialog.showModal();$('pick-item-search').focus();
  });
 }
+// Link to existing task from a question or a decision (2026-12-20): the task derives from the question or implements the
+// decision. The link changes nothing else: the task, the question and the decision keep their facts.
+async function linkExistingTask(item,kind){
+ if(!item)return;const linked=(itemsData?.graph?.relationships||[]).filter(e=>e.kind===kind&&e.to_id===item.id).map(e=>e.from_id);
+ const task=await chooseWorkItem({kind:'task',title:'Link to existing task',exclude:linked});if(!task)return;
+ const fresh=(await api('/api/items/'+item.id)).item;await api('/api/work/relate',{from_id:task.id,to_id:item.id,kind,from_revision:task.revision,to_revision:fresh.revision});
+ toast('Linked to '+task.text);await refreshAfterItemChange();
+}
 // Add existing work to a project (2026-12-20): one item, several projects, never a copy. The list holds the open tasks,
 // accepted decisions or open questions that are not in the project; search finds a title, an ID, an owner or a project
 // (name or short code). Keep their other projects is the default; without it the work moves here, after a question.
@@ -3254,7 +3269,7 @@ function trackedQuestionCard(q){
   qText.classList.add('question-open');qText.tabIndex=0;qText.setAttribute('role','button');qText.title='Open the question';qText.onclick=()=>perform(()=>openQuestionPanel(q.id));qText.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();qText.click();}};
   const actions=el('div','action-group');actions.append(b);
   // An open question that is really work becomes a task; the task keeps a link back to the question (2026-11-14).
-  if(questionOpen(q)){const make=el('button','secondary small-action',(itemsData.graph?.relationships||[]).some(e=>e.kind==='derives_from'&&e.to_id===q.id)?'Add another task':'Make task');make.type='button';make.title='Turn this question into a task for someone; the task stays linked to the question';make.onclick=()=>perform(()=>openManualTask(null,{text:q.text,question:q}));actions.append(compactAction(make,'taskAdd'));}
+  if(questionOpen(q)){const make=el('button','secondary small-action',(itemsData.graph?.relationships||[]).some(e=>e.kind==='derives_from'&&e.to_id===q.id)?'Add another task':'Create task');make.type='button';make.title='Turn this question into a task for someone; the task stays linked to the question';make.onclick=()=>perform(()=>openManualTask(null,{text:q.text,question:q}));actions.append(compactAction(make,'taskAdd'));}
   const spawned=(itemsData.graph?.relationships||[]).filter(edge=>edge.kind==='derives_from'&&edge.to_id===q.id).map(edge=>itemsData.items.find(i=>i.id===edge.from_id)).filter(i=>i&&i.kind==='task');
   const linkedTasks=el('div','context-links');for(const task of spawned){const open=el('button','quiet relation-line','Task: '+task.text);open.type='button';open.onclick=()=>perform(()=>openTaskPanel(task.id));linkedTasks.append(open);}
   if(spawned.length)meta.append(cardContext('Tasks · '+spawned.length,'taskAdd',[linkedTasks],{text:true}));
@@ -3405,12 +3420,13 @@ async function openQuestionPanel(id){
    for(const target of blockAdds){const fresh=(await api('/api/items/'+target.id)).item;await api('/api/work/relate',{from_id:current.id,to_id:target.id,kind:'blocks',from_revision:current.revision,to_revision:fresh.revision});current=(await api('/api/items/'+current.id)).item;}
    editorDirty.clear('question-panel');editing=false;dialog.close();await refreshAfterItemChange();if(view==='detail'&&detail?.id===q.origin?.meeting_id)await reloadMeeting(detail.id);toast(written&&answerChanged?(partial.checked?'Partial answer saved':'Answer saved'):'Question saved');});});
  save.prepend(icon('check'));
- const make=btn('secondary footer-aside',spawned.length?'Add another task':'Make task',()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;dialog.close();await openManualTask(null,{text:q.text,question:q});}));make.type='button';
+ const make=btn('secondary footer-aside',spawned.length?'Add another task':'Create task',()=>perform(async()=>{if(editing&&!(await leaveEdits()))return;dialog.close();await openManualTask(null,{text:q.text,question:q});}));make.type='button';
+ const linkTask=btn('secondary footer-aside','Link to existing task',()=>perform(async()=>{if(editing)throw new Error('Save the question before you link a task.');await linkExistingTask(q,'derives_from');}));linkTask.type='button';
  // Make decision (2026-12-19): the person writes the decision from the saved answer; it is accepted and comes from the question.
  const decide=btn('secondary footer-aside','Make decision…',()=>perform(async()=>{if(editing)throw new Error('Save the question before you make a decision from it.');const wording=await ask('The decision from this question',{ok:'Make decision',value:plainAnswer(q.answer).slice(0,1000),multiline:true});if(!wording?.trim())return;await api('/api/work/make_decision',{id:q.id,revision:q.revision,text:wording.trim()});dialog.close();await refreshAfterItemChange();toast('Decision made');}));decide.type='button';
  // Email draft (2026-12-19): a draft to review, copy or open in the mail app. Atlanta never sends it.
  const mail=btn('secondary footer-aside','Draft email…',()=>questionEmail(q));mail.type='button';
- footer.append(...(questionOpen(q)&&!draft?[make]:[]),...(q.answer&&!draft?[decide]:[]),...(draft?[]:[mail]),close,save);
+ footer.append(...(questionOpen(q)&&!draft?[make,linkTask]:[]),...(q.answer&&!draft?[decide]:[]),...(draft?[]:[mail]),close,save);
  if(answered){const reopen=btn('secondary footer-aside','Reopen',()=>perform(async()=>{if(editing)throw new Error('Save or close your edits before you reopen the question.');await api('/api/work/question',{id:q.id,revision:q.revision,answer:null});dialog.close();await refreshAfterItemChange();toast('Question reopened');}));reopen.type='button';footer.prepend(reopen);}
  box.append(taskFormLayout([label('Question',text),answerBox,possible,finder,attribution,...(versions.length?[history_]:[]),context,history],[status,reasonLabel,askedLabel,raisedLabel,dueLabel,projectAssignment(q),blockBox,tasks],'Question parameters'),footer);
  taskPanelId='';questionPanelId=q.id;showTaskPanel(dialog);syncRoute(true);if(draft)history.hidden=true;
@@ -3454,8 +3470,8 @@ function renderMeetingQuestions(target){
   if(q.evidence_timestamp&&meeting?.has_audio)meta.append(listenButton(q.meeting_id,stampSeconds(q.evidence_timestamp),{label:q.evidence_timestamp,className:'quiet'}));
   actions.append(btn('secondary small-action','Answer…',()=>perform(()=>answerQuestion({text:q.text,source}))),
    btn('secondary small-action','Track',()=>perform(async()=>{await graphAction('question',{text:q.text,source});toast('Question tracked in My Work');})),
-   btn('secondary small-action','Make task',()=>perform(()=>openManualTask(q.meeting_id,{text:q.text,evidence:q.evidence_timestamp||null,questionSource:{field:q.field,index:q.index,text:q.text,evidence_timestamp:q.evidence_timestamp||null},minutesRevision:q.minutes_revision}))));
-  actions.classList.add('card-tools');for(const button of [...actions.children])compactAction(button,button.textContent==='Make task'?'taskAdd':button.textContent==='Track'?'star':'check');top.append(actions);main.append(top,meta);row.append(main);target.append(row);
+   btn('secondary small-action','Create task',()=>perform(()=>openManualTask(q.meeting_id,{text:q.text,evidence:q.evidence_timestamp||null,questionSource:{field:q.field,index:q.index,text:q.text,evidence_timestamp:q.evidence_timestamp||null},minutesRevision:q.minutes_revision}))));
+  actions.classList.add('card-tools');for(const button of [...actions.children])compactAction(button,button.textContent==='Create task'?'taskAdd':button.textContent==='Track'?'star':'check');top.append(actions);main.append(top,meta);row.append(main);target.append(row);
  }
 }
 $('new-work-question').onclick=()=>perform(async()=>{const value=await ask('New question',{ok:'Add question',value:''});if(value!==null)await graphAction('question',{text:value});});
@@ -6373,7 +6389,7 @@ async function showReaderProjects(provider,id,button,request){
  let row;try{row=await api('/api/conversations/external?provider='+provider+'&id='+encodeURIComponent(id));}catch{return;}
  if(readerProjects?.button!==button||(request&&!readers.current(request)))return;
  const projects=(row.project_ids||[]).map(key=>projectList().find(p=>p.id===key)).filter(Boolean);
- button.textContent=projects.length?'Projects: '+projects.map(projectShort).join(', ')+' · Change…':'Attach to project';
+ button.textContent=projects.length?'Projects: '+projects.map(projectShort).join(', ')+' · Change…':'Add to project';
  button.nextElementSibling?.classList.contains('reader-projects')&&button.nextElementSibling.remove();
  if(projects.length){const chips=el('span','reader-projects');for(const project of projects){const chip=btn('quiet small-action','Open '+project.name,()=>perform(()=>openProjectConversations(project.id)));chip.prepend(projectDot(project));chips.append(chip);}button.after(chips);}
 }

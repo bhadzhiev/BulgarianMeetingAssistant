@@ -141,7 +141,7 @@ state. A list of threads, conversations or issues comes next; arrow keys move th
 item fills a fixed-height reader below, with its actions under it. Rare actions (reconnect, stop,
 reload) are in the **⋯** menu. Explanations and cache clearing are under **About**.
 
-- **Gmail** shows the selected thread message by message, with **Suggest a task** and **Analyze with
+- **Gmail** shows the selected thread message by message, with **Create task** and **Analyze with
   AI** on each message.
 - **Chat** shows the conversation as a chat: sender names, times and day separators, newest at the
   bottom. Select a message to suggest a task from it. A click selects the whole burst: the messages
@@ -214,7 +214,7 @@ the reader says "too large to load" and the sync goes on. When the thread text i
 oldest bodies are left out first. Matching threads can contain older messages. This version does not send, modify,
 label or draft email. Email content reaches an AI endpoint only through the selected-message approval below.
 
-**Suggest a task** opens the same task editor used everywhere, with this message pinned as the
+**Create task** opens the same task editor used everywhere, with this message pinned as the
 source and the AI provider preview shown. The editor never opens empty: the title and the
 description come from the source itself, with no AI. A GitHub item gives its title, an email its
 subject without "Re:" or "Fwd:", and a Chat message or meeting passage its first line with at
@@ -318,7 +318,7 @@ removes cached text for that space. Prior pinned source snapshots and archives r
 Absence from a capped refresh does not prove deletion; messages outside its range need an individual
 refresh. Old cache records can remain until cleared, and message lists show at most 200 entries.
 
-**Suggest a task** opens an editable draft from the selected messages. Several messages are one
+**Create task** opens an editable draft from the selected messages. Several messages are one
 source, in reading order; with more than one sender, each line starts with the sender's name. The
 source is named after the first message, so the task mark shows on that message. **Draft with AI**
 asks for its own approval. **Create task** saves the confirmed task with the exact quoted messages and

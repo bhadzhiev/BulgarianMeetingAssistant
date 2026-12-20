@@ -647,7 +647,15 @@ variant of the vocabulary, also finds the other registered names; **Also searche
 meetings of the project and, in other meetings, only what is confirmed for it: notes lines and daily topics that you put
 into the project, saved excerpts and notes passages, and the project's tasks and decisions. **Include related discussions**
 (off by default) also searches every other meeting for the project's names; those results say **Related discussion**, and
-nothing changes a project link. For a decision without a confirmed
+nothing changes a project link.
+
+**What the answer may read** (2026-12-20, `app/ask_scope.py`): **Answer from** chooses one context — all meetings, the
+chosen project (with or without related discussions), a series, a person, a period or chosen meetings; the Ask Atlanta
+panel adds selected text, the transcript, the notes and the current meeting. The backend checks the context again and
+reads nothing outside it; the answer shows **Reads: …**. Selected text, one transcript and one meeting's notes are read
+whole, a transcript in consecutive windows, until the budget ends. A person context keeps work facts only: the person's
+own turns with their moments and the work the person owns; never what others said around them and never the private
+observations of the notes. Connected sources (Gmail, Chat, GitHub) are not part of any context yet. For a decision without a confirmed
    source, the model starts with „Не намирам потвърдено решение.“
 
 A local model can take several minutes; the answer shows the time and a **Stop waiting** button. A local

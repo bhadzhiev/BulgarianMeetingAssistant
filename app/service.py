@@ -2667,30 +2667,78 @@ class MeetingService:
             vocabulary = []
         return retrieval.expand(query, retrieval.name_groups(self.projects.data['projects'], vocabulary))
 
-    def ask(self, question, project='', ai=True, related=False):
-        """An answer only from the passages that search finds, with a separate check for confirmed decisions."""
+    def evidence(self, question, scope):
+        """The candidates for an answer inside a context (2026-12-20, Ask Atlanta PR 3). Code decides; no AI reads anything."""
+        from . import ask_scope, retrieval
+        resolved = ask_scope.resolve(self, scope)
+        kind = resolved['kind']
+        if kind == 'selection':
+            key = next(iter(resolved['meeting_ids']))
+            meeting = self.library.get(key)
+            row = dict(kind='selection', text=resolved['text'], meeting_id=key, start=scope.get('start'), item_id=None, status=None, speaker=None,
+                       meeting_title=meeting['title'], meeting_date=meeting.get('started_at') or meeting['created'], field=None, ref=None)
+            return resolved, [row], True
+        if kind in ('transcript', 'notes'):
+            return resolved, ask_scope.whole_meeting(self, next(iter(resolved['meeting_ids'])), resolved['kinds']), True
+        if kind == 'project':
+            return resolved, self.find(question, project=resolved['project_id'], limit=retrieval.CANDIDATES, related=resolved['related']), False
+        if kind == 'all':
+            return resolved, self.find(question, limit=retrieval.CANDIDATES), False
+        # Meetings, series, range, one meeting and a person: a search inside the context.
+        self.find('', limit=1)  # brings the index up to date
+        expanded = self._expanded(question)[0]
+        ids = resolved['meeting_ids']
+        results = self.search_index.search(expanded, resolved['kinds'], ids, retrieval.CANDIDATES * (2 if resolved['person'] else 1)) if ids is None or ids else []
+        if kind == 'meeting':
+            # One meeting: its notes are read whole, its transcript by the search.
+            notes = ask_scope.whole_meeting(self, next(iter(ids)), ask_scope.NOTE_KINDS)
+            results = notes + [r for r in results if r['kind'] in ('transcript', 'draft')]
+        if resolved['person']:
+            names = resolved['person']
+            with self.items.lock:
+                owned = {key for key, item in self.items.items.items() if item.get('owner_person_id') == resolved['person_id']
+                         or (item.get('owner') or '').casefold() in {n.casefold() for n in names}}
+            results = [r for r in results if (r.get('item_id') in owned) or (r['kind'] in ('transcript', 'draft') and ask_scope.matches_person(r, names))]
+        return resolved, self._annotate(results), False
+
+    def _annotate(self, results):
+        by_id = {m['id']: m for m in self.library.list()}
+        for result in results:
+            meeting = by_id.get(result['meeting_id'], {})
+            result.update(meeting_title=meeting.get('title', 'Deleted meeting'), meeting_date=meeting.get('started_at') or meeting.get('created', ''), project_id=meeting.get('project_id'),
+                          timestamp=None if result.get('start') is None else time_stamp(result['start']))
+        return results
+
+    def ask(self, question, project='', ai=True, related=False, scope=None):
+        """An answer only from the passages of its context, with a separate check for confirmed decisions."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError('Type a question')
         from . import retrieval
-        results = self.find(question, project=project, limit=retrieval.CANDIDATES, related=related)
+        if scope is None:
+            scope = dict(kind='project', project_id=project, related=related) if project and project != '__none__' else dict(kind='all')
+        resolved, results, whole = self.evidence(question, scope)
         also = self._expanded(question)[1]
         # A replaced decision is no longer in force: it is not proposed and it is not an answer source.
         current = [r for r in results if not (r['kind'] == 'decision' and r['status'] == 'superseded')]
         # The evidence (2026-12-20, Ask Atlanta PR 1): transcript hits with the turns around them, notes and items in one
-        # budget, ranked by the search; the coverage says how much of what matched the answer used.
+        # budget; a whole transcript is read in consecutive windows. The coverage says how much the answer used.
         cache = {}
         def transcript(meeting_id):
             if meeting_id not in cache:
                 directory = self.library.directory(meeting_id)
                 cache[meeting_id] = read_json(directory / 'transcript.json', None) or read_json(directory / 'live-transcript.json', [])
             return cache[meeting_id]
-        picked = retrieval.select(current, transcript)
+        # A person context reads the person's own turns only (work facts), not what others said around them.
+        from .ask_scope import matches_person
+        keep = (lambda row: matches_person(row, resolved['person'])) if resolved['person'] else None
+        picked = retrieval.select_whole(current, transcript) if whole else retrieval.select(current, transcript, keep=keep)
         sources = picked['sources']
         for source in sources:
             if source.get('window'):
                 source['timestamp'] = time_stamp(source['start'] or 0)
         decisions = [r for r in current if r['kind'] == 'decision']
-        result = dict(question=question.strip(), sources=sources, coverage=picked['coverage'], also_searched=also, related=bool(related and project), decision_question=bool(search.DECISION_QUESTION.search(question)),
+        result = dict(question=question.strip(), sources=sources, coverage=picked['coverage'], also_searched=also, related=resolved['related'],
+                      scope=dict(kind=resolved['kind'], label=resolved['label']), decision_question=bool(search.DECISION_QUESTION.search(question)),
                       confirmed=[r for r in decisions if r['status'] == 'accepted'][:5],
                       proposed=[r for r in decisions if r['status'] != 'accepted'][:5], ai=None, ai_error=None,
                       provider=self.settings.get('summarizer', 'none'))

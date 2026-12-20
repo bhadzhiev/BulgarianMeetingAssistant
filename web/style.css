@@ -1670,6 +1670,7 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 #project-matching{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}#project-matching>summary{cursor:pointer;color:var(--text-secondary)}
 .project-details .milestone-top .project-edit{margin-left:auto}
 #workspace-more .menu-items>button{text-align:left}
+.ask-context{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}.ask-context-kind{display:grid;gap:4px}.ask-context-range:not([hidden]){display:flex;gap:8px}.ask-meeting-list{display:grid;gap:2px;max-height:220px;overflow:auto;margin-top:4px}
 .ask-evidence{margin:8px 0}.ask-evidence-row{display:grid;gap:4px;padding:6px 0;border-top:1px solid var(--line)}.ask-evidence-text{margin:0;white-space:pre-wrap;color:var(--text-normal)}
 .project-picker.note-projects{display:inline-flex}.discussed-card{display:grid;gap:4px}.discussed-line{margin:0;display:flex;gap:6px;align-items:baseline}
 .selection-toolbar{position:fixed;z-index:40;display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px var(--shadow-strong,rgba(0,0,0,.18))}

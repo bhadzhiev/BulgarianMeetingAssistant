@@ -176,7 +176,7 @@ ANSWER_SCHEMA = {'type': 'object', 'properties': {'found': {'type': 'boolean'}, 
                  'sources': {'type': 'array', 'items': {'type': 'integer'}}}, 'required': ['found', 'answer', 'sources'],
                  'additionalProperties': False}
 KIND_NAMES = {'decision': 'Решение', 'task': 'Задача', 'summary': 'Резюме', 'next_step': 'Следваща стъпка', 'question': 'Въпрос',
-              'observation': 'Наблюдение', 'marker': 'Маркер', 'transcript': 'Транскрипт', 'draft': 'Чернова', 'meeting': 'Среща'}
+              'observation': 'Наблюдение', 'marker': 'Маркер', 'transcript': 'Транскрипт', 'draft': 'Чернова', 'meeting': 'Среща', 'selection': 'Избран текст'}
 
 
 def answer_prompt(question: str, sources: list[dict]) -> str:

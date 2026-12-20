@@ -7,7 +7,8 @@ meetings, tasks, decisions, questions and linked source evidence together.
 **Unassigned** collects meetings and work without an effective project.
 
 **Projects** opens on the project cards (2026-12-17). The projects that need attention come first, with the reason,
-the next milestone and the owner. Choose a stage above the cards, or search by name or other name in every stage. A
+the next milestone and the owner. Choose a stage above the cards, or search by name, short code or other name in every stage: the search says **Search covers every stage**, no stage stays
+selected, and each card shows its stage (2026-12-20). A
 project opens with **Now**, its milestones, risks and open work.
 
 **The project at a glance** (2026-12-20, supersedes the Project details list): the Overview starts with the short code,
@@ -78,7 +79,7 @@ for the current stage, and nothing else changes the stage. Planning: **Start pro
 project…**. Active: **Put on hold**, **Complete project…**, **Cancel project…**. On hold: **Resume project**, **Complete
 project…**, **Cancel project…**. Completed and Cancelled: **Reopen project…**, which asks first. Archived: restore first.
 The backend refuses every other change, for example Completed → Planning. A new project starts as Active or Planning. An archived project is restored first; a restore keeps its stage. Until then, its name, settings,
-repositories and stage do not change. A backup keeps the stage, its day and the archive. A restore into a library
+repositories, stage, milestones and risks do not change (2026-12-20: the milestones and risks also show without controls). A backup keeps the stage, its day and the archive. A restore into a library
 that has a project with the same name joins that project and keeps its local stage. Restored meetings and tasks keep
 their projects, because a restore is history, not new work. A new project with the name of an
 existing project is never made (2026-12-20). Atlanta says that your entries are not saved and offers **Open existing

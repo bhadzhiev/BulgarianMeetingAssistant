@@ -1844,6 +1844,8 @@ class MeetingService:
         if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'close', 'reopen', 'delete'}:
             raise ValueError('Invalid risk change')
         with self.lock, self.projects.lock:
+            # An archived project keeps its risks as they were (2026-12-20): restore it first.
+            self.projects.require_unarchived(body.get('project_id'))
             if body['action'] == 'add':
                 self.projects.require_work([body.get('project_id')], what='a new risk')
             risk_id = self.projects.change_risk(body.get('project_id'), body['action'], body)
@@ -1855,6 +1857,8 @@ class MeetingService:
         if not isinstance(body, dict) or body.get('action') not in {'add', 'edit', 'reach', 'reopen', 'delete'}:
             raise ValueError('Invalid milestone change')
         with self.lock, self.items.lock, self.projects.lock:
+            # An archived project keeps its milestones as they were (2026-12-20): restore it first.
+            self.projects.require_unarchived(body.get('project_id'))
             if body['action'] == 'add':
                 self.projects.require_work([body.get('project_id')], what='a new milestone')
             if body['action'] == 'delete':

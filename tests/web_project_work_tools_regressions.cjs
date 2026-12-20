@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs');
 const css=fs.readFileSync('web/style.css','utf8'),app=fs.readFileSync('web/app.js','utf8');
 // Project → Work (2026-12-19, Stitch): New task, the kind and the task state stand in one toolbar row.
 assert.match(app,/const tools=el\('div','workspace-work-tools'\);box\.append\(tools\);/);
-assert.match(app,/,'work'\)\)tools\.append\(actionBtn\('primary','New task in this project',\(\)=>openManualTask\(\)\)\);/);
+assert.match(app,/,'work'\)\)tools\.append\(actionBtn\('primary','New task in this project',\(\)=>openManualTask\(\)\),actionBtn\('secondary add-existing-open','Add existing work',/);
 assert.match(app,/renderWorkspace\(\);syncRoute\(true\);\};tools\.append\(filter\);/);
 assert.match(app,/   tools\.append\(choices\);\n/);
 // The history search and the lists stay below the row.

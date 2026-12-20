@@ -39,7 +39,7 @@ from .question_sources import tracked_question, tracked_decision
 from . import meeting_types
 from . import search
 from .events import Watcher
-from .projects import Projects, accepts_work
+from .projects import Projects, accepts_work, STAGE_ACTIONS, STAGE_NAMES
 from .recovery import Recovery
 from .meeting_templates import Templates
 from .conversations import Conversations
@@ -1723,6 +1723,10 @@ class MeetingService:
                     raise ValueError('This person no longer exists. Reload and try again.')
                 self.projects.set_details(entry_id, owner, value.get('start_date') or None, value.get('target_date') or None)
             elif action == 'lifecycle':
+                # One set of stage changes (2026-12-20), the actions of the project ⋯ menu; any other change is refused.
+                stage_now = (self.projects.get('projects', entry_id) or {}).get('lifecycle') or 'active'
+                if value in STAGE_NAMES and value != stage_now and value not in STAGE_ACTIONS.get(stage_now, ()):
+                    raise ValueError('This project cannot go from ' + STAGE_NAMES[stage_now] + ' to ' + STAGE_NAMES[value] + '.')
                 # Never closes a task, a milestone or a risk: the completion review shows them and the person decides.
                 self.projects.set_lifecycle(entry_id, value, dt.date.today().isoformat(), self._open_task_ids(entry_id))
             elif action == 'lifecycle_keep':
@@ -2455,20 +2459,22 @@ class MeetingService:
     def create_project(self, name, color=None, goal=None, profile=None):
         with self.lock, self.projects.lock:
             # A new project never reuses a finished one with this name in silence (2026-12-20): open or reopen it instead.
+            # New project makes a new project or nothing (2026-12-20): a name in use is refused, so the editor keeps the draft.
             same = self.projects._same_name('projects', ' '.join(name.split())) if isinstance(name, str) and name.strip() else None
             if same and not accepts_work(same):
                 raise ValueError(f'A project named {same["name"]} already exists and takes no new work. Open it and reopen it, or choose another name.')
+            if same:
+                raise ValueError(f'A project named {same["name"]} already exists. Your entries are not saved; choose another name or open that project.')
             previous = copy.deepcopy(self.projects.data)
             try:
                 key = self.projects.ensure_project({'name': name, **({'color': color} if color else {}), **({'goal': goal} if goal else {})})
-                # A name of an existing active project opens that project; its fields stay as they are.
-                if not same and profile:
+                if profile:
                     self._apply_profile(key, profile, creating=True)
             except Exception:
                 self.projects.data = previous
                 raise
             self.projects.save()
-            return dict(id=key, existing=bool(same), projects=self.projects.data)
+            return dict(id=key, projects=self.projects.data)
 
     def project_workspace(self, project_id=''):
         with self.lock, self.items.lock, self.projects.lock:

@@ -116,7 +116,10 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   takes new meetings. Completed and Cancelled take a meeting dated on or before `lifecycle_at` only. Only a new association
   is checked; existing ones stay. Every path that adds a project to work calls these checks. A new or accepted task does
   not inherit a project without new work from its meeting (`MeetingService._no_finished_inheritance`), and Use meeting
-  projects counts as a new association. Daily topic suggestions list only projects that take work.
+  projects counts as a new association. Daily topic suggestions list only projects that take work. Stage changes are the
+  actions of the project ⋯ menu only (2026-12-20, `STAGE_ACTIONS`; the Stage list is gone): Planning → Active, On hold,
+  Cancelled; Active → On hold, Completed, Cancelled; On hold → Active, Completed, Cancelled; Completed/Cancelled → Active.
+  New project with a name in use is refused, and the editor keeps the draft.
 - The project profile (2026-12-20, `app/projects.py`): one editor for New and Edit project (`save_project_profile`, all
   fields or none, `expected` against a concurrent change). Description, short code (unique, case-insensitive) and links
   (https only, no credentials) are local: no AI request reads them; only the goal goes to AI. Every new project field

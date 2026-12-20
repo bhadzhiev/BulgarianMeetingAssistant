@@ -13,7 +13,7 @@ assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/
  const calls=[];
  const c=vm.createContext({$:node,state:{people:[{id:'p1',name:'Ana'}]},projectList:()=>[],PROJECT_PALETTE:['#111111'],option:(t,v)=>({t,v}),personOptions:people=>people.map(p=>({t:p.name,v:p.id})),
   validDates:()=>true,URL,el:(tag,cls,text)=>({tag,className:cls,textContent:text??'',value:'',children:[],append(...n){this.children.push(...n);},setAttribute(){},remove(){}}),btn:(cls,text,run)=>({text,onclick:run}),perform:async fn=>fn(),api:async(path,body)=>{calls.push([path,body??null]);return path==='/api/github/repos/status'?{repositories:[{full_name:'org/print'}]}:{projects:{projects:[]}};},syncProjects(){},lastProjects:'',toast(){}});
- vm.runInContext(slice('// One project editor (2026-12-20)','// A new project never reuses')+slice('async function createProject(','\n'),c);
+ vm.runInContext(slice('// One project editor (2026-12-20)','// A name in use never makes')+slice('async function createProject(','\n'),c);
  // New project: empty fields, the stage choice, and every field returned.
  let done=c.askProject(null,async values=>values);
  assert.equal(nodes['project-dialog-title'].textContent,'New project');assert.equal(nodes['project-ok'].textContent,'Create project');assert.equal(nodes['project-stage-field'].hidden,false);

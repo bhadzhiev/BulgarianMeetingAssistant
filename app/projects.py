@@ -27,6 +27,10 @@ DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
 NEW_WORK = ('planning', 'active')
 NEW_MEETINGS = ('planning', 'active', 'on_hold')
 STAGE_NAMES = dict(planning='Planning', active='Active', on_hold='On hold', completed='Completed', cancelled='Cancelled')
+# The stage changes of the project ⋯ menu (2026-12-20): Start, Put on hold, Resume, Complete, Cancel and Reopen. Reopen
+# and Resume make the project Active. An archived project is restored first; the archive keeps the stage.
+STAGE_ACTIONS = dict(planning=('active', 'on_hold', 'cancelled'), active=('on_hold', 'completed', 'cancelled'),
+                     on_hold=('active', 'completed', 'cancelled'), completed=('active',), cancelled=('active',))
 
 
 def stage(project: dict) -> str:

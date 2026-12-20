@@ -102,8 +102,9 @@ including owner, collaborator and organization-member affiliations visible to th
 A complete successful refresh replaces the access snapshot, removing stale choices; failed,
 interrupted or credential-changing refreshes keep the previous choices with a visible status.
 The issue cache is only a fallback before the first complete listing. Discovery stops visibly
-rather than claiming completeness above 100000 entries. Manual `owner/name` entries remain
-possible offline; attaching one locally does not verify GitHub access. Project saves include
+rather than claiming completeness above 100000 entries. Manual entries remain
+possible offline: `owner/name`, `https://github.com/owner/name` (with or without `.git`) or
+`git@github.com:owner/name.git`, stored as `owner/name` (2026-12-20); attaching one locally does not verify GitHub access. Project saves include
 the previous repository list to reject stale edits and freeze the editor while saving.
 
 After Connect, the GitHub tab lists every open issue and pull request that the token can read, from all

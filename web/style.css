@@ -1668,6 +1668,7 @@ label.required-label>:is(input:not([type=checkbox]):not([type=radio]),select,tex
 .project-editor-row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.project-editor-row>label:not([hidden]){display:grid;gap:4px;flex:1 1 160px}
 #project-matching{margin:8px 0;border-top:1px solid var(--line);padding-top:8px}#project-matching>summary{cursor:pointer;color:var(--text-secondary)}
 .project-details .milestone-top .project-edit{margin-left:auto}
+.project-repos .repo-link{font-weight:var(--weight-semibold);color:var(--text-strong);text-decoration:none}.project-repos .repo-link:hover{text-decoration:underline}
 
 /* Before the daily (2026-12-19, Stitch): compact cards. The agenda head carries its tools on one line; the earlier dailies
    are a slim disclosure until opened; each person is a card with the avatar head, a mono label for Tasks and each task as an

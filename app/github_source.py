@@ -57,6 +57,18 @@ def http_get(resource,query,token):
     except (urllib.error.URLError,TimeoutError):raise GitHubError('GitHub could not be reached. Retry later.') from None
 
 
+# What people paste for a repository (2026-12-20): owner/name, the https address with or without .git, or the SSH address.
+REPO_ADDRESS=re.compile(r'(?:https://(?:www\.)?github\.com/|git@github\.com:)?([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?')
+
+
+def normalize_repo(value):
+    """owner/name from a pasted repository. Anything else (another host, a path below the repository) is refused."""
+    match=REPO_ADDRESS.fullmatch(value.strip()) if isinstance(value,str) else None
+    if not match:
+        raise ValueError('Enter a GitHub repository as owner/name or its github.com address')
+    return repo_name(match.group(1))
+
+
 def repo_name(value):
     if not isinstance(value,str) or not REPO.fullmatch(value) or value.rsplit('/',1)[1] in {'.','..'}:
         raise ValueError('Enter a GitHub repository as owner/name')

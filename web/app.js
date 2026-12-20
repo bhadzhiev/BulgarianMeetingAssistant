@@ -4952,16 +4952,15 @@ function repositoryEditor(project,{open=false,onSaved=null}={}){
  const row=el('div','work-actions'),input=el('input'),add=el('button','secondary','Add repository'),save=el('button','primary','Save links');
  const search=el('input'),list=el('select'),choose=el('button','secondary','Link selected repository'),selection=el('div','repository-picker'),manual=el('details');
  search.placeholder='Search accessible repositories';search.setAttribute('aria-label','Search repositories');list.setAttribute('aria-label','Accessible repositories');list.size=6;choose.type='button';choose.disabled=true;
- manual.append(el('summary','','Enter owner/name manually'));manual.append(row);
+ manual.append(el('summary','','Enter owner/name or a GitHub address'));manual.append(row);
  const refresh=el('button','secondary','Refresh repositories'),status=el('p','hint'),edits=el('p','hint'),validation=el('p','notice');validation.hidden=true;validation.setAttribute('role','alert');refresh.type='button';status.setAttribute('role','status');edits.setAttribute('role','status');
- input.placeholder='owner/name';input.setAttribute('aria-label','Repository');add.type=save.type='button';save.disabled=true;
+ input.placeholder='owner/name or https://github.com/owner/name';input.setAttribute('aria-label','Repository');add.type=save.type='button';save.disabled=true;
  const changed=()=>{const dirty=JSON.stringify(repos)!==JSON.stringify(baseline)||!!input.value.trim();editorDirty.set('project-repositories',dirty);save.disabled=saving||!dirty;edits.textContent=dirty?'Unsaved project links — use Save links to apply.':'All project links saved.';};
  const fail=message=>{validation.textContent=message;validation.hidden=false;return false;};
- const valid=name=>/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}$/.test(name)&&!['.','..'].includes(name.split('/')[1]);
  const draw=()=>{chips.replaceChildren(...repos.map(name=>{const chip=el('span','source-chip src-github'),remove=el('button','quiet','Unlink');remove.type='button';remove.setAttribute('aria-label','Unlink '+name);
   remove.onclick=()=>perform(async()=>{if(saving)return;const count=project.repository_usage?.[name]||0;if(!(await ask('Unlink '+name+' from '+project.name+'?'+(count?' '+AtlantaUX.count(count,'task')+(count===1?' uses':' use')+' this destination and may need a new repository.':'')+' Existing GitHub issues and links will be kept. Apply with Save links.',{ok:'Unlink'})))return;if(saving||!box.isConnected)return;linkButton.click();repos.splice(repos.indexOf(name),1);draw();changed();});
-  const shared=project.repository_projects?.[name]||[];chip.append(el('b','',name),remove);if(shared.length>1)chip.append(el('small','hint','Also linked to '+shared.filter(n=>n!==project.name).join(', ')));return chip;}));if(!repos.length)chips.append(el('span','hint','No repository linked to this project.'));};
- const addName=name=>{if(!valid(name))return fail('Enter a repository as owner/name, without a URL.');if(repos.some(r=>r.toLowerCase()===name.toLowerCase()))return fail('This repository is already linked to the project.');if(repos.length>=30)return fail('A project can have at most 30 repositories.');repos.push(name);validation.hidden=true;draw();changed();return true;};
+  const shared=project.repository_projects?.[name]||[],link=el('a','repo-link',name);link.href='https://github.com/'+name;link.target='_blank';link.rel='noopener noreferrer';link.title='Open '+name+' on GitHub';chip.append(link,remove);if(shared.length>1)chip.append(el('small','hint','Also linked to '+shared.filter(n=>n!==project.name).join(', ')));return chip;}));if(!repos.length)chips.append(el('span','hint','No repository linked to this project.'));};
+ const addName=value=>{const name=repoFromInput(value);if(!name)return fail('Enter a repository as owner/name or its github.com address.');if(repos.some(r=>r.toLowerCase()===name.toLowerCase()))return fail('This repository is already linked to the project.');if(repos.length>=30)return fail('A project can have at most 30 repositories.');repos.push(name);validation.hidden=true;draw();changed();return true;};
  const addPending=()=>{const name=input.value.trim();if(!name)return true;if(!addName(name))return false;input.value='';changed();return true;};
  add.onclick=()=>{if(!saving)addPending();};input.oninput=()=>{if(!saving){validation.hidden=true;changed();}};
  input.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();add.click();}};
@@ -6042,16 +6041,23 @@ $('workspace-refresh').onclick=()=>perform(async()=>{if(!(await leaveEdits()))re
 // One project editor (2026-12-20): New project and Edit project share it. Only the name is required; the stage is chosen
 // here only for a new project, because a later stage has its own review. The dialog stays open until the save works.
 function projectProfile(p){return {name:p.name,color:p.color||null,goal:p.goal||null,owner_person_id:p.owner_person_id||null,start_date:p.start_date||null,target_date:p.target_date||null,other_names:p.other_names||[]};}
+// A pasted repository (2026-12-20), as app/github_source.normalize_repo reads it: owner/name, its https address with or
+// without .git, or the SSH address. Anything else gives ''.
+function repoFromInput(value){const match=String(value||'').trim().match(/^(?:https:\/\/(?:www\.)?github\.com\/|git@github\.com:)?([A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?\/?$/);const name=match?.[1]||'';return name&&!['.','..'].includes(name.split('/')[1])?name:'';}
+function projectEditorRepos(){const names=[],bad=[];for(const part of $('project-repos').value.split(/[\s,]+/).filter(Boolean)){const name=repoFromInput(part);if(!name)bad.push(part);else if(!names.some(n=>n.toLowerCase()===name.toLowerCase()))names.push(name);}return {names,bad};}
 function projectEditorValues(){return {name:$('project-name').value.trim(),color:$('project-color').value,goal:$('project-goal').value.trim(),owner_person_id:$('project-owner').value||null,start_date:$('project-start').value||null,target_date:$('project-target').value||null,other_names:$('project-names').value.split(',').map(n=>n.trim()).filter(Boolean)};}
 function askProject(project=null,save=null){return new Promise(resolve=>{
  const dialog=$('project-dialog'),form=$('project-form'),edit=!!project;let result=null;
  $('project-dialog-title').textContent=edit?'Edit project':'New project';$('project-ok').textContent=edit?'Save project':'Create project';$('project-error').hidden=true;
  $('project-name').value=project?.name||'';$('project-goal').value=project?.goal||'';$('project-color').value=project?.color||PROJECT_PALETTE[projectList().length%PROJECT_PALETTE.length];
- $('project-stage').value='active';$('project-stage-field').hidden=edit;
+ $('project-stage').value='active';$('project-stage-field').hidden=edit;$('project-repos').value='';$('project-repos-field').hidden=edit;$('project-repos-field').open=false;
+ // The choices come from the cache of GitHub sync; opening the editor never asks GitHub (2026-12-20).
+ if(!edit&&typeof api==='function')api('/api/github/repos/status').then(data=>{$('project-repos-known').replaceChildren(...(data.repositories||[]).map(r=>option(r.full_name,r.full_name)));}).catch(()=>{});
  $('project-owner').replaceChildren(option('No owner',''),...personOptions(state.people||[]));$('project-owner').value=project?.owner_person_id||'';
  $('project-start').value=project?.start_date||'';$('project-target').value=project?.target_date||'';$('project-names').value=(project?.other_names||[]).join(', ');$('project-matching').open=!!project?.other_names?.length;
  form.onsubmit=event=>{event.preventDefault();if(!$('project-name').value.trim()){$('project-name').reportValidity();return;}if(!validDates(form))return;
   const values=projectEditorValues();if(!edit&&$('project-stage').value==='planning')values.lifecycle='planning';
+  if(!edit){const {names,bad}=projectEditorRepos();if(bad.length){$('project-repos-field').open=true;$('project-error').textContent='Not a GitHub repository: '+bad.join(', ')+'. Enter owner/name or a github.com address.';$('project-error').hidden=false;return;}if(names.length>30){$('project-error').textContent='A project can have at most 30 repositories.';$('project-error').hidden=false;return;}if(names.length)values.repositories=names;}
   if(!save){result=values;dialog.close('ok');return;}
   perform(async()=>{result=await save(values);dialog.close('ok');});};
  dialog.returnValue='';dialog.onclose=()=>resolve(dialog.returnValue==='ok'?result:null);dialog.showModal();$('project-name').focus();});}

@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/style.css','utf8');
 const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
 const dialog=html.match(/<dialog id="project-dialog"[\s\S]*?<\/dialog>/)[0];
-for(const id of ['project-name','project-stage','project-color','project-goal','project-owner','project-start','project-target','project-names','project-matching','project-error'])assert(dialog.includes('id="'+id+'"'),id);
+for(const id of ['project-repos','project-repos-field','project-repos-known','project-name','project-stage','project-color','project-goal','project-owner','project-start','project-target','project-names','project-matching','project-error'])assert(dialog.includes('id="'+id+'"'),id);
 assert.match(dialog,/<input id="project-name" maxlength="80"[^>]*required>/);assert.match(dialog,/id="project-goal" maxlength="500"/);
 assert(dialog.includes('The goal goes with the project name when the AI matches work to projects.'),'the hint says where the goal goes');
 assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/option><option value="planning">Planning<\/option><\/select>/,'a new project starts as Active or Planning');
@@ -12,7 +12,7 @@ assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/
  const dialogNode=node('project-dialog');dialogNode.showModal=()=>{dialogNode.isOpen=true;};dialogNode.close=value=>{dialogNode.returnValue=value;dialogNode.isOpen=false;dialogNode.onclose();};
  const calls=[];
  const c=vm.createContext({$:node,state:{people:[{id:'p1',name:'Ana'}]},projectList:()=>[],PROJECT_PALETTE:['#111111'],option:(t,v)=>({t,v}),personOptions:people=>people.map(p=>({t:p.name,v:p.id})),
-  validDates:()=>true,perform:async fn=>fn(),api:async(path,body)=>{calls.push([path,body]);return {projects:{projects:[]}};},syncProjects(){},lastProjects:'',toast(){}});
+  validDates:()=>true,perform:async fn=>fn(),api:async(path,body)=>{calls.push([path,body??null]);return path==='/api/github/repos/status'?{repositories:[{full_name:'org/print'}]}:{projects:{projects:[]}};},syncProjects(){},lastProjects:'',toast(){}});
  vm.runInContext(slice('// One project editor (2026-12-20)','// A new project never reuses')+slice('async function createProject(','\n'),c);
  // New project: empty fields, the stage choice, and every field returned.
  let done=c.askProject(null,async values=>values);
@@ -22,10 +22,20 @@ assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/
  Object.assign(nodes['project-name'],{value:' Garden '});nodes['project-goal'].value='Grow food';nodes['project-owner'].value='p1';nodes['project-start'].value='2026-03-01';nodes['project-names'].value='Beds, , Veg';nodes['project-stage'].value='planning';
  nodes['project-form'].onsubmit({preventDefault(){}});await new Promise(setImmediate);
  assert.deepEqual(JSON.parse(JSON.stringify(await done)),{name:'Garden',color:'#111111',goal:'Grow food',owner_person_id:'p1',start_date:'2026-03-01',target_date:null,other_names:['Beds','Veg'],lifecycle:'planning'});
+ // Repositories (2026-12-20): pasted addresses become owner/name; a wrong one keeps the dialog open with the reason.
+ assert.deepEqual(['org/print','https://github.com/org/print.git','git@github.com:org/print.git','https://www.github.com/org/print/'].map(c.repoFromInput),['org/print','org/print','org/print','org/print']);
+ assert.deepEqual(['https://gitlab.com/org/print','https://github.com/org/print/issues','org','org/..'].map(c.repoFromInput),['','','','']);
+ done=c.askProject(null,async values=>values);assert.equal(nodes['project-repos-field'].hidden,false);
+ nodes['project-name'].value='Print';nodes['project-names'].value='';nodes['project-repos'].value='https://github.com/org/print.git, gitlab.com/x/y';nodes['project-form'].onsubmit({preventDefault(){}});
+ assert.equal(dialogNode.isOpen,true);assert.match(nodes['project-error'].textContent,/Not a GitHub repository: gitlab\.com\/x\/y/);assert.equal(nodes['project-error'].hidden,false);
+ nodes['project-repos'].value='https://github.com/org/print.git git@github.com:ORG/print.git, org/labels';nodes['project-form'].onsubmit({preventDefault(){}});await new Promise(setImmediate);
+ assert.deepEqual(JSON.parse(JSON.stringify((await done).repositories)),['org/print','org/labels']);
+ assert.deepEqual(JSON.parse(JSON.stringify(calls.find(([path])=>path==='/api/github/repos/status'))),['/api/github/repos/status',null],'the choices come from the cache');
+ assert(!app.slice(app.indexOf('function askProject('),app.indexOf('async function editProject(')).includes('/api/github/repos/sync'),'the editor never asks GitHub');
  // Edit project: the current values, no stage, and one save with the values seen at the start.
  const project={id:'g',name:'Garden',color:'#222222',goal:'Grow food',owner_person_id:'p1',target_date:'2026-09-30',other_names:['Beds']};
  done=c.editProject(project);
- assert.equal(nodes['project-dialog-title'].textContent,'Edit project');assert.equal(nodes['project-ok'].textContent,'Save project');assert.equal(nodes['project-stage-field'].hidden,true);
+ assert.equal(nodes['project-dialog-title'].textContent,'Edit project');assert.equal(nodes['project-repos-field'].hidden,true,'repositories change in Project settings');assert.equal(nodes['project-ok'].textContent,'Save project');assert.equal(nodes['project-stage-field'].hidden,true);
  assert.equal(nodes['project-names'].value,'Beds');assert.equal(nodes['project-matching'].open,true);assert.equal(nodes['project-target'].value,'2026-09-30');
  nodes['project-goal'].value='Grow more food';nodes['project-stage'].value='planning';nodes['project-form'].onsubmit({preventDefault(){}});await done;
  const [path,body]=JSON.parse(JSON.stringify(calls.at(-1)));

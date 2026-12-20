@@ -12,7 +12,7 @@ function setup({failure=false,catalogError=false}={}){
    if(path==='/api/github/repos/sync')return Promise.reject(new Error('rate limited'));
    submitted=JSON.parse(JSON.stringify(body));return new Promise((resolve,reject)=>finish=()=>failure?reject(new Error('conflict; draft kept')):resolve({repositories:submitted.repositories}));
   }});
- vm.runInContext(extract('async function withEditorSave(','function markNotes()')+extract('function repositoryEditor(project,','async function loadWorkspace()'),c);
+ vm.runInContext(extract('function repoFromInput(','function projectEditorRepos(')+extract('async function withEditorSave(','function markNotes()')+extract('function repositoryEditor(project,','async function loadWorkspace()'),c);
  const box=vm.runInContext('repositoryEditor({id:"project",name:"Platform",repositories:[]})',c),[search,list,choose]=box.children[2].children,[input,add]=box.children[3].children[1].children,save=box.children[5];
  assert.equal(box.children[2].hidden,true);assert.equal(box.children[0].children[0].text,'Repositories');assert.equal(box.children[0].children[1].text,'Link repository');box.children[0].children[1].onclick();assert.equal(box.children[2].hidden,false);
  return {c,box,input,list,search,choose,add,save,dirty,errors,submitted:()=>submitted,finish:()=>finish(),loads:()=>loads};
@@ -27,7 +27,9 @@ function setup({failure=false,catalogError=false}={}){
  const failed=setup({failure:true});failed.input.value='example/keep';failed.add.onclick();const writing=failed.save.onclick();failed.finish();await writing;
  assert(failed.dirty.has());assert(!failed.input.disabled);assert(!failed.box.inert);assert.equal(failed.loads(),0);assert.match(failed.errors[0],/draft kept/);
  const offline=setup({catalogError:true});await tick();await tick();assert.equal(offline.list.children[0].value,'example/cached');assert.match(offline.box.children[8].textContent,/rate limited/);assert.equal(offline.box.children[7].disabled,false);
- const invalid=setup();invalid.input.value='https://github.com/example/repo';invalid.add.onclick();assert.match(invalid.box.children[4].textContent,/owner\/name/);assert.equal(invalid.input.value,'https://github.com/example/repo');assert(!invalid.submitted());
+ const invalid=setup();invalid.input.value='https://gitlab.com/example/repo';invalid.add.onclick();assert.match(invalid.box.children[4].textContent,/owner\/name or its github\.com address/);assert.equal(invalid.input.value,'https://gitlab.com/example/repo');assert(!invalid.submitted());
+ // A github.com address (2026-12-20) becomes owner/name; the same repository in another form is already linked.
+ invalid.input.value='https://github.com/example/tool.git';invalid.add.onclick();invalid.input.value='git@github.com:EXAMPLE/tool.git';invalid.add.onclick();assert.match(invalid.box.children[4].textContent,/already linked/);invalid.input.value='';
  invalid.input.value='example/repo';invalid.add.onclick();assert.match(invalid.box.children[6].textContent,/Unsaved/);invalid.input.value='EXAMPLE/REPO';invalid.add.onclick();assert.match(invalid.box.children[4].textContent,/already linked/);
  const picked=setup();await tick();picked.list.value='example/cached';picked.choose.onclick();assert(picked.dirty.has());assert.match(picked.box.children[1].children[0].children[0].text,/example\/cached/);
  picked.search.value='not-matching';picked.search.oninput();assert.equal(picked.list.children.length,0);

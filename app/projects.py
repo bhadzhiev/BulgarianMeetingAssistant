@@ -321,7 +321,7 @@ class Projects(SafeJSON):
 
     def set_repositories(self, project_id, repositories) -> list[str]:
         """The GitHub repositories of a project. One repository can belong to several projects."""
-        from .github_source import repo_name
+        from .github_source import normalize_repo
         self.guard_write()
         project = self.get('projects', project_id)
         if not project:
@@ -330,7 +330,7 @@ class Projects(SafeJSON):
             raise ValueError('A project has at most 30 repositories')
         result = []
         for value in repositories:
-            name = repo_name(value.strip() if isinstance(value, str) else value)
+            name = normalize_repo(value)
             if name.casefold() not in {r.casefold() for r in result}:
                 result.append(name)
         project['repositories'] = result

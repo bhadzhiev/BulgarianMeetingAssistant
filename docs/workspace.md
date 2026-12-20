@@ -16,7 +16,11 @@ required. It has the stage (only for a new project: Active or Planning), the col
 target dates, and the other names under **Identification and matching**. The dialog stays open until the save works,
 and one save writes every field or none. When the project changed in another window, the save is refused. **⋯ →
 Project settings** shows the details read-only with **Edit project**, and **Settings → Projects** opens the same
-editor with **Edit**. A series keeps its quick **Rename**. **New project…** in the meeting project dialog still needs only
+editor with **Edit**. A series keeps its quick **Rename**. A new project can name its GitHub repositories under
+**GitHub repositories**: owner/name, the `https://github.com/…` address with or without `.git`, or the
+`git@github.com:…` address. The list offers the repositories that GitHub sync already read; the editor never asks
+GitHub. Later, Project settings → Repositories changes them, with the same addresses, and each repository opens on
+GitHub. **New project…** in the meeting project dialog still needs only
 a name.
 
 Each project has a **Stage**: Planning, Active, On hold, Completed or Cancelled. The stage is your

@@ -2403,7 +2403,8 @@ class MeetingService:
 
     def _apply_profile(self, project_id, values, creating=False) -> None:
         """Write the fields of the project editor. The caller holds the locks and takes the memory back on an error."""
-        allowed = set(self.PROFILE_FIELDS) | ({'lifecycle'} if creating else set())
+        # A new project can name its repositories at once; later, Project settings → Repositories changes them.
+        allowed = set(self.PROFILE_FIELDS) | ({'lifecycle', 'repositories'} if creating else set())
         if not isinstance(values, dict) or set(values) - allowed:
             raise ValueError('Invalid project details')
         if 'name' in values:
@@ -2420,6 +2421,8 @@ class MeetingService:
             self.projects.set_details(project_id, owner or None, start or None, target or None)
         if 'other_names' in values:
             self.projects.set_other_names(project_id, values['other_names'])
+        if values.get('repositories'):
+            self.projects.set_repositories(project_id, values['repositories'])
         # A new project starts as Planning or Active (2026-12-20); later stages need the completion review.
         if values.get('lifecycle') not in (None, 'active'):
             if values['lifecycle'] != 'planning':

@@ -64,7 +64,7 @@ class CorrectLinksTests(unittest.TestCase):
             self.assertEqual((self.item(follows)['milestone_id'], self.item(own)['milestone_id']), (None, self.stone)); self.clean()
 
     def test_known_work_that_was_finished_and_came_back_offers_active(self):
-        key = self.task(project_id=self.garden)
+        key = self.task(project_id=self.garden); other = self.task('Other', project_id=self.garden)
         self.change(key, workflow_state='done'); self.change(key, workflow_state='todo')
         new = lambda: [(t['id'], t['reason']) for t in next(p for p in self.s.project_workspace(self.garden)['projects'] if p['id'] == self.garden)['new_work']]
         self.s.change_scope('projects', self.garden, 'lifecycle', value='completed'); self.assertEqual(new(), [])
@@ -73,7 +73,7 @@ class CorrectLinksTests(unittest.TestCase):
         self.change(key, workflow_state='todo'); self.assertEqual(new(), [(key, 'Reopened')])
         self.s.change_scope('projects', self.garden, 'lifecycle_keep'); self.assertEqual(new(), [])
         # A merge keeps what the person knows about the work.
-        other = self.task('Other', project_id=self.garden); self.s.change_scope('projects', self.garden, 'lifecycle_keep'); self.s.merge_items(key, other); self.assertEqual(new(), [])
+        self.s.merge_items(key, other); self.assertEqual(new(), [])
 
     def test_a_deleted_person_leaves_every_task_and_the_name_stays(self):
         ana, ben = (self.s.save_person(dict(name=n))['person'] for n in ('Ana', 'Ben'))

@@ -21,6 +21,44 @@ COLOR = re.compile(r'#[0-9a-fA-F]{6}')
 LIFECYCLE = ('planning', 'active', 'on_hold', 'completed', 'cancelled')
 NAMES_LIMIT = 20
 DAY = re.compile(r'\d{4}-\d{2}-\d{2}')
+# Which stages take new work (2026-12-20): only Planning and Active take new tasks, conversations, milestones and risks.
+# On hold also takes new meetings, because a meeting can be about resuming the project. Every stage keeps its history,
+# and the archive takes nothing new. Only a new association is checked: an existing one stays as it is.
+NEW_WORK = ('planning', 'active')
+NEW_MEETINGS = ('planning', 'active', 'on_hold')
+STAGE_NAMES = dict(planning='Planning', active='Active', on_hold='On hold', completed='Completed', cancelled='Cancelled')
+
+
+def stage(project: dict) -> str:
+    return project.get('lifecycle') or 'active'
+
+
+def accepts_work(project) -> bool:
+    return bool(project) and not project.get('archived') and stage(project) in NEW_WORK
+
+
+def accepts_meetings(project) -> bool:
+    return bool(project) and not project.get('archived') and stage(project) in NEW_MEETINGS
+
+
+def accepts_correction(project, day) -> bool:
+    """A meeting of this day can still go into the project: a historical correction (2026-12-20).
+
+    A Completed or Cancelled project takes a meeting of its completion day or earlier. Without a recorded day, nothing.
+    """
+    if accepts_meetings(project):
+        return True
+    return (bool(project) and not project.get('archived') and stage(project) in ('completed', 'cancelled')
+            and isinstance(day, str) and isinstance(project.get('lifecycle_at'), str) and DAY.fullmatch(project['lifecycle_at'])
+            and day[:10] <= project['lifecycle_at'])
+
+
+def refusal(project: dict, what: str) -> str:
+    if project.get('archived'):
+        return f'{project["name"]} is archived. Restore it before you add {what}.'
+    if stage(project) == 'on_hold':
+        return f'{project["name"]} is On hold. Make it active before you add {what}.'
+    return f'{project["name"]} is {STAGE_NAMES[stage(project)]}. Reopen it before you add {what}.'
 
 
 def _name(value) -> str:
@@ -160,6 +198,21 @@ class Projects(SafeJSON):
             project['goal'] = goal
         self.data['projects'].append(project)
         return project['id']
+
+    def require_work(self, ids, before=(), what='new work') -> None:
+        """Refuse a project that is new among ids and takes no new work. The projects in before stay as they are."""
+        for key in ids or []:
+            project = self.get('projects', key)
+            if key not in before and project and not accepts_work(project):
+                raise ValueError(refusal(project, what))
+
+    def require_meeting(self, project_id, day=None, before=None) -> None:
+        """Refuse a project that takes no new meeting. With day, a historical correction may pass; before stays."""
+        project = self.get('projects', project_id) if project_id else None
+        if not project or project_id == before:
+            return
+        if not (accepts_correction(project, day) if day is not None else accepts_meetings(project)):
+            raise ValueError(refusal(project, 'a new meeting' if day is None else 'a meeting after its end'))
 
     def ensure_series(self, spec, project_id) -> str | None:
         if spec is None:

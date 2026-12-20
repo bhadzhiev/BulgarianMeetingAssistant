@@ -55,7 +55,10 @@ class ProjectLifecycleTests(unittest.TestCase):
     def test_a_completed_project_offers_active_only_for_later_work(self):
         s = self.s
         def task(text, n):
-            return s.create_task(dict(text=text, project_id=self.project, request_id=str(n) * 32))
+            # A completed project takes no new task (2026-12-20): later work comes from older data or a restored backup.
+            made = s.create_task(dict(text=text, request_id=str(n) * 32))
+            s.items.items[made['id']]['project_ids'] = [self.project]; s.items.save()
+            return made
         def new():
             return [(t['text'], t['reason']) for t in next(p for p in s.project_workspace(self.project)['projects'] if p['id'] == self.project).get('new_work', [])]
         task('Known open work', 1)

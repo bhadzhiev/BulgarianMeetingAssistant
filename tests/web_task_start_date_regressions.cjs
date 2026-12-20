@@ -22,7 +22,7 @@ assert.match(app,/for\(const \[key,value\] of \[\['start_date',start\.value\|\|n
 assert.match(app,/if\(item\.start_date&&item\.start_date>today&&AtlantaTasks\.isOpen\(item\)&&!\['in_progress','review'\]\.includes\(item\.workflow_state\)\)\{const fact=el\('span','task-fact task-start','Starts '\+date\(item\.start_date\)\);/);
 assert.match(app,/\['due_date','follow_up_date','start_date'\]\.includes\(key\)&&value\?date\(value\)/);
 // New task has the same field before the due date; both create paths send it only when it is set.
-assert.match(app,/label\('Priority',taskFieldMark\(priority,TASK_MARKS\.priority\)\),label\('Start date',start\),label\('Due date',due\),\(\(\)=>\{const field=label\('Project',project\);field\.append\(projectNote\);return field;\}\)\(\),label\('Milestone',milestone\)\);/);
+assert.match(app,/label\('Priority',taskFieldMark\(priority,TASK_MARKS\.priority\)\),label\('Start date',start\),label\('Due date',due\),projectField\(project,projectNote\),label\('Milestone',milestone\)\);/);
 assert.equal((app.match(/due_date:due\.value\|\|null,\.\.\.\(start\.value\?\{start_date:start\.value\}:\{\}\),/g)||[]).length,2);
 assert.match(app,/due\.onchange=start\.onchange=\(\)=>editorDirty\.set\(dirtyKey,true\);/);
 // My Work sort (2026-12-15): Start date puts the nearest start first, no start after, then the due date; Reset filters keeps it.

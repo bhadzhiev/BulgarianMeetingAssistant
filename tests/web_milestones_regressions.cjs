@@ -19,18 +19,18 @@ assert.match(app,/async function changeMilestone\(body\)\{state\.projects=\(awai
 console.log('Milestones overview PASS: order, state and reasons, reach/reopen, delete keeps the tasks.');
 // The task editor: one milestone of the task's project; the list follows the project chosen in the editor.
 const editor=slice("// A task links to one milestone of its project (2026-12-14)","const owner=el('select');owner.setAttribute('aria-label','Owner')");
-assert.match(editor,/const ids=project\.value==='keep'\?\(item\.effective_project_ids\|\|\[\]\):project\.value==='none'\?\[\]:\[project\.value\]/);
+assert.match(editor,/const ids=project\.ids\(\),chosen=/,'the milestones follow every chosen project (2026-12-20)');
 assert.match(editor,/filter\(m=>!m\.reached\|\|m\.id===chosen\)/);
 assert.match(editor,/milestone\.closest\?\.\('label'\)\?\.toggleAttribute\('hidden',!rows\.length&&!item\.milestone_id\)/);
-assert.match(editor,/project\.addEventListener\('change',milestoneOptions\);/);
+assert.match(editor,/project\.onchange=\(\)=>\{milestoneOptions\(\);/);
 assert.match(app,/if\(milestone\.value!==\(item\.milestone_id\|\|''\)\)changes\.milestone_id=milestone\.value\|\|null;/);
 assert.match(app,/for\(const control of \[\.\.\.coChecks,area,details,criterion,owner,priority,start,due,follow,waitWho,waitText,project,milestone,workflow,update\]\)/);
 assert.match(css,/\.milestone-row\{display:flex;justify-content:space-between;/);
 // New task: the same field after Project; the list follows the project and the meeting's project; sent only when set.
 const newTask=slice("// A task links to one milestone of its project (2026-12-14), here as in Edit task","const label=(name,input)");
-assert.match(newTask,/find\(p=>p\.id===project\.value\)\?\.milestones\|\|\[\]\)\.filter\(m=>!m\.reached\)/);
+assert.match(newTask,/filter\(p=>project\.ids\(\)\.includes\(p\.id\)\)\.flatMap\(p=>p\.milestones\|\|\[\]\)\.filter\(m=>!m\.reached\)/);
 assert.match(newTask,/project\.onchange=\(\)=>\{projectEdited=true;editorDirty\.set\(dirtyKey,true\);milestoneOptions\(\);finishedNote\(\);\}/);
-assert.match(newTask,/\{purpose:'work',keep:null\}\);milestoneOptions\(\);\}finishedNote\(\);\}/);
-assert.match(app,/field\.append\(projectNote\);return field;\}\)\(\),label\('Milestone',milestone\)\);milestoneOptions\(\);/);
+assert.match(newTask,/project\.set\(takesWork\(own\)\?\[own\]:\[\]\);milestoneOptions\(\);\}finishedNote\(\);\}/);
+assert.match(app,/projectField\(project,projectNote\),label\('Milestone',milestone\)\);milestoneOptions\(\);/);
 assert.equal((app.match(/\.\.\.\(milestone\.value\?\{milestone_id:milestone\.value\}:\{\}\),/g)||[]).length,2);
 console.log('Milestones editor PASS: project milestones only, follows the project, hidden without milestones, saved when changed.');

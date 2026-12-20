@@ -120,6 +120,37 @@ class ReopenTests(Library):
             self.s.create_project('Garden')
 
 
+class SeveralProjectsTests(Library):
+    """One task, several projects (2026-12-20): New task takes them all; bulk Add keeps the others, Move replaces them."""
+
+    def bulk(self, tasks, **changes):
+        self.n += 1
+        return self.s.bulk_update_tasks(dict(items=[dict(id=t['id'], revision=self.s.items.items[t['id']]['revision']) for t in tasks], changes=changes, request_id=f'{self.n:032x}'))
+
+    def test_new_task_with_several_projects(self):
+        made = self.task(project_ids=[self.pond, self.garden, self.pond])
+        self.assertEqual(self.s.items.items[made['id']]['project_ids'], sorted([self.garden, self.pond]))
+        self.stage('completed')
+        with self.assertRaisesRegex(ValueError, 'Garden is Completed'):
+            self.task(project_ids=[self.pond, self.garden])
+        with self.assertRaisesRegex(ValueError, 'Choose existing projects'):
+            self.task(project_id=self.pond, project_ids=[self.pond])
+
+    def test_bulk_add_keeps_the_other_projects_and_move_replaces_them(self):
+        third = self.s.create_project('Shed')['id']
+        one, two = self.task(project_id=self.garden), self.task()
+        self.bulk([one, two], add_project_ids=[self.pond])
+        self.assertEqual((self.s.items.items[one['id']]['project_ids'], self.s.items.items[two['id']]['project_ids']), (sorted([self.garden, self.pond]), [self.pond]))
+        self.bulk([one], project_ids=[third])
+        self.assertEqual(self.s.items.items[one['id']]['project_ids'], [third])
+        self.stage('on_hold', self.pond)
+        with self.assertRaisesRegex(ValueError, 'Pond is On hold'):
+            self.bulk([one], add_project_ids=[self.pond])
+        for bad in (dict(add_project_ids=[self.garden, third]), dict(add_project_ids=[]), dict(add_project_ids=[third], project_ids=[third])):
+            with self.assertRaises(ValueError, msg=bad):
+                self.bulk([one], **bad)
+
+
 class InheritanceTests(Library):
     """A new task never takes a finished project from its meeting (2026-12-20); older tasks keep what they inherit."""
 

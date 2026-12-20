@@ -4,7 +4,7 @@ function node(tag,cls,text){return {tag,cls,text,value:'',children:[],attrs:{},i
 function setup(){
  const nodes={'manual-task-dialog':node('dialog'),'manual-task-body':node('div'),'work-project':{value:'project'}},errors=[],requests=[];let finish;
  const c=vm.createContext({taskEvidenceTarget:null,taskFieldMark:s=>s,TASK_MARKS:{},taskFormClose:()=>({tag:'button',children:[]}),taskFormLayout:(main,side)=>({tag:'div',children:[...main,...side]}),renderTaskEvidenceContext(){},view:'tasks',contextProject:()=> 'project',el:node,$:id=>nodes[id],state:{meetings:[{id:'meeting',title:'Daily',project_id:'project'}],people:[{id:'p1',name:'Иван'}]},personOptions:()=>[Object.assign(node('option','','Иван'),{value:'p1'})],crypto:{randomUUID:()=> 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},
-  option:(text,value)=>Object.assign(node('option','',text),{value}),fillProjects:(e,value)=>e.value=value,
+  option:(text,value)=>Object.assign(node('option','',text),{value}),fillProjects:(e,value)=>e.value=value,projectList:()=>[],projectTakes:()=>true,projectField:(p,...more)=>({tag:'label',text:'Project',children:[p,...more]}),projectPicker:ids=>{let s=[...ids];return {tag:'div',children:[],ids:()=>[...s],set(n){s=[...n];},state:()=>({changed:false,inherit:false,ids:[...s]}),get value(){return s[0]||'';},setAttribute(){}};},
   leaveEdits:async()=>true,validDates:()=>true,editorDirty:{clear(){}},requestDialogClose:async(d,fn)=>fn(),
   withDialogAction:async(d,fn)=>{if(d.busy)return;d.busy=true;try{return await fn()}finally{d.busy=false}},
   withEditorSave:async(box,fn)=>{box.inert=true;try{return await fn()}finally{box.inert=false}},
@@ -22,7 +22,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(fields.Meeting.value,'meeting');assert.equal(fields.Project.value,'project');
  assert.equal(fields.Priority.value,'normal');fields.Priority.value='high';fields.Title.value='Провери Kubernetes backup';fields.Owner.value='p1';fields['Due date'].value='2026-11-10';
  const pending=save.onclick();await flush();await save.onclick();assert.equal(f.requests.length,1);assert(f.nodes['manual-task-body'].inert);
- const body=f.requests[0].body;assert.equal(body.priority,'high');assert.equal(body.text,'Провери Kubernetes backup');assert.equal(body.owner,'Иван');assert.equal(body.meeting_id,'meeting');assert.equal(body.project_id,'project');assert.equal(body.request_id.length,32);
+ const body=f.requests[0].body;assert.equal(body.priority,'high');assert.equal(body.text,'Провери Kubernetes backup');assert.equal(body.owner,'Иван');assert.equal(body.meeting_id,'meeting');assert.deepEqual([...body.project_ids],['project']);assert.equal(body.request_id.length,32);
  f.finish();await pending;assert.equal(f.nodes['manual-task-dialog'].open,false);
  const g=setup();await vm.runInContext('openManualTask()',g.c);g.fields().Title.value='Самостоятелна задача';
  let job=g.actions()[0].onclick();await flush();g.finish(new Error('Network lost'));await job;assert(g.nodes['manual-task-dialog'].open);assert.equal(g.fields().Title.value,'Самостоятелна задача');

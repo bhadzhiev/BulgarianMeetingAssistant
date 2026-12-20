@@ -3660,6 +3660,11 @@ class MeetingService:
         priority=task_priority(body.get('priority','normal'))
         text=body.get('text');owner=body.get('owner');due=body.get('due_date');details=body.get('details')
         request_id=body.get('request_id');meeting_id=body.get('meeting_id');project_id=body.get('project_id')
+        # Several projects (2026-12-20): project_ids is the multi-project field of New task; project_id stays for one.
+        project_ids=body.get('project_ids')
+        if project_ids is not None:
+            if project_id is not None or not isinstance(project_ids,list) or len(project_ids)>50 or any(not isinstance(p,str) for p in project_ids):raise ValueError('Choose existing projects')
+            project_ids=sorted(set(project_ids))
         # mention_index: the task line of the meeting notes that the person makes into a task.
         mention_index=body.get('mention_index')
         # question_id: an open question the person turns into a task; the task keeps a derives_from link (2026-11-14).
@@ -3698,7 +3703,7 @@ class MeetingService:
             # request with the first one, and a different one is still refused.
             milestone,depends=body.get('milestone_id'),list(dict.fromkeys(depends or []))
         else:
-            milestone=self._milestone_of(body.get('milestone_id'),[project_id] if project_id else [])
+            milestone=self._milestone_of(body.get('milestone_id'),project_ids if project_ids is not None else [project_id] if project_id else [])
             # A new task can wait for existing tasks (2026-12-14); nothing waits for it yet, so no cycle is possible.
             depends=self._dependencies(dict(id=''),depends) if depends is not None else []
         payload=dict(text=text.strip(),owner=(owner or '').strip() or None,due_date=due,meeting_id=meeting_id,project_id=project_id)
@@ -3715,6 +3720,7 @@ class MeetingService:
         if decision_source is not None:payload['decision_source']=decision_source
         if minutes_revision is not None:payload['minutes_revision']=minutes_revision
         if 'project_id' in body and project_id is None:payload['project_ids']=[]
+        if project_ids is not None:payload['project_ids']=project_ids
         with self.lock,self.items.lock,self.items.store.serialized():
             self.items.data,self.items.revision=self.items.store.load()
             existing=next((i for i in self.items.items.values() if i.get('creation_request')==request_id),None)
@@ -3743,6 +3749,9 @@ class MeetingService:
                 if meeting_id==self.active or meeting_id in self.busy:raise ValueError('Wait for recording or processing to finish before adding a task')
             if project_id is not None and not self.projects.get('projects',project_id):raise ValueError('This project no longer exists')
             if project_id is not None:self.projects.require_work([project_id],what='a new task')
+            if project_ids:
+                if any(not self.projects.get('projects',p) for p in project_ids):raise ValueError('This project no longer exists')
+                self.projects.require_work(project_ids,what='a new task')
             minutes=mention=own=question_minutes=question_entry=None
             new_question=False
             decision=decision_minutes=decision_entry=None
@@ -3792,7 +3801,7 @@ class MeetingService:
             if payload.get('milestone_id'):item['milestone_id']=payload['milestone_id'];item['manual'].append('milestone_id')
             if payload.get('depends_on'):item['depends_on']=list(payload['depends_on']);item['manual'].append('depends_on')
             if project_id is not None:item['project_ids']=[project_id]
-            elif 'project_ids' in payload:item['project_ids']=[]
+            elif 'project_ids' in payload:item['project_ids']=list(payload['project_ids'])
             if mention is not None:
                 # The task keeps the line of the notes as its evidence; what the notes said stays as said.
                 item['links'].append(dict(meeting_id=meeting_id,manual_task=True,evidence_timestamp=mention.get('evidence_timestamp'),seen=items.seen('task',mention)))
@@ -4098,7 +4107,7 @@ class MeetingService:
         """One explicit selection, one revision-checked commit; never writes externally."""
         selected=body.get('items');changes=body.get('changes');operation=body.get('request_id')
         if not isinstance(selected,list) or not 1<=len(selected)<=100:raise ValueError('Select 1–100 tasks')
-        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','project_ids','start_date','due_date','follow_up_date','update_note','reviewed_by_person_id','assignee_person_ids'}:raise ValueError('Choose owner, state, project or dates')
+        if not isinstance(changes,dict) or not changes or set(changes)-{'owner','owner_person_id','workflow_state','project_ids','add_project_ids','start_date','due_date','follow_up_date','update_note','reviewed_by_person_id','assignee_person_ids'}:raise ValueError('Choose owner, state, project or dates')
         # The list is here only to take everybody off the tasks; people are added one task at a time.
         if changes.get('assignee_person_ids',[])!=[]:raise ValueError('Choose one owner')
         if 'reviewed_by_person_id' in changes and changes.get('workflow_state')!='done':raise ValueError('Accept results only when you mark them done')
@@ -4108,6 +4117,11 @@ class MeetingService:
             if not isinstance(moved,list) or len(moved)>1 or any(not isinstance(p,str) for p in moved):raise ValueError('Choose one project')
             if moved and (not self.projects.get('projects',moved[0]) or self.projects.get('projects',moved[0]).get('archived')):raise ValueError('Choose an active project')
             if moved:self.projects.require_work(moved,what='new work')
+        # Add to project (2026-12-20): one project joins the projects that each task already has; Move replaces them.
+        if 'add_project_ids' in changes:
+            added=changes['add_project_ids']
+            if 'project_ids' in changes or not isinstance(added,list) or len(added)!=1 or not isinstance(added[0],str) or not self.projects.get('projects',added[0]):raise ValueError('Choose one project')
+            self.projects.require_work(added,what='new work')
         # The same progress note on each selected task, for example after an overdue review (2026-11-25).
         if 'update_note' in changes and not (isinstance(changes['update_note'],str) and changes['update_note'].strip()):raise ValueError('Write the progress note')
         if not isinstance(operation,str) or not re.fullmatch('[a-f0-9]{32}',operation):raise ValueError('A bulk request ID is required')
@@ -4132,7 +4146,9 @@ class MeetingService:
                 from .task_hierarchy import unfinished
                 if changes.get('workflow_state') == 'done' and unfinished(self.items.items, item['id']) and body.get('confirm_subtasks') is not True:
                     raise ValueError('A main task has unfinished subtasks. Reload and confirm completion explicitly.')
-                clean=self._clean_item_changes(item,changes)
+                own=dict(changes)
+                if 'add_project_ids' in own:own['project_ids']=sorted(set(self.effective_project_ids(item))|set(own.pop('add_project_ids')))
+                clean=self._clean_item_changes(item,own)
                 validated.append((item['id'],clean))
             previous=copy.deepcopy(self.items.data)
             try:

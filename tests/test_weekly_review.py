@@ -63,6 +63,13 @@ class WeeklyFactsTests(unittest.TestCase):
         self.assertEqual((ids['unstarted'], ids['starting']), (['missed'], ['soon']))
         self.assertEqual((result['sections']['unstarted'][0]['detail'], result['sections']['starting'][0]['date']), ('Planned start', '2026-12-16'))
 
+    def test_projects_that_ended_in_the_week_are_listed(self):
+        projects = [dict(id='p1', name='Pond', lifecycle='completed', lifecycle_at='2026-12-09'), dict(id='p2', name='Shed', lifecycle='cancelled', lifecycle_at='2026-12-07'),
+                    dict(id='p3', name='Roof', lifecycle='completed', lifecycle_at='2026-12-01'), dict(id='p4', name='Gate', lifecycle='on_hold', lifecycle_at='2026-12-08'),
+                    dict(id='p5', name='Path')]
+        rows = facts([], [], [], lambda i: '', START, TODAY, projects=projects)['sections']['ended']
+        self.assertEqual([(r['text'], r['detail'], r['date']) for r in rows], [('Shed', 'Cancelled', '2026-12-07'), ('Pond', 'Completed', '2026-12-09')])
+
     def test_the_current_week_reads_the_state_as_of_today(self):
         result = facts([task('late', due_date='2026-12-15'), task('yesterday', due_date='2026-12-14')], [], [], lambda i: '', '2026-12-14', TODAY)
         self.assertEqual((result['as_of'], [r['id'] for r in result['sections']['late']]), (TODAY, ['yesterday']))

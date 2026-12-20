@@ -3409,7 +3409,8 @@ function renderTaskFocus(today,archived){
  const saved=stored('task-focus-ids').split(',').filter(Boolean);
  const pinned=saved.filter(id=>byId.has(id)).slice(0,3);
  if(saved.join(',')!==pinned.join(','))store('task-focus-ids',pinned.join(','));
- const suggestions=AtlantaTasks.focusSuggestions(active.filter(i=>!pinned.includes(i.id)),today);
+ // Focus suggests no task of a finished project (2026-12-20); the person can still pin one.
+ const suggestions=AtlantaTasks.focusSuggestions(active.filter(i=>!pinned.includes(i.id)&&!(AtlantaTasks.finished&&AtlantaTasks.finished(i,projectList()))),today);
  // Focus takes no room until it holds a task (2026-12-17): then one line for each task. The button opens the choice.
  const slot=$('task-focus-slot'),choose=btn('secondary small-action task-focus-toggle','Focus '+pinned.length+'/3',()=>{taskFocusPicking=!taskFocusPicking;renderTaskFocus(today,archived);});choose.prepend(icon('star'));
  choose.setAttribute('aria-expanded',String(taskFocusPicking));choose.setAttribute('aria-controls','task-focus');choose.title='Up to three tasks for today';slot.replaceChildren(...(pinned.length<3&&active.length>pinned.length?[choose]:[]));
@@ -4222,7 +4223,7 @@ function attentionLine(row){
 // Weekly review (2026-12-15): the facts of one week by code, and up to three priorities with a note that the person
 // writes. No AI. The text leaves the Mac only when the person copies it.
 let weeklyWeek='',weeklyData=null,weeklySequence=0;
-const WEEKLY_SECTIONS=[['done','Done'],['new','New tasks'],['decisions','Decisions'],['moved','Due dates moved later'],['newly_blocked','Became blocked or waiting'],['unblocked','Moved on from blocked or waiting'],['risks','Risks opened or closed'],['reached','Milestones reached'],['late','Past due'],['blocked','Blocked or waiting'],['review','Ready for review'],['unstarted','Not started on time'],['milestones','Milestones at risk'],['upcoming','Due next week'],['starting','Starts next week'],['meetings','Meetings']];
+const WEEKLY_SECTIONS=[['done','Done'],['new','New tasks'],['decisions','Decisions'],['moved','Due dates moved later'],['newly_blocked','Became blocked or waiting'],['unblocked','Moved on from blocked or waiting'],['risks','Risks opened or closed'],['reached','Milestones reached'],['ended','Projects completed or cancelled'],['late','Past due'],['blocked','Blocked or waiting'],['review','Ready for review'],['unstarted','Not started on time'],['milestones','Milestones at risk'],['upcoming','Due next week'],['starting','Starts next week'],['meetings','Meetings']];
 async function openWeekly(week){
  if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;weeklyWeek=week||'';show('weekly');renderLibrary();await loadWeekly();
 }
@@ -4272,7 +4273,7 @@ function renderWeekly(){
   const box=el('section','weekly-section');box.dataset.section=key;
   const head=el('h3');head.append(el('span','',title),el('span','weekly-count',String(data.counts[key])));box.append(head);
   for(const row of rows){
-   const line=el('div','weekly-row'),open=key==='meetings'?()=>openMeeting(row.id):['milestones','risks','reached'].includes(key)?null:()=>openTaskPanel(row.id);
+   const line=el('div','weekly-row'),open=key==='meetings'?()=>openMeeting(row.id):['milestones','risks','reached','ended'].includes(key)?null:()=>openTaskPanel(row.id);
    line.append(open?btn('quiet weekly-title',row.text,()=>perform(open)):el('span','weekly-title',row.text),el('span','hint',[row.owner,row.detail,row.date&&key!=='moved'?date(row.date):''].filter(Boolean).join(' · ')));
    box.append(line);
   }
@@ -4400,6 +4401,7 @@ function renderToday(attention,upcoming={}){
  else if(!shown)body.append(emptyNote('Nothing else needs you now.'));
  // Paused work does not call for action, but it never disappears without a word (2026-12-16).
  if(split.held.length){const held=el('details','today-on-hold');held.append(el('summary','',AtlantaUX.count(split.held.length,'task')+' in On hold projects'),el('p','hint','These tasks would show above if their project was active. Put one in Focus, or set its next check, to keep it in Today.'),...split.held.map(attentionLine));body.append(held);}
+ if(split.finished?.length){const ended=el('details','today-on-hold today-finished');ended.append(el('summary','',AtlantaUX.count(split.finished.length,'open task')+' in finished projects'),el('p','hint','Their projects are Completed or Cancelled. Finish each task, move it to another project, or reopen the project.'),...split.finished.map(attentionLine));body.append(ended);}
  if(groups.inbox){const inbox=el('div','notice today-inbox');inbox.append(el('span','',AtlantaUX.count(groups.inbox,'proposed task')+' wait in the Inbox.'),actionBtn('secondary small-action','Open Inbox',()=>perform(()=>openWorkView('inbox'))));body.append(inbox);}
  // Two columns (2026-12-18, Spatial Dock): the meetings of the day stand left as a timeline and the work that needs the
  // person right. A narrow window keeps one column, meetings first; without a calendar the page keeps its one column.
@@ -5038,6 +5040,9 @@ function projectNowBlock(project){
  box.append(grid);return box;
 }
 function healthBlock(project){
+ // A finished project shows its final stage first (2026-12-20); the open work that stays is the only thing to act on.
+ if(['completed','cancelled'].includes(project.lifecycle)){const box=el('section','project-health'),head=el('div','milestone-top'),[tone,label]=PROJECT_STAGE[project.lifecycle];head.append(el('h3','','Health'),statusBadge({tone,label}));box.append(head);
+  const list=el('ul','project-health-reasons');list.append(el('li','',label+(project.lifecycle_at?' since '+date(project.lifecycle_at+'T12:00:00'):'')+'. Atlanta no longer checks dates, milestones and risks.'));if(project.open_tasks)list.append(el('li','',AtlantaUX.count(project.open_tasks,'open task')+' remain. Finish them or move them out.'));box.append(list);return box;}
  const box=el('section','project-health'),head=el('div','milestone-top'),[tone,label]=PROJECT_HEALTH[project.health?.state]||['muted','No plan yet'];
  head.append(el('h3','','Health'),statusBadge({tone,label}));box.append(head);
  const list=el('ul','project-health-reasons');list.append(...(project.health?.reasons||[]).map(reason=>el('li','',reason)));box.append(list);
@@ -5198,9 +5203,10 @@ function projectCard(project){
  const card=el('button','project-card'),head=el('div','project-card-head'),health=PROJECT_HEALTH[project.health?.state];head.append(projectDot(project),el('strong','',project.name));
  if(project.color){card.classList.add('has-project-line');card.style.setProperty('--project-color',project.color);}
  if(stageBadge(project))head.append(stageBadge(project));if(project.new_work?.length)head.append(statusBadge({tone:'warn',label:'New work'}));
- if(health&&project.health.state!=='no_plan')head.append(statusBadge({tone:health[0],label:health[1]}));card.append(head);
+ const ended=['completed','cancelled'].includes(project.lifecycle);if(ended&&project.open_tasks)head.append(statusBadge({tone:'warn',label:AtlantaUX.count(project.open_tasks,'open task')}));
+ if(!ended&&health&&project.health.state!=='no_plan')head.append(statusBadge({tone:health[0],label:health[1]}));card.append(head);
  // The badge alone says nothing: the reasons do.
- if(['off_track','attention'].includes(project.health?.state)&&project.health.reasons?.length)card.append(el('span','project-card-why',project.health.reasons.slice(0,2).join(' · ')));
+ if(!ended&&['off_track','attention'].includes(project.health?.state)&&project.health.reasons?.length)card.append(el('span','project-card-why',project.health.reasons.slice(0,2).join(' · ')));
  const next=(project.milestones||[]).filter(m=>!m.reached).sort((a,b)=>(a.target_date||a.start_date||'9999').localeCompare(b.target_date||b.start_date||'9999'))[0];
  if(next)card.append(el('span','project-card-next','Next: '+next.name+(next.target_date?' · '+date(next.target_date):'')));
  const counts=[[project.open_tasks,'open task'],[project.open_questions,'open question'],[project.meetings,'meeting'],[project.linked_conversations,'conversation']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));
@@ -5356,7 +5362,7 @@ async function loadTeam(){
 }
 // Workload (2026-12-15): the open tasks of each active member, counted by code. Facts, not a score; no AI.
 // The table shows who waits and who is late (2026-12-17); the other counts stand in the opened row, so it fits a small window.
-const WORKLOAD_COLUMNS=[['open','Open'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['overdue_blocked','Past due while blocked'],['on_hold','In On hold projects']];
+const WORKLOAD_COLUMNS=[['open','Open'],['in_progress','In progress'],['waiting','Waiting or blocked'],['review','Ready for review'],['overdue','Past due'],['overdue_blocked','Past due while blocked'],['on_hold','In On hold projects'],['finished','In finished projects']];
 const WORKLOAD_MORE=[['shared','shared with others'],['later','start later'],['due_soon','due in 7 days'],['no_due','without a due date'],['high','high priority']];
 async function loadWorkload(sequence){
  const panel=$('team-workload-panel');
@@ -5387,7 +5393,7 @@ function renderWorkload(data){
   toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));if(!detail.hidden&&!detailCell.childNodes.length){
    if(!row.tasks.length)detailCell.append(el('p','hint','No open tasks.'));
    const more=WORKLOAD_MORE.filter(([key])=>row[key]).map(([key,label])=>row[key]+' '+label).join(' · ');if(more)detailCell.append(el('p','hint workload-more',more));
-   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.on_hold?'Project on hold':'',task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,waitingOnName({...task,workflow_state:task.state})&&'Waiting on '+waitingOnName({...task,workflow_state:task.state}),task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
+   for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.on_hold?'Project on hold':task.finished?'Project finished':'',task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,waitingOnName({...task,workflow_state:task.state})&&'Waiting on '+waitingOnName({...task,workflow_state:task.state}),task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
     t.append(btn('quiet workload-task-title',task.text,()=>perform(()=>openTaskPanel(task.id))),el('span','hint',facts.join(' · ')));detailCell.append(t);}}};
   table.tBodies[0].append(line,detail);
  }

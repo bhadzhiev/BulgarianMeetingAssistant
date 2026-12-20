@@ -11,7 +11,7 @@ assert.match(load,/const data=await api\('\/api\/team\/workload'\);if\(sequence!
 console.log('Workload tab PASS: tab, panel, route and a stale load ignored.');
 // The table: counts by code, a note that a count does not judge a person, and the tasks of a person on request.
 const render=slice('function renderWorkload(','function teamPeriodText(');
-assert.match(app,/const WORKLOAD_COLUMNS=\[\['open','Open'\],\['in_progress','In progress'\],\['waiting','Waiting or blocked'\],\['review','Ready for review'\],\['overdue','Past due'\],\['overdue_blocked','Past due while blocked'\],\['on_hold','In On hold projects'\]\];/);
+assert.match(app,/const WORKLOAD_COLUMNS=\[\['open','Open'\],\['in_progress','In progress'\],\['waiting','Waiting or blocked'\],\['review','Ready for review'\],\['overdue','Past due'\],\['overdue_blocked','Past due while blocked'\],\['on_hold','In On hold projects'\],\['finished','In finished projects'\]\];/);
 assert.match(app,/const WORKLOAD_MORE=\[\['shared','shared with others'\],\['later','start later'\],\['due_soon','due in 7 days'\],\['no_due','without a due date'\],\['high','high priority'\]\];/,'the other counts stand in the opened row');
 assert.match(render,/const row=\{\.\.\.person,open:person\.owned\+person\.shared\}/,'Open has the shared tasks, as the states do');
 assert.match(render,/a count does not judge a person\. Tasks in On hold projects have their own column and do not count in the others\. Open a person to see the work\./);

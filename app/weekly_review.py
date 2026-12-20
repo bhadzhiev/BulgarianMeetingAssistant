@@ -108,7 +108,7 @@ def _created_day(item: dict) -> str:
 
 
 def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner_name, start: str, today: str,
-          waiting_name=lambda item: item.get('waiting_on') or '', risks: list[dict] = ()) -> dict:
+          waiting_name=lambda item: item.get('waiting_on') or '', risks: list[dict] = (), projects: list[dict] = ()) -> dict:
     """The facts of the week that starts on start (a Monday). owner_name(item) gives the owner's name or ''.
 
     State facts (past due, blocked, review, next week) read the tasks open now: the histories do not keep every state,
@@ -164,7 +164,10 @@ def facts(items: list[dict], meetings: list[dict], milestones: list[dict], owner
              for m in milestones if m.get('state') in ('late', 'at_risk') and existed(_day(m.get('created')))]
     held = [dict(id=m['id'], text=m.get('title') or 'Meeting', owner='', date=_day(m.get('started_at') or m.get('created')), detail='')
             for m in meetings if within(_day(m.get('started_at') or m.get('created')))]
-    sections = dict(done=done, new=new, decisions=decisions, moved=ordered(moved), newly_blocked=ordered(newly_blocked),
+    # Projects that ended in the week (2026-12-20): the stage day says when; a later stage change moves that day.
+    ended = [dict(id=p['id'], text=p['name'], owner='', date=p['lifecycle_at'], detail='Completed' if p['lifecycle'] == 'completed' else 'Cancelled')
+             for p in projects if p.get('lifecycle') in ('completed', 'cancelled') and within(p.get('lifecycle_at'))]
+    sections = dict(done=done, new=new, decisions=decisions, ended=ordered(ended), moved=ordered(moved), newly_blocked=ordered(newly_blocked),
                     unblocked=ordered(unblocked), risks=ordered(risk_rows), reached=ordered(reached), late=late, blocked=blocked, review=review,
                     unstarted=unstarted, milestones=ordered(risky), upcoming=upcoming, starting=starting, meetings=ordered(held))
     return dict(start=start, end=end, as_of=as_of, next_end=next_end,

@@ -31,5 +31,9 @@ function setup(projects,answer){
  assert(app.includes("'\\n\\nAfter this, the project takes no new work until you reopen it.'"));
  assert(app.includes("async function createProject(){const spec=await askProject();if(!spec)return null;if(await sameNameProject(spec))return null;"));
  assert(app.includes("$('scope-project-history').hidden=!projectList().some(p=>p.id!==d.project_id&&!projectTakes(p,'meeting')&&projectTakes(p,'meeting',d.started_at||d.created));"),'the scope dialog explains a correction');
+ // PR 5: a finished project shows its final stage, not health; Focus suggests none of its tasks.
+ assert(app.includes("'. Atlanta no longer checks dates, milestones and risks.'"));
+ assert(app.includes("if(!ended&&health&&project.health.state!=='no_plan')"));
+ assert(app.includes("!(AtlantaTasks.finished&&AtlantaTasks.finished(i,projectList()))"));
  console.log('Project reopen PASS: duplicate names open, reopen or restore; Reopen and the completion warning.');
 })().catch(e=>{console.error(e);process.exit(1);});

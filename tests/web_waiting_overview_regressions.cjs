@@ -36,5 +36,5 @@ assert.match(css,/\.project-now-grid\{display:grid;grid-template-columns:repeat\
 console.log('Project Now PASS: next milestone, attention, the last 7 days, above Health.');
 // The weekly review adds the changes of the week; risks and milestones do not open a task.
 assert.match(app,/\['newly_blocked','Became blocked or waiting'\],\['unblocked','Moved on from blocked or waiting'\],\['risks','Risks opened or closed'\],\['reached','Milestones reached'\]/);
-assert.match(app,/\['milestones','risks','reached'\]\.includes\(key\)\?null:\(\)=>openTaskPanel\(row\.id\)/);
+assert.match(app,/\['milestones','risks','reached','ended'\]\.includes\(key\)\?null:\(\)=>openTaskPanel\(row\.id\)/);
 console.log('Weekly changes PASS: four sections, only tasks open the editor.');

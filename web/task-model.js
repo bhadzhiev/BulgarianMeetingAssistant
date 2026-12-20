@@ -30,10 +30,14 @@
  function onHold(item,projects){const live=(item.effective_project_ids||[]).map(id=>projects.find(p=>p.id===id)).filter(p=>p&&!p.archived);return live.length>0&&live.every(p=>p.lifecycle==='on_hold');}
  // Today leaves paused tasks to one line. The person's own choices stay: a Focus task, a next check that came, and a
  // promise or an agreement (it opens a daily or a review, not only a task). Focus is the first section and never changes.
+ // Open work in finished projects (2026-12-20): no live project of the task takes work, and it is not only paused.
+ // Today shows it as an exception of its own, so it never disappears from attention.
+ function finished(item,projects){const live=(item.effective_project_ids||[]).map(id=>projects.find(p=>p.id===id)).filter(p=>p&&!p.archived);return live.length>0&&!onHold(item,projects)&&live.every(p=>['on_hold','completed','cancelled'].includes(p.lifecycle));}
  function splitOnHold(sections,items,{projects=[],today='',focus=[]}={}){
-  const byId=new Map(items.map(item=>[item.id,item])),paused=row=>{const item=!row.review_id&&!row.meeting_id&&byId.get(row.task_id);return !!item&&onHold(item,projects)&&!focus.includes(item.id)&&!(item.follow_up_date&&item.follow_up_date<=today);};
-  const held=sections.slice(1).flatMap(rows=>rows.filter(paused));
-  return {sections:sections.map((rows,i)=>i?rows.filter(row=>!paused(row)):rows),held:mergeToday([{rows:held}])[0]};
+  const byId=new Map(items.map(item=>[item.id,item])),own=row=>{const item=!row.review_id&&!row.meeting_id&&byId.get(row.task_id);return item&&!focus.includes(item.id)&&!(item.follow_up_date&&item.follow_up_date<=today)?item:null;};
+  const paused=row=>{const item=own(row);return !!item&&onHold(item,projects);},ended=row=>{const item=own(row);return !!item&&finished(item,projects);};
+  const held=sections.slice(1).flatMap(rows=>rows.filter(paused)),stopped=sections.slice(1).flatMap(rows=>rows.filter(ended));
+  return {sections:sections.map((rows,i)=>i?rows.filter(row=>!paused(row)&&!ended(row)):rows),held:mergeToday([{rows:held}])[0],finished:mergeToday([{rows:stopped}])[0]};
  }
  function completedAt(item){
   // A light list row carries the answer; the editor's full item still has the history to scan.
@@ -192,5 +196,5 @@
  // The tasks of one meeting by owner, in the order each owner first appears; tasks without an owner come last.
  // One spelling of a name with other letter case is the same owner (2026-11-13).
  function ownerGroups(groups,ownerOf){const byOwner=new Map();for(const group of groups){const name=String(ownerOf(group)||'').trim(),key=name.toLocaleLowerCase();if(!byOwner.has(key))byOwner.set(key,{owner:name,groups:[]});byOwner.get(key).groups.push(group);}const rows=[...byOwner.values()];return [...rows.filter(r=>r.owner),...rows.filter(r=>!r.owner)];}
- return {STATES,workflow,inView,isOpen,inActiveProjects,completedAt,historyPage,focusSuggestions,dependencies,reviewers,todayGroups,mergeToday,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups,glance,onHold,splitOnHold,dailyByPerson,possibleQuestions};
+ return {STATES,workflow,inView,isOpen,inActiveProjects,finished,completedAt,historyPage,focusSuggestions,dependencies,reviewers,todayGroups,mergeToday,byStart,startConflicts,moveImpact,originalDue,lastUpdate,suggestDueDate,personMatches,visibleSelection,meetingGroups,ownerGroups,glance,onHold,splitOnHold,dailyByPerson,possibleQuestions};
 });

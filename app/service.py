@@ -1703,6 +1703,9 @@ class MeetingService:
         if kind not in {'projects', 'series'} or action not in {'rename', 'delete', 'type', 'color', 'goal', 'details', 'archive', 'restore', 'lifecycle', 'lifecycle_keep', 'names', 'team'} or action in {'type', 'team'} and kind != 'series' or action in {'color', 'goal', 'details', 'archive', 'restore', 'lifecycle', 'lifecycle_keep', 'names'} and kind != 'projects':
             raise ValueError('Invalid change')
         with self.lock, self.items.lock, self.projects.lock:
+            # An archived project keeps what it was (2026-12-20): restore it before you change its settings or stage.
+            if kind == 'projects' and action not in {'restore', 'delete', 'archive'}:
+                self.projects.require_unarchived(entry_id)
             if action == 'type':
                 # Only new meetings use the new default; saved meetings keep their type.
                 self.projects.set_series_type(entry_id, self._meeting_type(name)[0])
@@ -1866,6 +1869,7 @@ class MeetingService:
     def set_project_repositories(self, project_id, repositories, expected_repositories=None):
         with self.lock, self.projects.lock:
             project=self.projects.get('projects',project_id)
+            self.projects.require_unarchived(project_id)
             if expected_repositories is not None:
                 if not isinstance(expected_repositories,list) or len(expected_repositories)>30 or any(not isinstance(value,str) for value in expected_repositories):raise ValueError('Invalid repository revision')
                 if not project or project.get('repositories',[])!=expected_repositories:raise items.WorkItemConflict('Project repositories changed. Reload before saving your changes.')

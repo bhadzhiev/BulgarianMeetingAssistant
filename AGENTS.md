@@ -113,6 +113,8 @@ this is the project's substitute for a browser test suite. New UI behavior gets 
   workflow keeps its own per-request preview and approval rules. The Ask Atlanta panel (`#ask-panel`, AI PR 5) extends
   Search & ask, takes its contexts from the page and sends earlier turns as data (`history`, at most six) inside the approval.
   Answers carry `claims` (AI PR 7, `search.checked_claims`): confirmed / reported / interpretation, checked by code.
+  Saved chats (AI PR 8, `app/ask_history.py`, `ask-chats.json`) are read only by the panel history: never by search,
+  exports or another chat; each source keeps an evidence digest, so a reopened answer shows when its evidence changed.
 - Answer evidence (2026-12-20, Ask Atlanta PR 1, `app/retrieval.py`): transcript hits become windows with their turns,
   windows merge, notes and windows share one budget, and `coverage` reports what matched and what was used; say when
   coverage is incomplete. AI PR 2: `retrieval.expand` adds registered other names (projects, vocabulary aliases);

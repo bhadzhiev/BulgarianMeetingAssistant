@@ -196,6 +196,8 @@ class MeetingService:
         self.conversations = Conversations(self)
         from .ask_approval import AskApprovals
         self.ask_approvals = AskApprovals(self)
+        from .ask_history import AskHistory
+        self.ask_history = AskHistory(self)
         self.search_index = search.SearchIndex(root / 'search.db')
         self._sync_all_items()
         self.gmail = GmailSync(root, self.google, lambda: self.closed.is_set() or bool(self.active or self.busy), self._refresh_gmail_source)

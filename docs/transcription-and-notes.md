@@ -671,8 +671,13 @@ project: the project with or without related discussions — and **All meetings*
 new chat; **New chat** also does. Suggestions such as "What was decided?" start a question. A follow-up question carries
 the earlier questions and answers of the chat to the model as data, so "who had to do it?" is clear, and it also searches
 with the words of the question before it. Each answer shows its sources, the coverage line and the evidence. The first
-question of a chat asks for the conversation approval; without an AI provider the panel shows the passages only. Chats
-stay in the panel until AI PR 8 saves them.
+question of a chat asks for the conversation approval; without an AI provider the panel shows the passages only.
+
+**Saved chats** (2026-12-20, `app/ask_history.py`): each answered question saves the chat on this Mac
+(`ask-chats.json`), with a title from its first question; **History** lists the chats to open, rename or delete. **Temporary
+chat** keeps a chat unsaved. Saved chats never reach search, exports or the context of another chat. A reopened answer
+whose evidence changed since then (another transcript, other notes, another task state) says so. After a restart, the next
+question of a reopened chat asks for approval again.
 
 **Ask AI on a selection** (2026-12-20): the selection toolbar and the panel headers have **Ask AI** first. It opens the
 panel with **The selected text** as the context — the selected words are the only source — and offers "Explain this",

@@ -41,5 +41,5 @@ console.log('Daily by project PASS: sections, suggestions by click, take back, r
 assert.match(app,/projectId:project\?\.id\|\|null\}\)/);assert.match(app,/const initial=projectId\?projectId:source\?/);
 assert.match(slice('function renderTimeline(','const TIMELINE_EVENTS='),/if\(event\.kind==='daily'\)/);
 assert.match(slice('function projectStage(','// Project setup'),/'Make project active',\(\)=>change\(\{action:'lifecycle',value:'active'\}[^]*'Keep Completed',\(\)=>change\(\{action:'lifecycle_keep'\}/);
-assert.match(app,/action:'names',value:input\.value\.split\(','\)/);
+assert.match(app,/other_names:\$\('project-names'\)\.value\.split\(','\)/,'other names are saved in the project editor');
 console.log('Project timeline, task project, completed offer and other names PASS.');

@@ -3872,23 +3872,14 @@ function renderProjectSettings() {
    type.onchange=()=>perform(async()=>{const previous=entry.type||'general';await change({action:'type',name:type.value});undoToast('New meetings of "'+entry.name+'" start as '+typeOf(type.value).label,()=>perform(async()=>{await change({action:'type',name:previous});toast('Undone');}));});line.insertBefore(type,rename);
    if(entry.project_id){const team=btn('quiet','Make team series',()=>perform(()=>makeTeamSeries(entry,renderProjectSettings)));team.title='The series no longer belongs to one project';line.insertBefore(team,rename);}}
   if(kind==='projects'&&entry.archived){rename.hidden=true;line.firstChild.textContent=entry.name+' · Archived';}
-  if(kind==='projects'){const color=el('input');color.type='color';color.className='project-color';color.disabled=!!entry.archived;color.value=entry.color||PROJECT_PALETTE[0];color.setAttribute('aria-label','Color of '+entry.name);color.title='Project color, shown on cards and headings';color.onchange=()=>perform(async()=>{const previous=entry.color||PROJECT_PALETTE[0];await change({action:'color',value:color.value});undoToast('Color of "'+entry.name+'" saved',()=>perform(async()=>{await change({action:'color',value:previous});toast('Undone');}));});line.insertBefore(color,rename);}
-  rename.onclick=()=>perform(async()=>{const name=await ask('New name',{value:entry.name,ok:'Rename'});if(name?.trim()&&name.trim()!==entry.name)await change({action:'rename',name});});
+  // A project opens the one project editor (2026-12-20); a series keeps its quick Rename.
+  if(kind==='projects'){rename.textContent='Edit';rename.setAttribute('aria-label','Edit '+entry.name);line.prepend(projectDot(entry));}
+  rename.onclick=()=>perform(async()=>{if(kind==='projects'){await editProject(entry,renderProjectSettings);return;}const name=await ask('New name',{value:entry.name,ok:'Rename'});if(name?.trim()&&name.trim()!==entry.name)await change({action:'rename',name});});
   remove.onclick=()=>perform(async()=>{if(await ask('Delete "'+entry.name+'"'+(kind==='projects'?' and its series':'')+'?\n\n'+(kind==='projects'?'Meetings and tasks stay, but they leave this project. Its milestones are deleted.':'Meetings stay; they only leave this group.'),{ok:'Delete',danger:true}))await change({action:'delete'});});
   return line;};
- const goalBlock=project=>{const block=el('div','project-goal'),text=el('p','hint project-goal-text',project.goal||'No goal yet. The goal tells the AI what this project exists to deliver.'),edit=el('button','quiet','Edit goal');edit.type='button';
-  edit.onclick=()=>{const area=el('textarea','project-goal-edit');area.maxLength=500;area.rows=3;area.value=project.goal||'';area.setAttribute('aria-label','Goal of '+project.name);
-   const save=btn('primary small-action','Save'),cancel=btn('secondary small-action','Cancel',()=>renderProjectSettings());
-   save.onclick=()=>perform(async()=>{state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'goal',value:area.value})).projects;lastProjects='';syncProjects();renderProjectSettings();toast('Goal of "'+project.name+'" saved');});
-   const buttons=el('div','action-group');buttons.append(save,cancel);block.replaceChildren(area,buttons);area.focus();};
-  block.append(text,edit);return block;};
- // Other names (2026-12-17): what people say instead of the name. Code uses them to suggest the project of a daily topic.
- const namesBlock=project=>{const block=el('div','project-goal'),names=project.other_names||[],edit=btn('quiet','Edit other names');
-  edit.onclick=()=>{const input=el('input');input.value=names.join(', ');input.maxLength=1600;input.placeholder='For example short names, separated by commas';input.setAttribute('aria-label','Other names of '+project.name);
-   const save=btn('primary small-action','Save',()=>perform(async()=>{state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'names',value:input.value.split(',').map(n=>n.trim()).filter(Boolean)})).projects;lastProjects='';syncProjects();renderProjectSettings();toast('Other names of "'+project.name+'" saved');}));
-   const buttons=el('div','action-group');buttons.append(save,btn('secondary small-action','Cancel',()=>renderProjectSettings()));block.replaceChildren(input,buttons);input.focus();};
-  block.append(el('p','hint project-goal-text',names.length?'Also called: '+names.join(', '):'No other names. Add what people say in a daily, so Atlanta can suggest this project.'),edit);return block;};
- for(const project of projectList()) { const box=el('div','project-entry'); box.append(row('projects',project),...(project.archived?[el('p','hint','Restore the project in Projects to change it.')]:[goalBlock(project),namesBlock(project)]),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
+ // The goal and other names show here; Edit opens the one project editor, so nothing is edited in two places (2026-12-20).
+ const goalBlock=project=>{const block=el('div','project-goal');block.append(el('p','hint project-goal-text',[project.goal||'No goal yet. The goal tells the AI what this project exists to deliver.',(project.other_names||[]).length?'Also called: '+project.other_names.join(', '):''].filter(Boolean).join('\n')));return block;};
+ for(const project of projectList()) { const box=el('div','project-entry'); box.append(row('projects',project),...(project.archived?[el('p','hint','Restore the project in Projects to change it.')]:[goalBlock(project)]),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
  if(teamSeries().length){const box=el('div','project-entry team-series');box.append(el('strong','','Team series'),el('p','hint','Recurring meetings of people who work in several projects.'),...teamSeries().map(series=>row('series',series)));list.append(box);}
 }
 function sourceListen(source){return source?.meeting_id&&source.timestamp?listenButton(source.meeting_id,source.start??stampSeconds(source.timestamp),{label:'',until:source.end,className:'chip-listen'}):'';}
@@ -5079,13 +5070,12 @@ function riskBlock(project){
 // Project owner and dates (2026-12-15): the person chooses them; code compares the dates with the open work.
 const PROJECT_SCHEDULE={late:['danger','Late'],at_risk:['warn','At risk'],set:['ok','Planned']};
 function projectDetails(project){
- const box=el('form','project-details'),owner=el('select'),start=el('input'),target=el('input'),save=el('button','primary small-action','Save details');
- owner.setAttribute('aria-label','Project owner');owner.append(option('No owner',''),...personOptions(state.people||[]));owner.value=project.owner_person_id||'';
- start.type=target.type='date';start.value=project.start_date||'';target.value=project.target_date||'';start.setAttribute('aria-label','Start date');target.setAttribute('aria-label','Target date');save.type='submit';
- const head=el('div','milestone-top');head.append(el('h3','','Owner and dates'));const [tone,label]=PROJECT_SCHEDULE[project.schedule?.state]||[];if(label)head.append(statusBadge({tone,label}));
- const fields=el('div','project-details-fields');fields.append(fieldLabel('Owner',owner),fieldLabel('Start',start),fieldLabel('Target',target),save);
- box.append(head,fields);if(project.schedule?.notes?.length)box.append(el('p','hint project-schedule',project.schedule.notes.join(' · ')));
- box.onsubmit=event=>{event.preventDefault();perform(async()=>{if(!validDates(box))return;state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'details',value:{owner_person_id:owner.value||null,start_date:start.value||null,target_date:target.value||null}})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project details saved');});};
+ // The registered facts of the project, read-only; Edit project opens the one editor (2026-12-20).
+ const box=el('section','project-details'),owner=(state.people||[]).find(p=>p.id===project.owner_person_id)?.name;
+ const head=el('div','milestone-top');head.append(el('h3','','Project details'));const [tone,label]=PROJECT_SCHEDULE[project.schedule?.state]||[];if(label)head.append(statusBadge({tone,label}));
+ head.append(actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace)));
+ const facts=el('dl','project-details-fields');for(const [name,value] of [['Owner',owner||'No owner'],['Start',project.start_date?date(project.start_date):'Not set'],['Target',project.target_date?date(project.target_date):'Not set'],['Goal',project.goal||'No goal yet'],['Other names',(project.other_names||[]).join(', ')||'None']])facts.append(el('dt','',name),el('dd','',value));
+ box.append(head,facts);if(project.schedule?.notes?.length)box.append(el('p','hint project-schedule',project.schedule.notes.join(' · ')));
  return box;
 }
 // Project lifecycle (2026-12-16): the stage is the person's choice, separate from the health (code) and the archive (lists).
@@ -5136,12 +5126,10 @@ function setupCandidates(project,items){
 function projectSetup(project,data){
  const steps=setupSteps(project),done=steps.filter(([, ,ok])=>ok).length;if(done===steps.length)return null;
  const box=el('section','project-setup'),head=el('div','milestone-top');head.append(el('h3','','Set up this project'),el('span','hint',done+' of '+steps.length+' done'));box.append(head);
- if(!project.goal){const area=el('textarea','project-goal-edit'),save=btn('primary small-action','Save goal');area.maxLength=500;area.rows=2;area.placeholder='What should this project achieve?';area.setAttribute('aria-label','Goal of '+project.name);
-  save.onclick=()=>perform(async()=>{if(!area.value.trim())return toast('Write the goal first');state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'goal',value:area.value})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project goal saved');});
-  const goal=el('div','project-setup-goal');goal.append(area,save);box.append(goal);}
+ // The goal, the owner and the target date are set in the one project editor (2026-12-20).
  const list=el('ul','project-setup-steps');
- for(const [key,label,ok] of steps.filter(([key])=>key!=='goal')){const row=el('li',ok?'done':'');row.append(icon(ok?'check':'circle'),document.createTextNode(' '+label));
-  if(!ok){const go=btn('quiet small-action',key==='milestone'?'Add milestone':'Set in Owner and dates',()=>{if(key==='milestone'){const add=document.querySelector('.project-milestones .milestone-add');if(add){add.open=true;add.scrollIntoView({block:'center'});add.querySelector('input')?.focus();}}else{const field=document.querySelector('.project-details '+(key==='owner'?'select':'input[aria-label="Target date"]'));field?.scrollIntoView({block:'center'});field?.focus();}});row.append(go);}
+ for(const [key,label,ok] of steps){const row=el('li',ok?'done':'');row.append(icon(ok?'check':'circle'),document.createTextNode(' '+label));
+  if(!ok){const go=btn('quiet small-action',key==='milestone'?'Add milestone':'Edit project',()=>{if(key==='milestone'){const add=document.querySelector('.project-milestones .milestone-add');if(add){add.open=true;add.scrollIntoView({block:'center'});add.querySelector('input')?.focus();}}else perform(()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace));});row.append(go);}
   list.append(row);}
  box.append(list);
  const tasks=(data.items||[]).filter(i=>i.kind==='task'),counts=[[project.meetings,'meeting'],[tasks.filter(t=>AtlantaTasks.isOpen(t)&&t.acceptance_state!=='proposed'&&!t.dismissed).length,'open task'],[tasks.filter(t=>AtlantaTasks.workflow(t)==='done').length,'completed task'],[(data.items||[]).filter(i=>i.kind==='decision'&&i.status==='accepted').length,'decision'],[project.open_questions,'open question']].filter(([n])=>n).map(([n,label])=>AtlantaUX.count(n,label));
@@ -6051,7 +6039,23 @@ $('open-today').onclick=()=>perform(openToday);
 $('open-projects').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;dirtyTranscript=dirtyNotes=false;selected=null;show('projects');itemsData=await api('/api/items?light=1');await loadWorkspace();});
 $('workspace-project').onchange=()=>perform(async()=>{if(!(await leaveEdits())){$('workspace-project').value=workspaceData?.project_id||'';return;}await loadWorkspace();});
 $('workspace-refresh').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;itemsData=await api('/api/items?light=1');await loadWorkspace();});
-function askProject(){return new Promise(resolve=>{const dialog=$('project-dialog');$('project-name').value='';$('project-goal').value='';$('project-color').value=PROJECT_PALETTE[projectList().length%PROJECT_PALETTE.length];dialog.returnValue='';dialog.onclose=()=>{resolve(dialog.returnValue==='ok'&&$('project-name').value.trim()?{name:$('project-name').value.trim(),goal:$('project-goal').value.trim(),color:$('project-color').value}:null);};dialog.showModal();$('project-name').focus();});}
+// One project editor (2026-12-20): New project and Edit project share it. Only the name is required; the stage is chosen
+// here only for a new project, because a later stage has its own review. The dialog stays open until the save works.
+function projectProfile(p){return {name:p.name,color:p.color||null,goal:p.goal||null,owner_person_id:p.owner_person_id||null,start_date:p.start_date||null,target_date:p.target_date||null,other_names:p.other_names||[]};}
+function projectEditorValues(){return {name:$('project-name').value.trim(),color:$('project-color').value,goal:$('project-goal').value.trim(),owner_person_id:$('project-owner').value||null,start_date:$('project-start').value||null,target_date:$('project-target').value||null,other_names:$('project-names').value.split(',').map(n=>n.trim()).filter(Boolean)};}
+function askProject(project=null,save=null){return new Promise(resolve=>{
+ const dialog=$('project-dialog'),form=$('project-form'),edit=!!project;let result=null;
+ $('project-dialog-title').textContent=edit?'Edit project':'New project';$('project-ok').textContent=edit?'Save project':'Create project';$('project-error').hidden=true;
+ $('project-name').value=project?.name||'';$('project-goal').value=project?.goal||'';$('project-color').value=project?.color||PROJECT_PALETTE[projectList().length%PROJECT_PALETTE.length];
+ $('project-stage').value='active';$('project-stage-field').hidden=edit;
+ $('project-owner').replaceChildren(option('No owner',''),...personOptions(state.people||[]));$('project-owner').value=project?.owner_person_id||'';
+ $('project-start').value=project?.start_date||'';$('project-target').value=project?.target_date||'';$('project-names').value=(project?.other_names||[]).join(', ');$('project-matching').open=!!project?.other_names?.length;
+ form.onsubmit=event=>{event.preventDefault();if(!$('project-name').value.trim()){$('project-name').reportValidity();return;}if(!validDates(form))return;
+  const values=projectEditorValues();if(!edit&&$('project-stage').value==='planning')values.lifecycle='planning';
+  if(!save){result=values;dialog.close('ok');return;}
+  perform(async()=>{result=await save(values);dialog.close('ok');});};
+ dialog.returnValue='';dialog.onclose=()=>resolve(dialog.returnValue==='ok'?result:null);dialog.showModal();$('project-name').focus();});}
+async function editProject(project,after=null){const expected=projectProfile(project);return askProject(project,async values=>{const result=await api('/api/projects/profile',{id:project.id,expected,values});state.projects=result.projects;lastProjects='';syncProjects();toast('Project saved');if(after)await after();return result;});}
 // One way to create a project, from Projects and from Settings → Projects.
 // A new project never reuses a finished one with the same name in silence (2026-12-20): the person opens or reopens it.
 async function sameNameProject(spec){
@@ -6062,7 +6066,7 @@ async function sameNameProject(spec){
  if(choice){const select=$('workspace-project');if(![...select.options].some(o=>o.value===found.id))select.append(option(found.name,found.id));select.value=found.id;workspaceSection='overview';await $('open-projects').onclick();}
  return true;
 }
-async function createProject(){const spec=await askProject();if(!spec)return null;if(await sameNameProject(spec))return null;const created=await api('/api/projects/create',spec);state.projects=created.projects;lastProjects='';syncProjects();return created;}
+async function createProject(){return askProject(null,async values=>{if(await sameNameProject(values))return null;const {name,color,goal,...profile}=values;const created=await api('/api/projects/create',{name,color,goal,profile});state.projects=created.projects;lastProjects='';syncProjects();if(created.existing)toast('A project with this name already exists. Atlanta opened it.');return created;});}
 $('workspace-new').onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;const created=await createProject();if(!created)return;fillProjects($('workspace-project'),created.id,'All projects',[option('Unassigned','__none__')]);await loadWorkspace();});
 $('settings-new-project').onclick=()=>perform(async()=>{if(await createProject())renderProjectSettings();});
 for(const b of $('workspace-tabs').querySelectorAll('button'))b.onclick=()=>perform(async()=>{if(!(await leaveEdits()))return;workspaceSection=b.dataset.section;renderWorkspace();syncRoute(true);});

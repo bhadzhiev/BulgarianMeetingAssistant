@@ -29,7 +29,7 @@ function setup(projects,answer){
  assert(app.includes("box.append(actionBtn('primary small-action project-reopen',project.lifecycle==='on_hold'?'Resume project':'Reopen project'"));
  assert(app.includes("box.append(el('span','hint','Restore the project before you reopen it.'))"));
  assert(app.includes("'\\n\\nAfter this, the project takes no new work until you reopen it.'"));
- assert(app.includes("async function createProject(){const spec=await askProject();if(!spec)return null;if(await sameNameProject(spec))return null;"));
+ assert(app.includes("async function createProject(){return askProject(null,async values=>{if(await sameNameProject(values))return null;"));
  assert(app.includes("$('scope-project-history').hidden=!projectList().some(p=>p.id!==d.project_id&&!projectTakes(p,'meeting')&&projectTakes(p,'meeting',d.started_at||d.created));"),'the scope dialog explains a correction');
  // PR 5: a finished project shows its final stage, not health; Focus suggests none of its tasks.
  assert(app.includes("'. Atlanta no longer checks dates, milestones and risks.'"));
@@ -38,6 +38,6 @@ function setup(projects,answer){
  // PR 6: an archived project shows no settings to change, and its stage is read-only.
  assert(app.includes("'This project is archived. Restore it to change its settings or its stage.'"));
  assert(app.includes("stage.value=project.lifecycle||'active';stage.disabled=!!project.archived;"));
- assert(app.includes("...(project.archived?[el('p','hint','Restore the project in Projects to change it.')]:[goalBlock(project),namesBlock(project)])"));
+ assert(app.includes("...(project.archived?[el('p','hint','Restore the project in Projects to change it.')]:[goalBlock(project)])"));
  console.log('Project reopen PASS: duplicate names open, reopen or restore; Reopen and the completion warning.');
 })().catch(e=>{console.error(e);process.exit(1);});

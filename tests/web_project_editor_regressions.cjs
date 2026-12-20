@@ -1,0 +1,42 @@
+// One project editor (2026-12-20): New project and Edit project share one dialog. Only the name is required.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const app=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8'),css=fs.readFileSync('web/style.css','utf8');
+const slice=(a,b)=>{const at=app.indexOf(a);assert.notEqual(at,-1,a);return app.slice(at,app.indexOf(b,at));};
+const dialog=html.match(/<dialog id="project-dialog"[\s\S]*?<\/dialog>/)[0];
+for(const id of ['project-name','project-stage','project-color','project-goal','project-owner','project-start','project-target','project-names','project-matching','project-error'])assert(dialog.includes('id="'+id+'"'),id);
+assert.match(dialog,/<input id="project-name" maxlength="80"[^>]*required>/);assert.match(dialog,/id="project-goal" maxlength="500"/);
+assert(dialog.includes('The goal goes with the project name when the AI matches work to projects.'),'the hint says where the goal goes');
+assert.match(dialog,/<select id="project-stage"><option value="active">Active<\/option><option value="planning">Planning<\/option><\/select>/,'a new project starts as Active or Planning');
+(async()=>{
+ const nodes={};const node=id=>nodes[id]??={id,value:'',hidden:false,open:false,textContent:'',children:[],replaceChildren(...n){this.children=n;},focus(){},reportValidity(){}};
+ const dialogNode=node('project-dialog');dialogNode.showModal=()=>{dialogNode.isOpen=true;};dialogNode.close=value=>{dialogNode.returnValue=value;dialogNode.isOpen=false;dialogNode.onclose();};
+ const calls=[];
+ const c=vm.createContext({$:node,state:{people:[{id:'p1',name:'Ana'}]},projectList:()=>[],PROJECT_PALETTE:['#111111'],option:(t,v)=>({t,v}),personOptions:people=>people.map(p=>({t:p.name,v:p.id})),
+  validDates:()=>true,perform:async fn=>fn(),api:async(path,body)=>{calls.push([path,body]);return {projects:{projects:[]}};},syncProjects(){},lastProjects:'',toast(){}});
+ vm.runInContext(slice('// One project editor (2026-12-20)','// A new project never reuses')+slice('async function createProject(','\n'),c);
+ // New project: empty fields, the stage choice, and every field returned.
+ let done=c.askProject(null,async values=>values);
+ assert.equal(nodes['project-dialog-title'].textContent,'New project');assert.equal(nodes['project-ok'].textContent,'Create project');assert.equal(nodes['project-stage-field'].hidden,false);
+ assert.equal(nodes['project-name'].value,'');assert.equal(nodes['project-color'].value,'#111111');assert.equal(nodes['project-owner'].children.length,2);
+ nodes['project-form'].onsubmit({preventDefault(){}});assert.equal(dialogNode.isOpen,true,'without a name the dialog stays open');
+ Object.assign(nodes['project-name'],{value:' Garden '});nodes['project-goal'].value='Grow food';nodes['project-owner'].value='p1';nodes['project-start'].value='2026-03-01';nodes['project-names'].value='Beds, , Veg';nodes['project-stage'].value='planning';
+ nodes['project-form'].onsubmit({preventDefault(){}});await new Promise(setImmediate);
+ assert.deepEqual(JSON.parse(JSON.stringify(await done)),{name:'Garden',color:'#111111',goal:'Grow food',owner_person_id:'p1',start_date:'2026-03-01',target_date:null,other_names:['Beds','Veg'],lifecycle:'planning'});
+ // Edit project: the current values, no stage, and one save with the values seen at the start.
+ const project={id:'g',name:'Garden',color:'#222222',goal:'Grow food',owner_person_id:'p1',target_date:'2026-09-30',other_names:['Beds']};
+ done=c.editProject(project);
+ assert.equal(nodes['project-dialog-title'].textContent,'Edit project');assert.equal(nodes['project-ok'].textContent,'Save project');assert.equal(nodes['project-stage-field'].hidden,true);
+ assert.equal(nodes['project-names'].value,'Beds');assert.equal(nodes['project-matching'].open,true);assert.equal(nodes['project-target'].value,'2026-09-30');
+ nodes['project-goal'].value='Grow more food';nodes['project-stage'].value='planning';nodes['project-form'].onsubmit({preventDefault(){}});await done;
+ const [path,body]=JSON.parse(JSON.stringify(calls.at(-1)));
+ assert.equal(path,'/api/projects/profile');assert.equal(body.values.goal,'Grow more food');assert.equal(body.values.lifecycle,undefined,'Edit never changes the stage');
+ assert.deepEqual(body.expected,{name:'Garden',color:'#222222',goal:'Grow food',owner_person_id:'p1',start_date:null,target_date:'2026-09-30',other_names:['Beds']});
+ // The places that edit a project open this editor, and nothing is edited in two places.
+ assert(app.includes("actionBtn('secondary small-action project-edit','Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace))"));
+ assert(app.includes("rename.onclick=()=>perform(async()=>{if(kind==='projects'){await editProject(entry,renderProjectSettings);return;}"));
+ assert.doesNotMatch(app,/action:'(goal|names|details)',value/,'the goal, other names, owner and dates are saved only by the editor');
+ assert.match(app,/const PROJECT_SCHEDULE=\{late:\['danger','Late'\],at_risk:\['warn','At risk'\],set:\['ok','Planned'\]\};/);
+ assert.match(css,/\.project-editor-row>label:not\(\[hidden\]\)\{display:grid;/);
+ assert(css.indexOf('/* One project editor (2026-12-20)')<css.indexOf('/* One button scale'),'the button scale stays the last word');
+ console.log('Project editor PASS: one dialog for New and Edit, only the name required, one save with a concurrent check.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

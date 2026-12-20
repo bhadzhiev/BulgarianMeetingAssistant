@@ -11,6 +11,14 @@ the next milestone and the owner. Choose a stage above the cards, or search by n
 project opens with **Now**, its milestones, risks and open work. **⋯ → Project settings** has the setup, the owner and
 dates, the repositories and the archive (`section=settings`). A project without work shows a note that leads there.
 
+**One project editor** (2026-12-20): **New project** and **Edit project** use the same dialog. Only the name is
+required. It has the stage (only for a new project: Active or Planning), the color, the goal, the owner, the start and
+target dates, and the other names under **Identification and matching**. The dialog stays open until the save works,
+and one save writes every field or none. When the project changed in another window, the save is refused. **⋯ →
+Project settings** shows the details read-only with **Edit project**, and **Settings → Projects** opens the same
+editor with **Edit**. A series keeps its quick **Rename**. **New project…** in the meeting project dialog still needs only
+a name.
+
 Each project has a **Stage**: Planning, Active, On hold, Completed or Cancelled. The stage is your
 choice. It is separate from the health, which Atlanta calculates, and from the archive, which only hides
 the project in lists. Before a project becomes Completed or Cancelled, Atlanta shows the work that is
@@ -132,9 +140,9 @@ brings it back. Only open high-impact risks change the health. A restored projec
 
 ### Project owner and dates
 
-The project overview has **Owner and dates** (2026-12-15). Choose the owner from People, and
-set an optional start date and target date; the start cannot be after the target. **Save
-details** stores them in `projects.json`. The project card shows the owner, the start date and the target date.
+**Project details** in Project settings show the owner and dates (2026-12-15); **Edit project** changes them. Choose the
+owner from People, and set an optional start date and target date; the start cannot be after the target. They are stored
+in `projects.json`. The project card shows the owner, the start date and the target date.
 
 Atlanta compares the dates with the open work by code and shows the result next to the title:
 

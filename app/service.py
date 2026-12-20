@@ -2393,15 +2393,76 @@ class MeetingService:
             return rows
         return self.github_links.for_resource(kind, key)
 
-    def create_project(self, name, color=None, goal=None):
+    PROFILE_FIELDS = ('name', 'color', 'goal', 'owner_person_id', 'start_date', 'target_date', 'other_names')
+
+    @staticmethod
+    def project_profile(project) -> dict:
+        """The fields of the project editor (2026-12-20), as the editor sends them back to check a concurrent change."""
+        return dict(name=project['name'], color=project.get('color'), goal=project.get('goal'), owner_person_id=project.get('owner_person_id'),
+                    start_date=project.get('start_date'), target_date=project.get('target_date'), other_names=project.get('other_names') or [])
+
+    def _apply_profile(self, project_id, values, creating=False) -> None:
+        """Write the fields of the project editor. The caller holds the locks and takes the memory back on an error."""
+        allowed = set(self.PROFILE_FIELDS) | ({'lifecycle'} if creating else set())
+        if not isinstance(values, dict) or set(values) - allowed:
+            raise ValueError('Invalid project details')
+        if 'name' in values:
+            self.projects.rename('projects', project_id, values['name'])
+        if 'color' in values:
+            self.projects.set_color(project_id, values['color'] or None)
+        if 'goal' in values:
+            self.projects.set_goal(project_id, values['goal'])
+        if {'owner_person_id', 'start_date', 'target_date'} & set(values):
+            project = self.projects.get('projects', project_id)
+            owner, start, target = (values[k] if k in values else project.get(k) for k in ('owner_person_id', 'start_date', 'target_date'))
+            if owner and not self.people.get(owner):
+                raise ValueError('This person no longer exists. Reload and try again.')
+            self.projects.set_details(project_id, owner or None, start or None, target or None)
+        if 'other_names' in values:
+            self.projects.set_other_names(project_id, values['other_names'])
+        # A new project starts as Planning or Active (2026-12-20); later stages need the completion review.
+        if values.get('lifecycle') not in (None, 'active'):
+            if values['lifecycle'] != 'planning':
+                raise ValueError('A new project starts as Planning or Active')
+            self.projects.set_lifecycle(project_id, 'planning', dt.date.today().isoformat())
+
+    def save_project_profile(self, body):
+        """Save the project editor in one change: all fields or none (2026-12-20)."""
+        if not isinstance(body, dict):
+            raise ValueError('Invalid project details')
+        with self.lock, self.projects.lock:
+            project = self.projects.get('projects', body.get('id'))
+            if not project:
+                raise ValueError('This project no longer exists. Reload and try again.')
+            self.projects.require_unarchived(project['id'])
+            if body.get('expected') is not None and body['expected'] != self.project_profile(project):
+                raise items.WorkItemConflict('This project changed in another window. Reload it before you save.')
+            previous = copy.deepcopy(self.projects.data)
+            try:
+                self._apply_profile(project['id'], body.get('values'))
+            except Exception:
+                self.projects.data = previous
+                raise
+            self.projects.save()
+            return dict(projects=self.projects.data)
+
+    def create_project(self, name, color=None, goal=None, profile=None):
         with self.lock, self.projects.lock:
             # A new project never reuses a finished one with this name in silence (2026-12-20): open or reopen it instead.
             same = self.projects._same_name('projects', ' '.join(name.split())) if isinstance(name, str) and name.strip() else None
             if same and not accepts_work(same):
                 raise ValueError(f'A project named {same["name"]} already exists and takes no new work. Open it and reopen it, or choose another name.')
-            key = self.projects.ensure_project({'name': name, **({'color': color} if color else {}), **({'goal': goal} if goal else {})})
+            previous = copy.deepcopy(self.projects.data)
+            try:
+                key = self.projects.ensure_project({'name': name, **({'color': color} if color else {}), **({'goal': goal} if goal else {})})
+                # A name of an existing active project opens that project; its fields stay as they are.
+                if not same and profile:
+                    self._apply_profile(key, profile, creating=True)
+            except Exception:
+                self.projects.data = previous
+                raise
             self.projects.save()
-            return dict(id=key, projects=self.projects.data)
+            return dict(id=key, existing=bool(same), projects=self.projects.data)
 
     def project_workspace(self, project_id=''):
         with self.lock, self.items.lock, self.projects.lock:

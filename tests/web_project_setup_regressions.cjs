@@ -15,12 +15,12 @@ assert.deepEqual(JSON.parse(JSON.stringify(ctx.candidates({},items).map(t=>t.id)
 console.log('Project setup model PASS: four steps, repository candidates only.');
 const setup=slice('function projectSetup(','function fieldLabel(');
 assert.match(setup,/const steps=setupSteps\(project\),done=steps\.filter\(\(\[, ,ok\]\)=>ok\)\.length;if\(done===steps\.length\)return null;/);
-assert.match(setup,/area\.placeholder='What should this project achieve\?'/);
-assert.match(setup,/action:'goal',value:area\.value/);
+// The goal, owner and target date steps open the one project editor (2026-12-20).
+assert.match(setup,/key==='milestone'\?'Add milestone':'Edit project'/);assert.match(setup,/perform\(\(\)=>editProject\(projectList\(\)\.find\(p=>p\.id===project\.id\)\|\|project,loadWorkspace\)\)/);
 assert.match(setup,/btn\('secondary small-action','Add to '\+project\.name,/);
 assert.match(setup,/changes:\{project_ids:\[project\.id\]\}/);
 assert.match(setup,/'Review '\+AtlantaUX\.count\(loose\.length,'task'\)\+' without a project'/);
 assert.match(setup,/\$\('workspace-project'\)\.value='__none__';await loadWorkspace\(\);/);
 assert.match(app,/box\.append\(projectStage\(current,data\.items\|\|\[\]\),\.\.\.\[projectNowBlock\(current\),healthBlock\(current\)\]\.filter\(Boolean\),milestoneBlock\(current\),riskBlock\(current\)\);/);
 assert.match(css,/\.project-setup\{display:grid;gap:8px;/);
-console.log('Project setup UI PASS: goal inline, steps, existing work, candidates added one by one.');
+console.log('Project setup UI PASS: steps open the editor, existing work, candidates added one by one.');

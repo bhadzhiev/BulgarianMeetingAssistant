@@ -8,9 +8,10 @@ const instant={
  'review project':handler("project.onchange=()=>perform(","const projectLabel="),
  'review destination':handler("destination.onchange=()=>perform(","const destinationLabel="),
  'series type':handler("type.onchange=()=>perform(async()=>{const previous=entry.type","line.insertBefore(type,rename)"),
- 'project color':handler("color.onchange=()=>perform(","line.insertBefore(color,rename)"),
 };
 for(const [name,code] of Object.entries(instant))assert.match(code,/undoToast\(|changeWithUndo\(/,name+' must offer Undo');
+// The project color is saved in the project editor with its other fields (2026-12-20), not at once.
+assert.doesNotMatch(source,/color\.onchange=\(\)=>perform\(/);
 // Task facts no longer save instantly: edits happen in the task editor, with its existing Undo.
 assert.doesNotMatch(handler('function globalTaskRow(','function taskDescription('),/stateFact.onclick|ownerFact.onclick|dueFact.onclick|stateSelect/);
 // The punctuation-based question checkbox no longer creates an instant-save workflow.

@@ -120,6 +120,13 @@ reviewers and review teams, the source and target branch, the mergeability that 
 GitHub has not computed it yet), who merged it and when, and its commit, file and line counts. An item cached
 before keeps working and gets this metadata at its next sync.
 
+The list shows a second line under each title: who made it, the assignees of an issue (or "Unassigned"), the requested
+reviewers or "Draft" of a pull request, "Conflicts" when GitHub reports them, the age and up to two labels. The detail
+starts with the facts: created by, assigned to, created, last activity, close date and reason, labels, milestone and
+comments; a pull request adds its state, requested review, branch, **Mergeable on GitHub** (yes, no or unknown yet;
+it says what GitHub reports, not that every merge rule is met), its changes and who merged it. A person of People
+with the same GitHub id shows by name; otherwise the GitHub login shows.
+
 The source revision of an item covers only what a task quotes: its identity, title, body and state. A new comment,
 a label, an assignee or a newer update time is metadata and does not change the revision, so task evidence and
 pending proposals stay current. A source linked before 2026-12-20 keeps its evidence while its text is the same.

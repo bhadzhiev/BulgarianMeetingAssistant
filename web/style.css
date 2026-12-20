@@ -1945,6 +1945,17 @@ section.project-settings{margin-top:0;border-top:0;padding-top:0}
 .source-text details.source-fold>summary{cursor:pointer;font-weight:var(--weight-medium);color:var(--text-strong)}
 .source-text details.source-fold[open]>summary{margin-bottom:6px}
 .source-text blockquote{margin:6px 0;padding:2px 0 2px 12px;border-left:2px solid var(--line-strong);color:var(--text-secondary)}
+/* GitHub metadata (2026-12-20, GitHub PR 2): a second line under each title with the people, the state and the age,
+   and the facts of an item as a short label and value list above its description. */
+#github-items .row-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+#github-items .row-main>strong{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#github-items .row-meta{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--font-xs);color:var(--text-secondary)}
+.gh-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:var(--font-sm)}
+.gh-facts dt{color:var(--text-secondary)}
+.gh-facts dd{margin:0;min-width:0;color:var(--text-normal)}
+.gh-facts>dd.hint{grid-column:1/-1}
+.gh-labels{display:flex;flex-wrap:wrap;gap:4px}
+.gh-label{padding:0 6px;border:1px solid var(--line);border-radius:999px;font-size:var(--font-xs);color:var(--text-secondary)}
 /* One button scale (measured: 24 heights before). Standard: 32px, 12px text (typography standard, 2026-12-19), for every primary, secondary and
    danger button and for the "…" menu in headers, toolbars and dialogs. Small: 28px, 12px, for actions inside
    task, decision and note rows. Text links (quiet), tabs, chips, calendar days and play buttons keep their own size.

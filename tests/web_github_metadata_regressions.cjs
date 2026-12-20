@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const app=fs.readFileSync('web/app.js','utf8');
+// GitHub PR 2 (2026-12-20): the list shows who made an item, who owns or reviews it and its age; the detail lists the facts.
+const pick=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
+const c=vm.createContext({state:{people:[{name:'Maria Ivanova',github:{id:2,login:'synthetic-maria'}}]},Date});
+vm.runInContext(pick('function ghPerson(','function renderGitHubList(')+';this.person=ghPerson;this.meta=ghRowMeta;this.age=ghAge;',c);
+assert.equal(c.person({id:'2',login:'synthetic-maria'}),'Maria Ivanova','a person of People by GitHub id');
+assert.equal(c.person({id:'9',login:'synthetic-ivan'}),'@synthetic-ivan');
+assert.equal(c.person({id:'5',login:'dependabot[bot]',bot:true}),'@dependabot[bot]');assert.equal(c.person({id:'6',login:'ci-runner',bot:true}),'@ci-runner (bot)');
+const old=new Date(Date.now()-5*864e5).toISOString();
+assert.equal(c.meta({kind:'issue',meta:{author:{id:'9',login:'synthetic-ivan'},assignees:[],created:old,labels:['bug','ui','extra']}}),'by @synthetic-ivan · Unassigned · 5d old · bug · ui');
+assert.equal(c.meta({kind:'pull_request',meta:{author:{id:'9',login:'synthetic-ivan'},requested_reviewers:[{id:'2',login:'synthetic-maria'}],mergeable:'no',created:old,labels:[]}}),'by @synthetic-ivan · Review: Maria Ivanova · Conflicts · 5d old');
+assert.equal(c.meta({kind:'pull_request',meta:{draft:true,labels:[]}}),'Draft');
+assert.equal(c.meta({kind:'issue'}),'','an old cached row shows no metadata line');
+const facts=pick('function ghFacts(','async function openGitHubItem(');
+assert.match(facts,/'People, dates and labels show after the next sync\.'/,'an old record says when the facts come');
+assert.match(facts,/add\('Mergeable on GitHub',\{yes:'Yes',no:'No · conflicts',unknown:'Unknown yet'\}\[m\.mergeable\]\|\|'Unknown yet'\);/,'what GitHub reports, with an unknown state');
+for(const label of ['Created by','Assigned to','Created','Last activity','Labels','Milestone','Comments','Requested review','Branch','Changes','Merged'])assert(facts.includes("'"+label+"'"),label);
+assert.match(app,/body\.append\(ghFacts\(r\),r\.available&&r\.body\?sourceText/);
+console.log('GitHub metadata regression PASS: people by id, row line, facts with an unknown mergeability.');

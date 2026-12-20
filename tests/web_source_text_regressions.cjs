@@ -24,6 +24,6 @@ assert.match(html,/<h2>Report<\/h2>/);assert.match(html,/<strong>team<\/strong>,
 assert.match(app,/function sourceText\(text\)\{const raw=\[\],box=el\('div','markdown compact source-text'\);box\.innerHTML=renderMarkdown\(htmlToMarkdown\(tidySourceLinks\(/);
 assert.match(app,/card\.append\(top,message\.body\?sourceText\(message\.body\):el\('p','message-text'/,'Gmail');
 assert.match(app,/const text=m\.available&&m\.body\?sourceText\(m\.body\):el\('p','message-text'/,'Chat');
-assert.match(app,/body\.append\(r\.available&&r\.body\?sourceText\(r\.body\):el\('p','message-text'/,'GitHub');
+assert.match(app,/body\.append\(ghFacts\(r\),r\.available&&r\.body\?sourceText\(r\.body\):el\('p','message-text'/,'GitHub');
 assert.match(css,/\.source-text a\{color:var\(--green\);text-decoration:underline/);
 console.log('source text regressions ok');

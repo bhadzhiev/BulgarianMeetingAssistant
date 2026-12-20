@@ -638,7 +638,8 @@ async function applyRoute(){
   else if(target==='projects'){
    const project=q.get('project')||'',select=$('workspace-project');
    if(project&&![...select.options].some(o=>o.value===project))select.append(option(project,project));select.value=project;
-   workspaceSection=q.get('section')||'overview';workspaceWorkKind=['task','decision','question'].includes(q.get('kind'))?q.get('kind'):'';await $('open-projects').onclick();
+   // An old Project settings address opens the Overview, where the details and the setup now are (2026-12-20).
+   workspaceSection=!q.get('section')||q.get('section')==='settings'?'overview':q.get('section');workspaceWorkKind=['task','decision','question'].includes(q.get('kind'))?q.get('kind'):'';await $('open-projects').onclick();
   }
   else if(target==='team'){const review=q.get('review');if(review&&/^[a-f0-9]{12}$/.test(review))await openTeamReview(review);else if(q.get('person'))await openTeamPerson(q.get('person'));else await openTeam(['reviews','members','attention','workload','increments'].includes(q.get('tab'))?q.get('tab'):'attention');}
   else if(target==='prepare')await perform(()=>openPrepare(q.get('project')||'',q.get('series')||'',q.get('type')||''));
@@ -3871,15 +3872,13 @@ function renderProjectSettings() {
   if(kind==='series'){const type=el('select');type.setAttribute('aria-label','Default meeting type of '+entry.name);type.title='New meetings of this series start with this type';fillTypes(type,entry.type||'general');
    type.onchange=()=>perform(async()=>{const previous=entry.type||'general';await change({action:'type',name:type.value});undoToast('New meetings of "'+entry.name+'" start as '+typeOf(type.value).label,()=>perform(async()=>{await change({action:'type',name:previous});toast('Undone');}));});line.insertBefore(type,rename);
    if(entry.project_id){const team=btn('quiet','Make team series',()=>perform(()=>makeTeamSeries(entry,renderProjectSettings)));team.title='The series no longer belongs to one project';line.insertBefore(team,rename);}}
-  if(kind==='projects'&&entry.archived){rename.hidden=true;line.firstChild.textContent=entry.name+' · Archived';}
-  // A project opens the one project editor (2026-12-20); a series keeps its quick Rename.
-  if(kind==='projects'){rename.textContent='Edit';rename.setAttribute('aria-label','Edit '+entry.name);line.prepend(projectDot(entry));}
-  rename.onclick=()=>perform(async()=>{if(kind==='projects'){await editProject(entry,renderProjectSettings);return;}const name=await ask('New name',{value:entry.name,ok:'Rename'});if(name?.trim()&&name.trim()!==entry.name)await change({action:'rename',name});});
-  remove.onclick=()=>perform(async()=>{if(await ask('Delete "'+entry.name+'"'+(kind==='projects'?' and its series':'')+'?\n\n'+(kind==='projects'?'Meetings and tasks stay, but they leave this project. Its milestones are deleted.':'Meetings stay; they only leave this group.'),{ok:'Delete',danger:true}))await change({action:'delete'});});
+  rename.onclick=()=>perform(async()=>{const name=await ask('New name',{value:entry.name,ok:'Rename'});if(name?.trim()&&name.trim()!==entry.name)await change({action:'rename',name});});
+  remove.onclick=()=>perform(async()=>{if(await ask('Delete "'+entry.name+'"?\n\nMeetings stay; they only leave this group.',{ok:'Delete',danger:true}))await change({action:'delete'});});
   return line;};
- // The goal and other names show here; Edit opens the one project editor, so nothing is edited in two places (2026-12-20).
- const goalBlock=project=>{const block=el('div','project-goal');block.append(el('p','hint project-goal-text',[project.goal||'No goal yet. The goal tells the AI what this project exists to deliver.',(project.other_names||[]).length?'Also called: '+project.other_names.join(', '):''].filter(Boolean).join('\n')));return block;};
- for(const project of projectList()) { const box=el('div','project-entry'); box.append(row('projects',project),...(project.archived?[el('p','hint','Restore the project in Projects to change it.')]:[goalBlock(project)]),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
+ // A directory of the projects (2026-12-20): Projects edits and manages a project, so each one opens there. Series stay here.
+ const projectRow=project=>{const line=el('div','scope-entry projects'),open=btn('quiet','Open in Projects',()=>perform(async()=>{if(!(await leaveEdits()))return;const select=$('workspace-project');if(![...select.options].some(o=>o.value===project.id))select.append(option(project.name,project.id));select.value=project.id;workspaceSection='overview';await $('open-projects').onclick();}));
+  open.setAttribute('aria-label','Open '+project.name+' in Projects');line.append(projectDot(project),el('strong','',project.name),...(project.short_code?[el('span','project-code',project.short_code)]:[]),el('span','hint',STAGE_LABEL[projectStageOf(project)]),open);return line;};
+ for(const project of projectList()) { const box=el('div','project-entry'); box.append(projectRow(project),...seriesOf(project.id).map(series=>row('series',series))); list.append(box); }
  if(teamSeries().length){const box=el('div','project-entry team-series');box.append(el('strong','','Team series'),el('p','hint','Recurring meetings of people who work in several projects.'),...teamSeries().map(series=>row('series',series)));list.append(box);}
 }
 function sourceListen(source){return source?.meeting_id&&source.timestamp?listenButton(source.meeting_id,source.start??stampSeconds(source.timestamp),{label:'',until:source.end,className:'chip-listen'}):'';}
@@ -5049,12 +5048,29 @@ async function changeProjectStage(project,value,items){
  else if(value==='active'&&['completed','cancelled'].includes(from)&&!(await ask('Reopen '+project.name+'?\n\nThe project becomes Active and takes new work again.',{ok:'Reopen project',cancel:'Not now'})))return;
  state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'lifecycle',value})).projects;lastProjects='';syncProjects();await loadWorkspace();toast('Project stage: '+label);
 }
+// The project ⋯ menu is where a project is managed (2026-12-20, supersedes Project settings): Edit project, the stage
+// actions, then Archive or Restore, and Delete apart at the end. Sources stays a section above them.
+async function archiveProject(project){
+ if(!(await leaveEdits()))return;
+ if(!project.archived&&!(await ask('Archive '+project.name+'?\n'+AtlantaUX.count(project.open_tasks||0,'open task')+' · '+AtlantaUX.count(project.open_questions||0,'open question')+'. Meetings, tasks and links stay in the project, and the stage stays.',{ok:'Archive'})))return;
+ state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:project.archived?'restore':'archive'})).projects;lastProjects='';syncProjects();await loadWorkspace();toast(project.archived?'Project restored':'Project archived');
+}
+async function deleteProject(project){
+ if(!(await leaveEdits()))return;
+ if(!(await ask('Delete "'+project.name+'" and its series?\n\nMeetings and tasks stay, but they leave this project. Its milestones and risks are deleted. You cannot undo this.',{ok:'Delete project',danger:true})))return;
+ state.projects=(await api('/api/projects/change',{kind:'projects',id:project.id,action:'delete'})).projects;lastProjects='';syncProjects();$('workspace-project').value='';workspaceSection='overview';await loadWorkspace();syncRoute(true);toast('Project deleted');
+}
 function renderProjectMenu(project,items){
  const menu=$('workspace-more')?.querySelector?.('.menu-items');if(!menu)return;for(const node of [...menu.querySelectorAll('.project-menu-stage')])node.remove();
- if(!project||project.id==='__none__')return;const first=menu.querySelector('[data-project-section]'),add=node=>{node.classList.add('project-menu-stage');menu.insertBefore(node,first);};
- if(project.archived){add(el('p','hint','Restore the project to change its stage.'));return;}
- for(const [value,label] of STAGE_MENU[project.lifecycle||'active']||[]){const button=btn('',label,()=>perform(async()=>{$('workspace-more').open=false;await changeProjectStage(project,value,items);}));button.type='button';button.dataset.stage=value;add(button);}
+ if(!project||project.id==='__none__')return;const add=node=>{node.classList.add('project-menu-stage');menu.append(node);return node;};
+ const action=(label,run,cls='')=>{const button=btn(cls,label,()=>perform(async()=>{$('workspace-more').open=false;await run();}));button.type='button';return add(button);};
  add(el('hr','menu-separator'));
+ if(!project.archived)action('Edit project',()=>editProject(projectList().find(p=>p.id===project.id)||project,loadWorkspace)).dataset.action='edit';
+ if(project.archived)add(el('p','hint','Restore the project to change it or its stage.'));
+ else{for(const [value,label] of STAGE_MENU[project.lifecycle||'active']||[])action(label,()=>changeProjectStage(project,value,items)).dataset.stage=value;}
+ add(el('hr','menu-separator'));
+ action(project.archived?'Restore project':'Archive project…',()=>archiveProject(project)).dataset.action='archive';
+ action('Delete project…',()=>deleteProject(project),'danger-text').dataset.action='delete';
 }
 function projectStage(project,items){
  const box=el('div','project-stage'),stage=project.lifecycle||'active';
@@ -5175,7 +5191,7 @@ function renderWorkspace(){
  renderProjectBrowser(data);
  const activeSection=['task','decision','question'].includes(workspaceSection)?'work':workspaceSection;
  for(const b of $('workspace-tabs').querySelectorAll('button')){const on=b.dataset.section===activeSection;b.classList.toggle('selected',on);b.setAttribute('aria-selected',String(on));const count=b.dataset.section==='meetings'?data.meetings.length:b.dataset.section==='work'?data.items.length:b.dataset.section==='conversations'?(data.conversations||[]).length:0;const title={overview:'Overview',work:'Work',meetings:'Meetings',timeline:'Timeline',conversations:'Conversations'}[b.dataset.section];b.textContent=title+(count?' · '+count:'');}
- const extraSection={settings:'Project settings',sources:'Sources'}[activeSection];$('workspace-more-label').textContent='...';$('workspace-more-label').setAttribute('aria-label','More project sections'+(extraSection?' · '+extraSection+' selected':''));$('workspace-more-label').title='More project sections'+(extraSection?' · '+extraSection+' selected':'');$('workspace-more-label').classList.toggle('selected',!!extraSection);renderProjectMenu(data.projects.find(p=>p.id===data.project_id),data.items||[]);
+ const extraSection={sources:'Sources'}[activeSection];$('workspace-more-label').textContent='...';$('workspace-more-label').setAttribute('aria-label','More project sections'+(extraSection?' · '+extraSection+' selected':''));$('workspace-more-label').title='More project sections'+(extraSection?' · '+extraSection+' selected':'');$('workspace-more-label').classList.toggle('selected',!!extraSection);renderProjectMenu(data.projects.find(p=>p.id===data.project_id),data.items||[]);
  const box=$('workspace-content');box.replaceChildren();box.hidden=!data.project_id&&workspaceSection==='overview';if(box.hidden)return;
  const today=state.task_summary?.today||new Date().toLocaleDateString('en-CA');
  const archived=new Set(data.projects.filter(p=>p.archived).map(p=>p.id));
@@ -5194,30 +5210,15 @@ function renderWorkspace(){
   if(current?.short_code)title.append(' ',el('span','project-code',current.short_code));
   if(current&&stageBadge(current))title.append(' ',stageBadge(current));top.append(title);box.append(top);
   if(current?.archived)box.append(el('p','notice','Archived project'));
-  // Delivery first (2026-12-17): what needs attention, the milestones, the risks and the open work. The settings of the
-  // project are a section of the ⋯ menu (2026-12-19); a project without work points there, because the setup is then the next step.
+  // Delivery first (2026-12-17): what needs attention, the milestones, the risks and the open work. The project details and
+  // the setup stand here (2026-12-20, supersedes the Project settings section); the ⋯ menu edits and manages the project.
   if(real){const owner=(state.people||[]).find(p=>p.id===current.owner_person_id)?.name,facts=[owner&&'Owner '+owner,current.target_date&&'Target '+date(current.target_date)].filter(Boolean).join(' · ');if(facts)top.append(el('span','hint project-facts',facts));
-   box.append(projectStage(current,data.items||[]),...[projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));addProjectJump(box);}
+   box.append(projectStage(current,data.items||[]),...[projectSetup(current,data),projectDetails(current),projectNowBlock(current),healthBlock(current)].filter(Boolean),milestoneBlock(current),riskBlock(current));addProjectJump(box);}
   for(const [kind,title] of Object.entries(kinds)){
    const rows=visible.filter(i=>i.kind===kind&&(kind==='task'?AtlantaTasks.isOpen(i)&&i.acceptance_state!=='proposed':kind==='question'?questionOpen(i):i.status==='accepted'));
    if(rows.length){box.append(el('h3','',title+' · '+rows.length));for(const item of rows.slice(0,5))box.append(workCard(item));
     // The heading counts the open items; Work lists every item of the kind, also closed ones.
     if(rows.length>5)box.append(actionBtn('secondary small-action workspace-show-all','All '+title.toLowerCase()+' in Work →',async()=>{workspaceSection='work';workspaceWorkKind=kind;workspaceTaskStatus='open';renderWorkspace();syncRoute(true);}));}
-  }
-  if(real&&projectTakes(current,'work')&&!current.open_tasks&&!current.meetings&&setupSteps(current).some(([, ,ok])=>!ok)){const done=setupSteps(current).filter(([, ,ok])=>ok).length,note=el('div','notice project-setup-note');note.append(el('span','','Set up this project: '+done+' of 4 done.'),actionBtn('secondary small-action','Project settings',async()=>{workspaceSection='settings';renderWorkspace();syncRoute(true);}));box.append(note);}
- }else if(workspaceSection==='settings'){
-  const current=data.projects.find(p=>p.id===data.project_id),real=current&&current.id!=='__none__';
-  if(!real)box.append(emptyNote('Choose a project to see its settings.'));
-  if(real){
-   const setup=projectSetup(current,data),done=setupSteps(current).filter(([, ,ok])=>ok).length,settings=el('section','project-settings'),head=el('div','project-settings-head');head.append(el('h2','','Project settings'),el('span','hint',' Setup, owner and dates, repositories, archive'+(setup?' · '+done+' of 4 set up':'')));
-   // An archived project keeps its settings as they were (2026-12-20): Restore comes first, as the backend requires.
-   settings.append(head,...(current.archived?[el('p','notice project-archived-note','This project is archived. Restore it to change its settings or its stage.')]:[...[setup].filter(Boolean),projectDetails(current),el('p','hint','One work item can belong to several projects. Manual assignments take priority over linked meeting projects.')]),
-    actionBtn('secondary small-action project-archive',current.archived?'Restore project':'Archive project…',async()=>{
-   if(!(await leaveEdits()))return;
-   if(!current.archived&&!(await ask('Archive '+current.name+'?\n'+AtlantaUX.count(current.open_tasks,'open task')+' · '+AtlantaUX.count(current.open_questions,'open question')+'. Meetings, tasks and links stay in the project.',{ok:'Archive'})))return;
-   state.projects=(await api('/api/projects/change',{kind:'projects',id:current.id,action:current.archived?'restore':'archive'})).projects;
-   lastProjects='';syncProjects();await loadWorkspace();toast(current.archived?'Project restored':'Project archived');
-  }));box.append(settings);
   }
  }else if(workspaceSection==='meetings'){
   box.append(el('h2','',AtlantaUX.count(data.meetings.length,'meeting')));

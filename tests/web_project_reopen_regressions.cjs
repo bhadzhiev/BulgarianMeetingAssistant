@@ -30,7 +30,7 @@ function setup(projects,answer){
  t=setup([{id:'a',name:'Live'}],true);assert.equal(await t.c.sameNameProject({name:'Other'}),'none');assert.equal(t.asked.length,0);
  // Reopen in the project and the completion warning.
  assert(app.includes("completed:[['active','Reopen project…']],cancelled:[['active','Reopen project…']]"),'Reopen is a ⋯ menu action');
- assert(app.includes("if(project.archived){add(el('p','hint','Restore the project to change its stage.'));return;}"));
+ assert(app.includes("if(project.archived)add(el('p','hint','Restore the project to change it or its stage.'));"));
  assert(app.includes("'\\n\\nAfter this, the project takes no new work until you reopen it.'"));
  assert(app.includes("async function createProject(){return askProject(null,async values=>{if(await sameNameProject(values)!=='none')return false;"));
  assert(app.includes("$('scope-project-history').hidden=!projectList().some(p=>p.id!==d.project_id&&!projectTakes(p,'meeting')&&projectTakes(p,'meeting',d.started_at||d.created));"),'the scope dialog explains a correction');
@@ -39,8 +39,8 @@ function setup(projects,answer){
  assert(app.includes("if(!ended&&health&&project.health.state!=='no_plan')"));
  assert(app.includes("!(AtlantaTasks.finished&&AtlantaTasks.finished(i,projectList()))"));
  // PR 6: an archived project shows no settings to change, and its stage is read-only.
- assert(app.includes("'This project is archived. Restore it to change its settings or its stage.'"));
+ assert(app.includes("action(project.archived?'Restore project':'Archive project…',()=>archiveProject(project))"),'Restore is in the ⋯ menu');
  assert.doesNotMatch(app,/aria-label','Project stage'/,'the Stage list is gone (2026-12-20)');
- assert(app.includes("...(project.archived?[el('p','hint','Restore the project in Projects to change it.')]:[goalBlock(project)])"));
+ assert(app.includes("box.append(projectRow(project),"),'Settings → Projects is a directory that opens each project in Projects (2026-12-20)');
  console.log('Project reopen PASS: duplicate names open, reopen or restore; Reopen and the completion warning.');
 })().catch(e=>{console.error(e);process.exit(1);});

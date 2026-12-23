@@ -30,6 +30,24 @@ class TaskEmailTests(unittest.TestCase):
         raw = self.google.sent[index][0]
         return email.message_from_bytes(base64.urlsafe_b64decode(raw), policy=email.policy.default)
 
+    def test_workload_project_sections(self):
+        project = self.s.create_project('Labels', goal='Fewer errors', profile={'description': 'Label printing'})
+        other = self.s.create_project('Alpha')
+        third = self.task('Print labels', None, None, 'c')
+        fourth = self.task('Check stock', None, None, 'd')
+        for task, key in [(self.first, project), (third, project), (fourth, other)]:
+            self.s.update_item(task['id'], task['text'], dict(project_ids=[key['id']]))
+        ids = [t['id'] for t in (self.first, self.second, fourth, third)]
+        body = task_email.prepare(self.s, dict(item_ids=ids, group_by_project=True))['body']
+        self.assertEqual(body.count('Проект: Labels'), 1)
+        self.assertEqual(body.count('Описание: '), 1)
+        self.assertIn('Описание: Label printing', body)
+        self.assertEqual(body.count('Цел: Fewer errors'), 1)
+        order = [body.index(t) for t in ('Проект: Alpha', 'Check stock', 'Проект: Labels', 'Update the runbook',
+                                         'Print labels', 'Без проект:', 'Check the backup')]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn('Label printing', task_email.prepare(self.s, dict(item_ids=ids))['body'])
+
     def test_one_task_prepares_text_and_preselects_the_owner(self):
         data = task_email.prepare(self.s, dict(item_id=self.first['id']))
         self.assertEqual(data['subject'], 'Задача: Update the runbook')

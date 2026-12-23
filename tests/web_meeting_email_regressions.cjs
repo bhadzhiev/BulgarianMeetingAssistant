@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const src=fs.readFileSync('web/app.js','utf8'),html=fs.readFileSync('web/index.html','utf8');
 for(const id of ['meeting-email','followup-intro','followup-preview'])assert(html.includes('id="'+id+'"'));
 assert(src.includes("api('/api/meeting-email/draft',{meeting_id:followupEmailMeeting,self_person_id:managerSelf||null,to"));
-class Node{constructor(tag,cls,text){Object.assign(this,{tag,cls,textContent:text,children:[],value:'',hidden:false,disabled:false,classList:{toggle(){}}});}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}showModal(){this.open=true;}focus(){}querySelectorAll(){return this.children.filter(n=>n.checked);}}
+class Node{setAttribute(key,value){this[key]=value;}constructor(tag,cls,text){Object.assign(this,{tag,cls,textContent:text,children:[],value:'',hidden:false,disabled:false,classList:{toggle(){}}});}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}showModal(){this.open=true;}focus(){}querySelectorAll(){return this.children.filter(n=>n.checked);}}
 const nodes={},$=id=>nodes[id]??=new Node('div'),requests=[],el=(...v)=>new Node(...v);
 const data={mode:'meeting',subject:'Meeting',body:'Обобщение:\n\nPublic <text>\n\n—\nГенерирано от АТЛАНТА',recipients:[{name:'Maria',email:'maria@example.test',involved:true}],excluded_emails:['self@example.test'],missing_participants:['Unknown participant'],ai:{available:false,reason:'No AI'},gmail:{drafts:true}};
 const c=vm.createContext({$,el,Set,emptyNote:text=>el('p','',text),selected:'m',managerSelf:'self-id',leaveEdits:async()=>true,api:async(path,body)=>{requests.push({path,body});return data;},perform:fn=>fn(),editorDirty:{clear(){}}});

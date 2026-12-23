@@ -13,6 +13,7 @@ from email.utils import formataddr
 import re
 import urllib.parse
 
+from . import email_design
 from .people import EMAIL
 from .work_items import canonical
 
@@ -131,7 +132,7 @@ def template(data):
     if data['next_steps']:
         lines += ['', 'Следващи стъпки:'] + ['- ' + text for text in data['next_steps']]
     subject = 'Follow-up: ' + data['meeting_title'] + (' · ' + data['meeting_date'] if data['meeting_date'] else '')
-    return dict(subject=subject[:200], body='\n'.join(lines))
+    return dict(subject=subject[:200], body=email_design.signed('\n'.join(lines)))
 
 
 def prepare(service, body):
@@ -182,7 +183,9 @@ def generate(service, body, complete=None):
                           api_key=service.ai_key(target['provider']))
     finally:
         service.processing_slot.release()
-    return dict(clean(result), ai=True, note='Written by ' + target['local_ai_model'] + '. Check it before you save the draft.',
+    letter = clean(result)
+    letter['body'] = email_design.signed(letter['body'])
+    return dict(letter, ai=True, note='Written by ' + target['local_ai_model'] + '. Check it before you save the draft.',
                 recipients=recipients(service, body['meeting_id']))
 
 
@@ -198,13 +201,14 @@ def addresses(values):
     return result
 
 
-def mime(to, subject, text, *, html=None):
+def mime(to, subject, text):
     message = EmailMessage()
     message['To'] = ', '.join(formataddr(('', email)) for email in to)
     message['Subject'] = subject
-    message.set_content(text)
-    if html is not None:
-        message.add_alternative(html, subtype='html')
+    message.set_content(email_design.signed(text))
+    message.add_alternative(email_design.formatted_body(text), subtype='html')
+    message.get_payload()[-1].add_related(email_design.logo(), maintype='image', subtype='png',
+                                         cid=f'<{email_design.CID}>', disposition='inline', filename='LINKIN.png')
     return base64.urlsafe_b64encode(message.as_bytes()).decode()
 
 

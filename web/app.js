@@ -7239,24 +7239,80 @@ function followupEmailStatus(text,warning=false){const box=$('followup-status');
 function followupEmailRecipients(){const chosen=[...$('followup-people').querySelectorAll('input:checked')].map(input=>input.value);
  const extra=$('followup-extra').value.split(/[,;\s]+/).map(v=>v.trim()).filter(Boolean);return [...new Set([...chosen,...extra].map(v=>v.toLowerCase()))];}
 function renderFollowupPreview(){
- const preview=$('followup-preview');preview.replaceChildren();
- for(const block of $('followup-body').value.trim().split('\n\n')){
-  const lines=block.split('\n');
-  if(/^\d+(?:\.\d+)?\. /.test(lines[0])){const card=el('div','email-preview-task'+(/^\d+\.\d+\. /.test(lines[0])?' email-preview-subtask':''));card.append(el('strong','',lines[0]));for(const line of lines.slice(1))card.append(el('div','',line));preview.append(card);}
-  else if(block.length<=80&&block.endsWith(':')&&!block.includes('\n'))preview.append(el('h3','email-preview-heading',block));
-  else preview.append(el('p',block.startsWith('—')?'email-preview-footer':'',block));
+ renderLetterPreview($('followup-preview'),$('followup-body').value);
+}
+function renderLetterPreview(preview,text){
+ preview.replaceChildren();
+ preview.setAttribute('data-date',new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}));
+ const body=text.trim().replace(/—\n(?:Генерирано от (?:Atlanta|АТЛАНТА)|Изпратено от Atlanta)$/,'').trim();
+ for(const block of body.split('\n\n')){
+  const lines=block.split('\n'),first=lines[0];
+  if(/^\d+(?:\.\d+)?\. /.test(first)){
+   const card=el('div','email-preview-task'+(/^\d+\.\d+\. /.test(first)?' email-preview-subtask':''));
+   card.append(el('strong','',first));
+   const fact=line=>/^(Начало|Срок|Статус):/.test(line),facts=lines.slice(1).filter(fact);
+   if(facts.length)card.append(el('div','email-preview-facts',facts.join(' · ')));
+   for(const line of lines.slice(1))if(!fact(line))card.append(el('div','',line));
+   preview.append(card);
+  }else if(/^Отворени: \d+ · Просрочени: \d+ · Блокирани: \d+$/.test(block)){
+   const counts=el('div','email-preview-counts');
+   for(const part of block.split(' · ')){
+    const [label,value]=part.split(': '),cell=el('div','email-preview-label',label);
+    cell.append(el('strong','',value));counts.append(cell);
+   }
+   preview.append(counts);
+  }else if(first.startsWith('Проект: ')||(first.length<=80&&first.endsWith(':')&&!/^(Изпращам |Във връзка )/.test(first))){
+   preview.append(el('h3','email-preview-heading',first));
+   if(lines.length>1)preview.append(el('p','',lines.slice(1).join('\n')));
+  }else preview.append(el('p','',block));
  }
+ preview.append(el('p','email-preview-footer','Изпратено от Atlanta'));
+}
+function letterFirstName(row,people){
+ const profile=people.find(p=>p.id===row.person_id);
+ const first=(row.name||'').trim().split(/\s+/)[0];
+ const cyrillic=/^[А-Я][а-я]+$/u;
+ const name=cyrillic.test(first)?first:(profile?.aliases||[]).find(alias=>cyrillic.test(alias))||first;
+ if(!/^[\p{L}]+(?:[-’'][\p{L}]+)*$/u.test(name))return '';
+ // Use the common Bulgarian vocative for unambiguous endings. Keep other spellings as recorded.
+ return /[аеиоуя](н|р|л|в|м|д|т|с)$/u.test(name)?name+'е':name;
+}
+function bindLetterGreeting(prefix,rows,recipients,render){
+ const input=$(prefix+'-body'),picker=$(prefix+'-people'),extra=$(prefix+'-extra');
+ let previous='Здравейте,';
+ const forms=[
+  ['Моля, прегледайте задачите и потвърдете предвидените срокове. При необходимост от уточнение или промяна, моля, отговорете на това писмо.',
+   'Моля, прегледай задачите и потвърди предвидените срокове. При необходимост от уточнение или промяна, моля, отговори на това писмо.'],
+  ['Моля, прегледайте обобщението и отговорете на това писмо, ако са необходими уточнения или корекции.',
+   'Моля, прегледай обобщението и отговори на това писмо, ако са необходими уточнения или корекции.']
+ ];
+ const update=()=>{
+  const to=recipients(),matches=to.length===1?rows.filter(r=>r.email.toLowerCase()===to[0]):[];
+  const name=matches.length===1?letterFirstName(matches[0],state.people||[]):'';
+  const next=name?'Здравей, '+name+',':'Здравейте,';
+  if(input.value.split('\n')[0]===previous){
+   const lines=input.value.split('\n');lines[0]=next;
+   for(const pair of forms){
+    const i=lines.lastIndexOf(pair[previous==='Здравейте,'?0:1]);
+    if(i>0)lines[i]=pair[name?1:0];
+   }
+   input.value=lines.join('\n');previous=next;
+  }
+  render();
+ };
+ picker.onchange=extra.oninput=update;
+ update();
 }
 function renderFollowupEmail(data){
  const share=followupEmailMode==='meeting';$('followup-title').textContent=share?'Email meeting notes':'Follow-up email';
  $('followup-intro').textContent=share?'Public notes, decisions and tasks from this meeting. Task suggestions stay separate. Your addresses and private observations are excluded. Review the text and recipients, save a Gmail draft, then send it from Gmail.':'Only accepted decisions and tasks and checked notes go in. Private observations stay out. Review the draft and send it from Gmail.';
  $('followup-ai').hidden=share;
 
- const people=$('followup-people');people.replaceChildren();
+ const people=$('followup-people');people.replaceChildren();$('followup-extra').value='';
  if(!data.recipients.length)people.append(emptyNote('No people with an email address yet.'));
  for(const row of data.recipients){const label=el('label','checkbox followup-person'),check=el('input');check.type='checkbox';check.value=row.email;check.checked=row.involved;
   label.append(check,el('span','',row.name),el('span','hint',row.email+(row.involved?' · in this meeting':'')));people.append(label);}
- $('followup-subject').value=data.subject;$('followup-body').value=data.body;renderFollowupPreview();
+ $('followup-subject').value=data.subject;$('followup-body').value=data.body;bindLetterGreeting('followup',data.recipients,followupEmailRecipients,renderFollowupPreview);
  $('followup-ai').disabled=!data.ai.available;$('followup-ai').title=data.ai.available?'Rewrite the text with '+data.ai.model+' from the reviewed notes':data.ai.reason;
  const drafts=data.gmail.drafts;$('followup-connect').hidden=drafts;$('followup-save').hidden=!drafts;
  $('followup-save').textContent=data.draft?'Update Gmail draft':'Save Gmail draft';
@@ -7279,7 +7335,7 @@ $('followup-close').onclick=()=>$('followup-dialog').close();
 $('followup-ai').onclick=()=>perform(async()=>{
  if($('followup-body').value.trim()&&!(await ask('Replace the current text with a new AI draft?',{ok:'Write with AI',cancel:'Keep my text'})))return;
  const button=$('followup-ai');button.disabled=true;button.textContent='Writing…';
- try{const data=await api('/api/followup-email/generate',{meeting_id:followupEmailMeeting});$('followup-subject').value=data.subject;$('followup-body').value=data.body;renderFollowupPreview();followupEmailStatus(data.note,!data.ai);}
+ try{const data=await api('/api/followup-email/generate',{meeting_id:followupEmailMeeting});$('followup-subject').value=data.subject;$('followup-body').value=data.body;bindLetterGreeting('followup',data.recipients,followupEmailRecipients,renderFollowupPreview);followupEmailStatus(data.note,!data.ai);}
  finally{button.disabled=false;button.textContent='Write with AI';}
 });
 $('followup-copy').onclick=()=>perform(async()=>{await copyText($('followup-subject').value+'\n\n'+$('followup-body').value);toast('Copied the subject and text');});
@@ -7312,7 +7368,7 @@ function renderTaskEmailChoices(data){
  const list=$('task-email-selected'),apply=$('task-email-apply-selection'),save=$('task-email-save'),selected=new Set(data.tasks.map(t=>t.id)),initial=new Set(selected);
  const send=$('task-email-agentmail-send');
  list.replaceChildren();apply.hidden=true;save.disabled=false;send.disabled=false;
- const originalSubject=data.subject,originalBody=data.body,checks=[];
+ const originalSubject=data.subject,originalBody=$('task-email-body').value,checks=[];
  const available=data.available_tasks||data.tasks,roots=available.filter(t=>!t.parent_task_id||!available.some(p=>p.id===t.parent_task_id)),ordered=roots.flatMap(t=>[t,...available.filter(c=>c.parent_task_id===t.id)]);
  const changed=()=>selected.size!==initial.size||[...selected].some(id=>!initial.has(id));
  for(const task of ordered){const label=el('label','checkbox email-task-choice'+(task.parent_task_id?' email-task-child':'')),check=el('input');check.type='checkbox';check.checked=selected.has(task.id);check.value=task.id;
@@ -7325,7 +7381,7 @@ function renderTaskEmailChoices(data){
   const to=taskEmailRecipients(),fresh=await api('/api/task-email/prepare',{item_ids:[...selected],meeting_id:taskEmailMeeting,group_by_project:!!data.workloadScope});
   taskEmailItems=[...selected];renderTaskEmail(data.workloadScope?scopeWorkloadEmail(fresh,data.workloadScope):fresh);
   for(const check of $('task-email-people').querySelectorAll('input'))check.checked=to.includes(check.value.toLowerCase());
-  const known=new Set(fresh.recipients.map(p=>p.email.toLowerCase()));$('task-email-extra').value=to.filter(email=>!known.has(email)).join(', ');
+  const known=new Set(fresh.recipients.map(p=>p.email.toLowerCase()));$('task-email-extra').value=to.filter(email=>!known.has(email)).join(', ');$('task-email-people').onchange?.();
   $('task-email-copy').disabled=false;editorDirty.set('dialog:task-email-dialog',true);
  }));
  $('task-email-selection-label').textContent=data.tasks.length+(data.tasks.length===1?' task included':' tasks included')+' · choose main tasks and subtasks';
@@ -7342,10 +7398,10 @@ function renderTaskEmail(data){
  $('task-email-extra').value='';
  if(drafted.length&&(drafted.length!==suggested.length||drafted.some(email=>!suggested.includes(email)))){
   const note=el('p','hint task-email-draft-recipients','The Gmail draft goes to '+drafted.join(', ')+(data.workloadScope?'. Check the selected recipient before updating it.':'. The current people on the task are selected.')),use=btn('quiet small-action','Use the draft recipients');
-  use.onclick=()=>{for(const check of people.querySelectorAll('input'))check.checked=drafted.includes(check.value.toLowerCase());$('task-email-extra').value=drafted.filter(email=>!data.recipients.some(row=>row.email.toLowerCase()===email)).join(', ');editorDirty.set('dialog:task-email-dialog',true);};
+  use.onclick=()=>{for(const check of people.querySelectorAll('input'))check.checked=drafted.includes(check.value.toLowerCase());$('task-email-extra').value=drafted.filter(email=>!data.recipients.some(row=>row.email.toLowerCase()===email)).join(', ');people.onchange?.();editorDirty.set('dialog:task-email-dialog',true);};
   note.append(' ',use);people.prepend(note);
  }
- $('task-email-subject').value=data.subject;$('task-email-body').value=data.body;renderTaskEmailPreview();
+ $('task-email-subject').value=data.subject;$('task-email-body').value=data.body;bindLetterGreeting('task-email',data.recipients,taskEmailRecipients,renderTaskEmailPreview);
  renderTaskEmailChoices(data);$('task-email-copy').disabled=false;
  $('task-email-title').textContent=data.tasks.length>1?'Send '+data.tasks.length+' tasks in one email':'Send the task by email';
  const drafts=data.gmail.drafts;$('task-email-connect').hidden=drafts;$('task-email-save').hidden=!drafts;
@@ -7363,13 +7419,7 @@ async function openTaskEmail(ids,meetingId=null,scope=null){
  renderTaskEmail(scope?scopeWorkloadEmail(data,scope):data);editorDirty.clear('dialog:task-email-dialog');$('task-email-dialog').showModal();$('task-email-subject').focus();
 }
 function renderTaskEmailPreview(){
- const preview=$('task-email-preview');preview.replaceChildren();
- for(const block of $('task-email-body').value.trim().split('\n\n')){
-  const lines=block.split('\n');if(!lines.length)continue;
-  if(/^\d+(?:\.\d+)?\. /.test(lines[0])){const card=el('div','email-preview-task'+(/^\d+\.\d+\. /.test(lines[0])?' email-preview-subtask':''));card.append(el('strong','',lines[0]));for(const line of lines.slice(1))card.append(el('div','',line));preview.append(card);}
-  else if(block.length<=80&&block.endsWith(':')&&!block.includes('\n'))preview.append(el('h3','email-preview-heading',block));
-  else preview.append(el('p',block.startsWith('—')?'email-preview-footer':'',block));
- }
+ renderLetterPreview($('task-email-preview'),$('task-email-body').value);
 }
 $('task-email-body').oninput=renderTaskEmailPreview;
 $('meeting-email-close').onclick=()=>$('meeting-email-dialog').close();

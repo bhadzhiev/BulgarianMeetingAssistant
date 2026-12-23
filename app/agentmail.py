@@ -7,6 +7,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from . import email_design
 from .credentials import CredentialStore
 from .gmail import _Markdown
 from .work_graph import digest, text
@@ -142,6 +143,9 @@ class AgentMail:
                 raise ValueError('The connected AgentMail inbox changed. Reopen the email and confirm the sender.')
             payload = dict(to=to, subject=subject, text=body)
             operation = digest([inbox, sorted(item_ids), payload])
+            # Retry identity follows the reviewed content, independent of the header date and image.
+            payload.update(text=email_design.signed(body), html=email_design.formatted_body(body),
+                           attachments=[email_design.inline_logo()])
             result = self.request(inbox, key, '/messages/send', payload=payload, idempotency_key=operation)
             message_id = short(result.get('message_id'), 500)
             thread_id = short(result.get('thread_id'), 500)

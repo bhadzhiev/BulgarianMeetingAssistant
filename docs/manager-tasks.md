@@ -193,7 +193,7 @@ Meeting notes label accepted linked tasks **Task in My Work**, pending registry 
 
 **Email** beside **＋ Task** in the meeting header opens a deterministic Bulgarian letter containing the saved public summary, discussion and meeting-type sections, decisions, tasks, task suggestions, questions and next steps. It works without an accepted task. Pending decisions and task suggestions are labelled separately; private observations and team analysis are never included. Stale notes must be updated first. This sharing template is separate from the reviewed-only AI Follow-up email in the meeting menu.
 
-Participants identified from the transcript and People are preselected, with one address per person. The connected Gmail account and all addresses in its People profile, plus the profile selected with **This is me**, are excluded from the recipient picker and rechecked on save. Participants without a known email are listed for manual completion. Other contacts and manually entered addresses remain available. The user can edit the text and preview its formatting before saving one HTML/plain-text Gmail draft; Atlanta never sends it. Each saved letter ends with **Генерирано от АТЛАНТА**. Meeting-sharing drafts have their own saved draft reference, separate from the reviewed-only follow-up.
+Participants identified from the transcript and People are preselected, with one address per person. The connected Gmail account and all addresses in its People profile, plus the profile selected with **This is me**, are excluded from the recipient picker and rechecked on save. Participants without a known email are listed for manual completion. Other contacts and manually entered addresses remain available. The user can edit the text and preview its formatting before saving one HTML/plain-text Gmail draft; Atlanta never sends it. Each saved letter ends with **Изпратено от Atlanta**. Meeting-sharing drafts have their own saved draft reference, separate from the reviewed-only follow-up.
 
 ### Task priority
 
@@ -242,3 +242,9 @@ number of tasks and the fixed order (overdue first, then by due date).
 
 In Team → Workload, expand a person and choose **Email open tasks**. Atlanta refreshes the Open column, including shared tasks and excluding paused and finished projects. Only that person's suggested address is checked. Review the selection and text before sending via AgentMail or saving a Gmail draft. More than 100 tasks are offered in separate batches.
 The Workload email groups tasks by effective project and includes the description and goal when present. Shared project combinations have one section so each task appears once. Unassigned tasks come last.
+
+### Outgoing correspondence
+
+Task, meeting and follow-up Gmail drafts and direct AgentMail task messages use LINKIN styling with an inline logo, preparation date and the footer “Изпратено от Atlanta”. The plain text alternative preserves the edited content. Workload totals reflect the current selection. Past due excludes waiting and blocked tasks, as in Workload. The blocked count includes only blocked tasks.
+
+For a single known recipient the editor uses the first name, preferring a Bulgarian alias when available. Multiple or unknown recipients get a neutral greeting. Changing recipients preserves custom greetings. The introduction uses body text. Numbered tasks show the dates and state together before long descriptions.

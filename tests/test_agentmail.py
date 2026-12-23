@@ -105,8 +105,12 @@ class AgentMailTests(TestCase):
         row = next(i for i in self.service.item_list(light=True)['items'] if i['id'] == task['id'])
         self.assertEqual(row['email_sent'], dict(at=events[0]['at'], email=events[0]['email']))
         self.assertEqual(submitted[0], submitted[1])
-        self.assertEqual(submitted[0][0], dict(to=['reviewer@example.test'],
-                                              subject='Verify pilot', text='Review the result.'))
+        payload = submitted[0][0]
+        self.assertEqual(payload['to'], ['reviewer@example.test'])
+        self.assertEqual(payload['subject'], 'Verify pilot')
+        self.assertEqual(payload['text'], 'Review the result.\n\n—\nИзпратено от Atlanta')
+        self.assertIn('cid:' + payload['attachments'][0]['content_id'], payload['html'])
+        self.assertEqual(payload['attachments'][0]['content_disposition'], 'inline')
         send_agentmail(self.service, dict(body, body='Edited text.'))
         self.assertNotEqual(submitted[0][1], submitted[2][1])
 

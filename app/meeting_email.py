@@ -6,7 +6,7 @@ import re
 
 from . import followup_email, meeting_types, task_email
 
-FOOTER = '—\nГенерирано от АТЛАНТА'
+from .email_design import FOOTER, signed
 MAX_BODY = 100000
 
 
@@ -151,14 +151,12 @@ def save_draft(service, body: dict) -> dict:
     text = body.get('body')
     if not isinstance(text, str) or not text.strip():
         raise ValueError('Enter the email text')
-    text = text.strip()
-    if not text.endswith(FOOTER):
-        text += '\n\n' + FOOTER
+    text = signed(text)
     if len(text) > MAX_BODY:
         raise ValueError('The email text must have at most 100000 characters')
     account = service.google.status().get('account')
     previous = service.library.get(meeting['id']).get('meeting_email_draft') or {}
-    raw = followup_email.mime(to, subject, text, html=task_email.formatted_body(text))
+    raw = followup_email.mime(to, subject, text)
     draft = service.google.gmail_draft(raw, previous.get('draft_id') if previous.get('account') == account else None, expected_account=account)
     saved = dict(draft_id=draft['id'], message_id=draft.get('message', {}).get('id'), account=account,
                  saved_at=dt.datetime.now().astimezone().isoformat(timespec='seconds'), recipients=len(to))

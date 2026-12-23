@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=fs.readFileSync('web/app.js','utf8');
-class Node{
+class Node{setAttribute(key,value){this[key]=value;}
  constructor(tag,cls,text){Object.assign(this,{tag,className:cls,textContent:text,children:[],value:'',checked:false,disabled:false});}
  append(...nodes){this.children.push(...nodes);}
  replaceChildren(...nodes){this.children=nodes;}
@@ -11,6 +11,7 @@ const nodes={},el=(...args)=>new Node(...args),$=id=>nodes[id]??=el('div');
 const task=(id,extra={})=>({id,kind:'task',text:'Task '+id,owner:'Maria',due_date:'2026-11-16',links:[{meeting_id:'m'}],...extra});
 const opened=[],context=vm.createContext({el,$,btn:(cls,text)=>el('button',cls,text),date:v=>v,toast(){},perform:fn=>fn(),openTaskEmail:async ids=>opened.push([...ids]),detail:{id:'m',title:'Daily',items:{a:task('a'),b:task('b'),c:task('c',{dismissed:true}),d:task('d',{acceptance_state:'proposed'}),e:task('e',{links:[{meeting_id:'other'}]})}}});
 vm.runInContext(src.slice(src.indexOf('function meetingTaskEmailButton('),src.indexOf('function renderNotes(')),context);
+vm.runInContext(src.slice(src.indexOf('function renderLetterPreview('),src.indexOf('function renderFollowupEmail(')),context);
 vm.runInContext(src.slice(src.indexOf('function renderTaskEmailPreview('),src.indexOf("$('task-email-body').oninput")),context);
 (async()=>{
  const button=vm.runInContext('meetingTaskEmailButton()',context);assert(!button.disabled);button.onclick();

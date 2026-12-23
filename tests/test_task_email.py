@@ -63,7 +63,7 @@ class TaskEmailTests(unittest.TestCase):
         data = task_email.prepare(self.s, dict(item_id=self.first['id']))
         self.assertEqual([(r['email'], r['involved'], r['suggested']) for r in data['recipients'] if r['person_id'] == maria['id']],
                          [('maria.home@example.test', True, False), ('maria@example.test', True, True)])
-        self.assertTrue(data['body'].endswith('—\nГенерирано от Atlanta'))
+        self.assertTrue(data['body'].endswith('—\nИзпратено от Atlanta'))
 
     def test_saving_marks_the_task_and_adds_history(self):
         result = task_email.save_draft(self.s, dict(item_ids=[self.first['id']], to=['Maria@Example.test'],
@@ -71,7 +71,7 @@ class TaskEmailTests(unittest.TestCase):
         self.assertFalse(result['updated'])
         self.assertEqual(self.message()['To'], 'maria@example.test')
         # A text without the Atlanta note gets it at the end.
-        self.assertTrue(self.message().get_body(preferencelist=('plain',)).get_content().rstrip().endswith('Текст\n\n—\nГенерирано от Atlanta'))
+        self.assertTrue(self.message().get_body(preferencelist=('plain',)).get_content().rstrip().endswith('Текст\n\n—\nИзпратено от Atlanta'))
         item = self.s.items.items[self.first['id']]
         self.assertEqual(item['email_draft']['draft_id'], result['draft_id'])
         self.assertEqual(item['email_draft']['to'], ['maria@example.test'])
@@ -124,7 +124,7 @@ class TaskEmailTests(unittest.TestCase):
         self.assertIn('Напредък: Готов е първият раздел', body)
         # Internal review steps are not history for the reader.
         self.assertNotIn('project_ids', body);self.assertNotIn('dismissed', body)
-        self.assertTrue(body.endswith('—\nГенерирано от Atlanta'))
+        self.assertTrue(body.endswith('—\nИзпратено от Atlanta'))
 
     def test_the_history_starts_with_the_creation_and_skips_a_repeated_meeting(self):
         with self.s.items.lock:

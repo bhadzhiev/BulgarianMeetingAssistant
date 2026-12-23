@@ -116,7 +116,7 @@ Settings → AI.
 Choose **Send by email…** in the **...** menu of a task or in the task editor. To send several tasks
 in one email, select them and choose **Send by email…** in the selection bar. The text comes from the
 task fields: title, details, expected result, owner, start date (only when set), due date and meeting. The end of the text has
-the note "Генерирано от Atlanta". A saved draft always has this note.
+the note "Изпратено от Atlanta". A saved draft always has this note.
 
 The owners and the others on the tasks are preselected as recipients, with the first address of each person. If an older Gmail draft has other recipients, the dialog names them and **Use the draft recipients** selects them. Choose **Save Gmail draft**.
 Atlanta saves a Gmail draft and never sends email. Each task then shows an envelope (**Gmail draft**),

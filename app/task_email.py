@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import datetime as dt
-import html
 import logging
 import re
 import sqlite3
 
 from . import items
+from .email_design import FOOTER, formatted_body
 from .followup_email import PLACEHOLDER, addresses, clean, draft_url, mime
 
 MAX_TASKS = 100
@@ -20,8 +20,7 @@ FULL_TEXT_CHARS = 18000
 STATES = dict(todo='за изпълнение', in_progress='в процес', waiting='чака', blocked='блокирана', review='за преглед', done='готова',
               cancelled='отказана')
 PROVIDERS = dict(gmail='Gmail', chat='Google Chat', github='GitHub', report='отчет за хранилище', manual='ваш текст')
-# The note at the end shows that Atlanta made the draft. A saved draft always has it.
-FOOTER = '—\nГенерирано от Atlanta'
+
 
 
 def _date(value):
@@ -204,10 +203,6 @@ def _block(service, item, number=None, full=True):
     owner = _owner(service, item)
     title, day = _meeting(service, item)
     lines = [(f'{number}. ' if number else '') + item['text']]
-    if (item.get('details') or '').strip():
-        lines += ['Подробности: ' + item['details'].strip()]
-    if (item.get('completion_criteria') or '').strip():
-        lines += ['Очакван резултат: ' + item['completion_criteria'].strip()]
     lines.append('Отговорник: ' + (owner['name'] if owner else 'без отговорник'))
     # The start date (2026-12-15) shows only when it is set: most tasks have none, and "no start" says nothing.
     if _date(item.get('start_date')):
@@ -215,6 +210,10 @@ def _block(service, item, number=None, full=True):
     lines.append('Срок: ' + (_date(item.get('due_date')) or 'без срок'))
     state = item.get('workflow_state') or ('done' if item.get('status') == 'done' else 'todo')
     lines.append('Статус: ' + STATES.get(state, state))
+    if (item.get('details') or '').strip():
+        lines += ['Подробности: ' + item['details'].strip()]
+    if (item.get('completion_criteria') or '').strip():
+        lines += ['Очакван резултат: ' + item['completion_criteria'].strip()]
     projects = [p['name'] for p in (service.projects.get('projects', key) for key in item.get('project_ids') or []) if p]
     if projects:
         lines.append(('Проекти: ' if len(projects) > 1 else 'Проект: ') + ', '.join(projects))
@@ -269,9 +268,15 @@ def template(service, tasks, *, include_context=False, meeting_id=None, group_by
 
     def text(full):
         intro = ('Във връзка със срещата „' + shared[0] + '“' + (' от ' + shared[1] if shared[1] else '')
-                 + ' изпращам обобщение на задачите и договорените отговорности:' if shared
-                 else 'Изпращам обобщение на задачите и отговорностите за изпълнение:')
+                 + ' изпращам обобщение на задачите и договорените отговорности.' if shared
+                 else 'Изпращам обобщение на задачите и отговорностите за изпълнение.')
         lines = ['Здравейте,', '', intro]
+        if group_by_project:
+            today = dt.date.today().isoformat()
+            blocked = sum(t.get('workflow_state') == 'blocked' for t in tasks)
+            overdue = sum(bool(t.get('due_date')) and t['due_date'] < today and
+                          t.get('workflow_state') not in ('waiting', 'blocked') for t in tasks)
+            lines += ['', f'Отворени: {len(tasks)} · Просрочени: {overdue} · Блокирани: {blocked}']
         main_number, child_numbers, labels = 0, {}, {}
         for item in tasks:
             if item['id'] in headings:
@@ -308,32 +313,6 @@ def template(service, tasks, *, include_context=False, meeting_id=None, group_by
     else:
         subject = f'Задачи ({len(tasks)}): ' + '; '.join(' '.join(t['text'].split()) for t in tasks[:3])
     return dict(subject=subject[:200], body=body)
-
-
-def formatted_body(text: str) -> str:
-    """Render the editable text safely, with email-compatible inline styles."""
-    parts = []
-    for block in text.strip().split('\n\n'):
-        lines = block.splitlines()
-        if not lines:
-            continue
-        if re.match(r'^\d+(?:\.\d+)?\. ', lines[0]):
-            title = html.escape(lines[0])
-            indent = 'margin-left:20px;' if re.match(r'^\d+\.\d+\. ', lines[0]) else ''
-            rest = '<br>'.join(html.escape(line) for line in lines[1:])
-            parts.append('<div style="' + indent + 'border-top:1px solid #dbe2ea;padding:20px 0">'
-                         '<div style="font-size:17px;font-weight:600;color:#172b4d;margin-bottom:10px">'
-                         + title + '</div><div style="color:#42526e">' + rest + '</div></div>')
-        elif len(block) <= 80 and block.endswith(':') and '\n' not in block:
-            parts.append('<h2 style="font-size:17px;color:#172b4d;margin:24px 0 12px">' + html.escape(block) + '</h2>')
-        else:
-            style = 'font-size:12px;color:#6b778c' if block.startswith('—') else 'margin:0 0 18px'
-            parts.append('<p style="' + style + '">' + '<br>'.join(html.escape(line) for line in lines) + '</p>')
-    return ('<!doctype html><html lang="bg"><head><meta charset="utf-8"></head>'
-            '<body style="margin:0;background:#f3f5f8;padding:24px 12px">'
-            '<div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #dbe2ea;'
-            'border-radius:8px;padding:32px;font:15px/1.65 Arial,Helvetica,sans-serif;color:#243247">'
-            + ''.join(parts) + '</div></body></html>')
 
 
 def _previous(tasks, account):
@@ -415,9 +394,7 @@ def save_draft(service, body):
     tasks = _tasks(service, ids)
     to = addresses(body.get('to'))
     content = clean(dict(subject=body.get('subject'), body=body.get('body')))
-    if FOOTER not in content['body']:
-        content['body'] += '\n\n' + FOOTER
-    raw = mime(to, content['subject'], content['body'], html=formatted_body(content['body']))
+    raw = mime(to, content['subject'], content['body'])
     account = service.google.status().get('account')
     previous = _previous(tasks, account)
     draft = service.google.gmail_draft(raw, previous['draft_id'] if previous else None, expected_account=account)

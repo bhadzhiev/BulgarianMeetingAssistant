@@ -115,7 +115,7 @@ class FollowupEmailTests(unittest.TestCase):
         self.assertEqual(first['draft_id'], 'd1');self.assertIn('#drafts?compose=md1', first['url'])
         message = email.message_from_bytes(base64.urlsafe_b64decode(self.google.sent[0][0]), policy=email.policy.default)
         self.assertEqual(message['To'], 'maria@example.test');self.assertEqual(message['Subject'], 'Follow-up: Release')
-        self.assertIn('Решения.', message.get_content())
+        self.assertIn('Решения.', message.get_body(preferencelist=('plain',)).get_content())
         followup_email.save_draft(self.s, body)
         self.assertEqual(self.google.sent[1][1], 'd1');self.assertEqual(len(self.google.drafts), 1)
         self.assertEqual(followup_email.prepare(self.s, dict(meeting_id=self.mid))['draft']['draft_id'], 'd1')

@@ -1,0 +1,12 @@
+const vm=require('node:vm'),assert=require('node:assert/strict'),src=require('node:fs').readFileSync('web/app.js','utf8');
+const nodes={},$=id=>nodes[id]??={},ctx=vm.createContext({$,state:{people:[{id:'one',aliases:['Калоян']}]}});
+vm.runInContext(src.slice(src.indexOf('function letterFirstName('),src.indexOf('function renderFollowupEmail(')),ctx);
+const body=$('task-email-body'),picker=$('task-email-people');
+body.value='Здравейте,\n\nТекст';
+let to=['a@example.test'];
+ctx.bindLetterGreeting('task-email',[{person_id:'one',name:'Kaloyan Example',email:to[0]}],()=>to,()=>{});
+assert.equal(body.value,'Здравей, Калояне,\n\nТекст');
+to.push('b@example.test');picker.onchange();assert.equal(body.value,'Здравейте,\n\nТекст');
+to.shift();$('task-email-extra').oninput();assert.equal(body.value,'Здравейте,\n\nТекст');
+body.value='Добър ден,\n\nМой текст';to=['a@example.test'];picker.onchange();
+assert.equal(body.value,'Добър ден,\n\nМой текст');

@@ -2800,12 +2800,16 @@ dialog .dialog-foot{box-shadow:0 var(--dialog-pad-bottom) 0 12px var(--modal),-1
 .meeting-email-choice>span{min-width:0;overflow-wrap:anywhere}
 .meeting-email-choice strong,.meeting-email-choice .hint{display:block}
 .task-email-selection,.task-email-preview-wrap{margin:16px 0}
-#task-email-preview,#followup-preview{background:#fff;color:#243247;border:1px solid #dbe2ea;border-radius:8px;padding:32px;font:15px/1.65 Arial,Helvetica,sans-serif;overflow-wrap:anywhere}
-#task-email-preview p,#followup-preview p{margin:0 0 18px;white-space:pre-wrap}
-.email-preview-task{border-top:1px solid #dbe2ea;padding:20px 0;color:#42526e;white-space:pre-wrap}
-.email-preview-task strong{display:block;font-size:17px;font-weight:600;color:#172b4d;margin-bottom:10px}
-#task-email-preview .email-preview-footer,#followup-preview .email-preview-footer{font-size:12px;color:#6b778c}
-@media(max-width:540px){#task-email-preview,#followup-preview{padding:18px}}
+#task-email-preview,#followup-preview{--mail-pad:clamp(12px,3vw,24px);background:#fff;color:#0C1A2A;border:1px solid #DBDDDF;border-radius:0;padding:0 var(--mail-pad);font:15px/1.5 Arial,Helvetica,sans-serif;overflow-wrap:anywhere;max-width:680px;margin:auto}
+#task-email-preview::before,#followup-preview::before{content:attr(data-date);display:block;text-align:right;color:white;background:#0C1A2A url('/linkin-white.png') no-repeat 16px center;background-size:118px 22px;padding:16px;border-bottom:2px solid #EB3700;margin:0 calc(-1 * var(--mail-pad)) 24px;font:13px/22px 'JetBrains Mono',Consolas,monospace}
+#task-email-preview p,#followup-preview p{margin:0 0 16px;white-space:pre-wrap}
+.email-preview-task{border-top:1px solid #DBDDDF;padding:16px 0;white-space:pre-wrap}
+.email-preview-task strong{display:block;font-size:16px}
+.email-preview-facts{background:#F3F4F4;color:#0C1A2A;padding:8px 12px;margin:8px 0;font:bold 14px/1.5 'JetBrains Mono',Consolas,monospace;font-variant-numeric:tabular-nums}
+.email-preview-label,#task-email-preview .email-preview-footer,#followup-preview .email-preview-footer{font:12px/1.5 'JetBrains Mono',Consolas,monospace;letter-spacing:1px;text-transform:uppercase;color:#616A75}
+#task-email-preview .email-preview-footer,#followup-preview .email-preview-footer{background:#F3F4F4;padding:16px;text-align:center;margin:24px calc(-1 * var(--mail-pad)) 0}
+.email-preview-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));background:#F3F4F4;padding:8px;gap:8px}
+.email-preview-counts strong{display:block;font-size:22px;color:#0C1A2A}
 
 /* A one-level hierarchy retains the shared task card and its controls. */
 #task-hierarchy-dialog{width:min(760px,95vw)}
@@ -2833,7 +2837,7 @@ dialog .dialog-foot{box-shadow:0 var(--dialog-pad-bottom) 0 12px var(--modal),-1
 .meeting-task-suggestion .tracked-owner{display:inline-flex!important}
 .meeting-task-legend{margin:8px 0 16px;line-height:var(--line-reading)}
 
-#followup-preview .email-preview-heading,#task-email-preview .email-preview-heading{font:600 17px/1.5 Arial,Helvetica,sans-serif;color:#172b4d;margin:24px 0 12px}
+#followup-preview .email-preview-heading,#task-email-preview .email-preview-heading{font:600 19px/1.5 Arial,Helvetica,sans-serif;color:#0C1A2A;margin:24px 0 8px}
 
 /* Task priority is a small text fact, independent of deadline and workflow state. */
 .task-priority{display:inline-flex;align-items:center;gap:6px;font-size:var(--font-xs);font-weight:var(--weight-semibold);color:var(--muted);white-space:nowrap}

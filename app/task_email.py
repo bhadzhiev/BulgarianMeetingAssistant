@@ -229,7 +229,7 @@ def _block(service, item, number=None, full=True):
     return lines
 
 
-def template(service, tasks, *, include_context=False, meeting_id=None):
+def template(service, tasks, *, include_context=False, meeting_id=None, group_by_project=False):
     """A concise action summary; evidence and audit history are opt-in context."""
     selected = {task['id']: task for task in tasks}
     ordered = []
@@ -239,8 +239,33 @@ def template(service, tasks, *, include_context=False, meeting_id=None):
         ordered.append(task)
         ordered.extend(child for child in tasks if child.get('parent_task_id') == task['id'])
     tasks = ordered
+    headings = {}
+    if group_by_project:
+        projects = {p['id']: p for p in service.projects.data['projects']
+                    if not p.get('archived') and p.get('lifecycle') not in ('on_hold', 'completed', 'cancelled')}
+        refs = service._meeting_refs()
+        def project_key(key):
+            return projects[key]['name'].casefold(), key
+        groups = {}
+        for task in tasks:
+            keys = tuple(sorted((k for k in service.effective_project_ids(task, refs) if k in projects), key=project_key))
+            groups.setdefault(keys, []).append(task)
+        tasks = []
+        for keys in sorted(groups, key=lambda ids: (not ids, tuple(map(project_key, ids)))):
+            heading = [] if keys else ['Без проект:']
+            for key in keys:
+                project = projects[key]
+                heading.extend(['Проект: ' + project['name'], ''])
+                for field, label in [('description', 'Описание'), ('goal', 'Цел')]:
+                    value = (project.get(field) or '').strip()
+                    if value:
+                        heading.append(label + ': ' + value)
+                if heading[-1]:
+                    heading.append('')
+            headings[groups[keys][0]['id']] = heading
+            tasks.extend(groups[keys])
     meetings = list(dict.fromkeys(_meeting(service, task, meeting_id) for task in tasks))
-    shared = meetings[0] if len(meetings) == 1 and meetings[0][0] else None
+    shared = meetings[0] if not group_by_project and len(meetings) == 1 and meetings[0][0] else None
 
     def text(full):
         intro = ('Във връзка със срещата „' + shared[0] + '“' + (' от ' + shared[1] if shared[1] else '')
@@ -249,6 +274,11 @@ def template(service, tasks, *, include_context=False, meeting_id=None):
         lines = ['Здравейте,', '', intro]
         main_number, child_numbers, labels = 0, {}, {}
         for item in tasks:
+            if item['id'] in headings:
+                lines += [''] + headings[item['id']]
+                if not lines[-1]:
+                    lines.pop()
+                labels.clear()
             parent_id = item.get('parent_task_id')
             if parent_id in labels:
                 child_numbers[parent_id] = child_numbers.get(parent_id, 0) + 1
@@ -257,8 +287,8 @@ def template(service, tasks, *, include_context=False, meeting_id=None):
                 main_number += 1
                 number = str(main_number)
                 labels[item['id']] = number
-            block = _block(service, item, number, full)
-            if parent_id and parent_id not in selected:
+            block = _block(service, dict(item, project_ids=[]) if group_by_project else item, number, full)
+            if parent_id and parent_id not in labels:
                 parent = service.items.items.get(parent_id)
                 if parent:
                     block.insert(1, 'Основна задача: ' + parent['text'])
@@ -330,7 +360,8 @@ def prepare(service, body):
             return dict(id=task['id'], text=task['text'], parent_task_id=task.get('parent_task_id'),
                         parent_title=parent['text'] if parent else None)
         available = [summary(task) for task in candidates]
-    return dict(template(service, tasks, include_context=body.get('include_context') is True, meeting_id=body.get('meeting_id')),
+    return dict(template(service, tasks, include_context=body.get('include_context') is True, meeting_id=body.get('meeting_id'),
+                         group_by_project=body.get('group_by_project') is True),
                 tasks=[summary(task) for task in tasks], available_tasks=available,
                 recipients=recipients(service, tasks),
                 draft=dict(previous, url=draft_url(previous['account'], previous.get('message_id'))) if previous else None,

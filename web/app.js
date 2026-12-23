@@ -5578,6 +5578,28 @@ async function loadWorkload(sequence){
  const data=await api('/api/team/workload');if(sequence!==teamSequence||view!=='team'||teamTab!=='workload')return;
  renderWorkload(data);
 }
+async function emailWorkload(personId,name){
+ const {members}=await api('/api/team/workload');
+ const tasks=members.find(row=>row.person_id===personId)?.tasks||[];
+ const ids=[...new Set(tasks.filter(t=>!t.on_hold&&!t.finished).map(t=>t.id))];
+ if(!ids.length)throw new Error('No open tasks. Refresh Workload.');
+ for(let start=0;start<ids.length;start+=100){
+  const batch=ids.slice(start,start+100);
+  if(ids.length>100&&!(await ask('Prepare tasks '+(start+1)+'–'+(start+batch.length)+' of '+ids.length+' for '+name+'? Each email holds up to 100 tasks.',{ok:'Prepare email',cancel:'Stop'})))return;
+  await openTaskEmail(batch,null,{personId,name});
+  if(start+100<ids.length){
+   const dialog=$('task-email-dialog');
+   if(!dialog.open)return;
+   await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+  }
+ }
+}
+function scopeWorkloadEmail(data,scope){
+ const available=scope.available||data.tasks;
+ return {...data,workloadScope:{...scope,available},available_tasks:available,
+  recipients:data.recipients.map(r=>({...r,suggested:r.person_id===scope.personId&&r.suggested})),
+  subject:'Отворени задачи – '+scope.name+' ('+data.tasks.length+')'};
+}
 function renderWorkload(data){
  const panel=$('team-workload-panel'),people=new Map((state.people||[]).map(p=>[p.id,p]));panel.replaceChildren();
  panel.append(el('p','hint','Open tasks of the people in your team today. Atlanta counts them from the tasks; a count does not judge a person. Tasks in On hold projects have their own column and do not count in the others. Open a person to see the work.'));
@@ -5598,6 +5620,7 @@ function renderWorkload(data){
   const detail=el('tr','workload-detail'),detailCell=el('td');detailCell.colSpan=WORKLOAD_COLUMNS.length+1;detail.append(detailCell);detail.hidden=true;
   toggle.onclick=()=>{detail.hidden=!detail.hidden;toggle.setAttribute('aria-expanded',String(!detail.hidden));if(!detail.hidden&&!detailCell.childNodes.length){
    if(!row.tasks.length)detailCell.append(el('p','hint','No open tasks.'));
+   if(row.open)detailCell.append(btn('secondary small-action','Email open tasks ('+row.open+')…',()=>perform(()=>emailWorkload(row.person_id,name))));
    const more=WORKLOAD_MORE.filter(([key])=>row[key]).map(([key,label])=>row[key]+' '+label).join(' · ');if(more)detailCell.append(el('p','hint workload-more',more));
    for(const task of row.tasks){const t=el('div','workload-task'),facts=[task.on_hold?'Project on hold':task.finished?'Project finished':'',task.role==='shared'?'Shared':'',AtlantaTasks.STATES[task.state]||task.state,waitingOnName({...task,workflow_state:task.state})&&'Waiting on '+waitingOnName({...task,workflow_state:task.state}),task.start_date&&task.start_date>data.today&&task.state==='todo'?'Starts '+date(task.start_date):'',task.due_date?(task.due_date<data.today?(['waiting','blocked'].includes(task.state)?'Past due while blocked ':'Past due '):'Due ')+date(task.due_date):'No due date',['critical','high'].includes(task.priority)?task.priority[0].toUpperCase()+task.priority.slice(1)+' priority':''].filter(Boolean);
     t.append(btn('quiet workload-task-title',task.text,()=>perform(()=>openTaskPanel(task.id))),el('span','hint',facts.join(' · ')));detailCell.append(t);}}};
@@ -7299,8 +7322,8 @@ function renderTaskEmailChoices(data){
  apply.onclick=()=>perform(()=>withDialogAction($('task-email-dialog'),async()=>{
   if(!selected.size)return;
   if(($('task-email-body').value!==originalBody||$('task-email-subject').value!==originalSubject)&&!(await ask('Rebuild the letter for this selection? Your edits to the subject and text will be replaced.',{ok:'Rebuild letter',cancel:'Keep editing'})))return;
-  const to=taskEmailRecipients(),fresh=await api('/api/task-email/prepare',{item_ids:[...selected],meeting_id:taskEmailMeeting});
-  taskEmailItems=[...selected];renderTaskEmail(fresh);
+  const to=taskEmailRecipients(),fresh=await api('/api/task-email/prepare',{item_ids:[...selected],meeting_id:taskEmailMeeting,group_by_project:!!data.workloadScope});
+  taskEmailItems=[...selected];renderTaskEmail(data.workloadScope?scopeWorkloadEmail(fresh,data.workloadScope):fresh);
   for(const check of $('task-email-people').querySelectorAll('input'))check.checked=to.includes(check.value.toLowerCase());
   const known=new Set(fresh.recipients.map(p=>p.email.toLowerCase()));$('task-email-extra').value=to.filter(email=>!known.has(email)).join(', ');
   $('task-email-copy').disabled=false;editorDirty.set('dialog:task-email-dialog',true);
@@ -7318,7 +7341,7 @@ function renderTaskEmail(data){
   label.append(check,el('span','',row.name),el('span','hint',row.email+(row.involved?' · on this task':'')));people.append(label);}
  $('task-email-extra').value='';
  if(drafted.length&&(drafted.length!==suggested.length||drafted.some(email=>!suggested.includes(email)))){
-  const note=el('p','hint task-email-draft-recipients','The Gmail draft goes to '+drafted.join(', ')+'. The current people on the task are selected.'),use=btn('quiet small-action','Use the draft recipients');
+  const note=el('p','hint task-email-draft-recipients','The Gmail draft goes to '+drafted.join(', ')+(data.workloadScope?'. Check the selected recipient before updating it.':'. The current people on the task are selected.')),use=btn('quiet small-action','Use the draft recipients');
   use.onclick=()=>{for(const check of people.querySelectorAll('input'))check.checked=drafted.includes(check.value.toLowerCase());$('task-email-extra').value=drafted.filter(email=>!data.recipients.some(row=>row.email.toLowerCase()===email)).join(', ');editorDirty.set('dialog:task-email-dialog',true);};
   note.append(' ',use);people.prepend(note);
  }
@@ -7333,11 +7356,11 @@ function renderTaskEmail(data){
  taskEmailStatus(drafts?(data.draft?(data.tasks.length>1?'These tasks already share':'This task already has')+' a Gmail draft from '+dateTime(data.draft.saved_at)+'. Saving updates it. If you sent it, saving makes a new draft.':''):'Gmail drafts require the Google permission to compose drafts.');
  $('task-email-result').hidden=true;$('task-email-auth-link').hidden=true;
 }
-async function openTaskEmail(ids,meetingId=null){
+async function openTaskEmail(ids,meetingId=null,scope=null){
  ids=Array.isArray(ids)?ids:[ids];if(!(await leaveEdits()))return;
- const [data,agentmail]=await Promise.all([api('/api/task-email/prepare',{item_ids:ids,meeting_id:meetingId}),api('/api/agentmail').catch(()=>null)]);
+ const [data,agentmail]=await Promise.all([api('/api/task-email/prepare',{item_ids:ids,meeting_id:meetingId,group_by_project:!!scope}),api('/api/agentmail').catch(()=>null)]);
  taskEmailItems=ids;taskEmailMeeting=meetingId;taskEmailAgentInbox=agentmail?.inbox||'';
- renderTaskEmail(data);editorDirty.clear('dialog:task-email-dialog');$('task-email-dialog').showModal();$('task-email-subject').focus();
+ renderTaskEmail(scope?scopeWorkloadEmail(data,scope):data);editorDirty.clear('dialog:task-email-dialog');$('task-email-dialog').showModal();$('task-email-subject').focus();
 }
 function renderTaskEmailPreview(){
  const preview=$('task-email-preview');preview.replaceChildren();

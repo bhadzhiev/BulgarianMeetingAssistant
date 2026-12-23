@@ -237,3 +237,8 @@ Undo, which restores the earlier state. A done task shows a check that reopens i
 mode, the selection box takes the place of the round control. The origin chip and Description
 open mutually exclusive panels inside the card, above the facts. The list header shows the
 number of tasks and the fixed order (overdue first, then by due date).
+
+### Email open tasks
+
+In Team → Workload, expand a person and choose **Email open tasks**. Atlanta refreshes the Open column, including shared tasks and excluding paused and finished projects. Only that person's suggested address is checked. Review the selection and text before sending via AgentMail or saving a Gmail draft. More than 100 tasks are offered in separate batches.
+The Workload email groups tasks by effective project and includes the description and goal when present. Shared project combinations have one section so each task appears once. Unassigned tasks come last.
